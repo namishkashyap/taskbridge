@@ -1,0 +1,26 @@
+# Runtime data: your tasks, settings, pairing code and certificate keys. Never commit.
+data/
+TaskBridge-data/
+
+# Bundled Windows Python (added by scripts/build/build_release.py) and build output
+python/
+dist/
+*.zip
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini

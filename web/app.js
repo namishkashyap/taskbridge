@@ -1,0 +1,838 @@
+/*
+ * TaskBridge app - the same code runs on your PC and your phone.
+ * Offline-first: every device keeps its own copy (localStorage) and syncs with
+ * the hub on your PC whenever it can reach it over Wi-Fi / LAN.
+ */
+(() => {
+  'use strict';
+  const P = window.TaskParser;
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  const svg = (body, filled) => `<svg viewBox="0 0 24 24" aria-hidden="true" ${filled
+    ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'}>${body}</svg>`;
+  const ICON = {
+    mic: svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/>'),
+    stop: svg('<rect x="7" y="7" width="10" height="10" rx="2"/>', true),
+    add: svg('<path d="M12 19V5"/><path d="M5 12l7-7 7 7"/>'),
+    settings: svg('<path d="M4 6h9"/><path d="M17 6h3"/><circle cx="15" cy="6" r="2"/><path d="M4 12h3"/><path d="M11 12h9"/><circle cx="9" cy="12" r="2"/><path d="M4 18h11"/><path d="M19 18h1"/><circle cx="17" cy="18" r="2"/>'),
+    check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+    play: svg('<path d="M8 5.8v12.4a.8.8 0 0 0 1.2.7l10-6.2a.8.8 0 0 0 0-1.4l-10-6.2A.8.8 0 0 0 8 5.8z"/>', true),
+    pause: svg('<rect x="7" y="5" width="3.5" height="14" rx="1"/><rect x="13.5" y="5" width="3.5" height="14" rx="1"/>', true),
+    speaker: svg('<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6"/><path d="M18 6.5a8 8 0 0 1 0 11"/>'),
+    close: svg('<path d="M6 6l12 12"/><path d="M18 6L6 18"/>'),
+    empty: svg('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>'),
+  };
+
+  // ---------------------------------------------------------------- state
+  const isLocalPC = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  function randomId() {
+    const b = new Uint8Array(16);
+    crypto.getRandomValues(b); // works on plain http too (randomUUID does not)
+    return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+  }
+  function guessDeviceName() {
+    const ua = navigator.userAgent;
+    if (/iPhone/.test(ua)) return 'iPhone';
+    if (/iPad/.test(ua)) return 'iPad';
+    if (/Android/.test(ua)) return 'Android phone';
+    if (/Windows/.test(ua)) return 'Windows PC';
+    if (/Macintosh/.test(ua)) return 'Mac';
+    if (/Linux/.test(ua)) return 'Linux PC';
+    return 'This device';
+  }
+  const normKey = (k) => (k || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const prettyKey = (k) => (normKey(k).match(/.{1,4}/g) || []).join('-');
+
+  let meta, tasks, dirty;
+  function loadState() {
+    const read = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
+    meta = Object.assign({
+      deviceId: '', deviceName: '', key: '', server: '', lastSeq: 0, epoch: '', clockOffset: 0,
+      lastSyncAt: 0, voiceLang: '', view: 'today', pairDismissed: false,
+    }, read('tb.meta', {}));
+    if (!meta.deviceId) meta.deviceId = randomId();
+    if (!meta.deviceName) meta.deviceName = guessDeviceName();
+    tasks = new Map(read('tb.tasks', []).filter((t) => t && t.id).map((t) => [t.id, t]));
+    dirty = new Set(read('tb.dirty', []));
+  }
+  function persist() {
+    try {
+      localStorage.setItem('tb.tasks', JSON.stringify(Array.from(tasks.values())));
+      localStorage.setItem('tb.dirty', JSON.stringify(Array.from(dirty)));
+      localStorage.setItem('tb.meta', JSON.stringify(meta));
+    } catch (e) {
+      toast('Could not save on this device: ' + e.message);
+    }
+  }
+
+  const now = () => Date.now() + (meta.clockOffset || 0);
+  const todayStr = () => P.ymd(new Date());
+  const active = () => Array.from(tasks.values()).filter((t) => !t.deleted);
+  const newer = (a, b) => a.updatedAt > b.updatedAt || (a.updatedAt === b.updatedAt && (a.device || '') > (b.device || ''));
+
+  // ---------------------------------------------------------------- task operations
+  function save(base, patch) {
+    const prev = tasks.get(base.id);
+    // An edit always beats the version it was made from, even if clocks differ a little.
+    const ts = Math.max(Math.round(now()), prev ? prev.updatedAt + 1 : 0);
+    const next = Object.assign({}, prev || base, patch, { updatedAt: ts, device: meta.deviceId });
+    tasks.set(next.id, next);
+    dirty.add(next.id);
+    persist();
+    render();
+    syncSoon();
+    return next;
+  }
+
+  function createTask(fields) {
+    const t = Object.assign({
+      id: randomId(), title: '', notes: '', due: null, time: null, priority: 'normal', status: 'todo',
+      startedAt: null, doneAt: null, createdAt: Math.round(now()), updatedAt: 0, deleted: false,
+    }, fields);
+    if (t.status === 'doing') t.startedAt = t.createdAt;
+    return save(t, {});
+  }
+
+  function setStatus(id, status) {
+    const t = tasks.get(id);
+    if (!t) return;
+    const patch = { status };
+    if (status === 'doing') { if (t.status !== 'doing') patch.startedAt = Math.round(now()); patch.doneAt = null; }
+    if (status === 'done') patch.doneAt = Math.round(now());
+    if (status === 'todo') patch.doneAt = null;
+    save(t, patch);
+  }
+
+  function removeTask(id, silent) {
+    const t = tasks.get(id);
+    if (!t) return;
+    save(t, { deleted: true });
+    if (!silent) toast(`Deleted “${t.title}”`, 6000, { label: 'Undo', fn: () => save(tasks.get(id), { deleted: false }) });
+  }
+
+  // ---------------------------------------------------------------- views
+  const prioRank = (t) => (t.priority === 'high' ? 0 : 1);
+  const byWhen = (a, b) => (a.due || '9999').localeCompare(b.due || '9999')
+    || (a.time || '99:99').localeCompare(b.time || '99:99')
+    || prioRank(a) - prioRank(b) || (a.createdAt || 0) - (b.createdAt || 0);
+
+  function todayGroups() {
+    const td = todayStr();
+    const in7 = P.ymd(P.addDays(new Date(), 7));
+    const list = active();
+    const open = list.filter((t) => t.status !== 'done');
+    const waiting = open.filter((t) => t.status !== 'doing');
+    return [
+      { title: 'In progress', cls: 'g-doing', items: open.filter((t) => t.status === 'doing').sort((a, b) => (a.startedAt || 0) - (b.startedAt || 0)) },
+      { title: 'Overdue', cls: 'g-overdue', items: waiting.filter((t) => t.due && t.due < td).sort(byWhen) },
+      { title: 'Today', cls: 'g-today', items: waiting.filter((t) => t.due === td).sort(byWhen) },
+      { title: 'Pending · no date', cls: 'g-pending', items: waiting.filter((t) => !t.due).sort(byWhen) },
+      { title: 'Next 7 days', cls: 'g-soon', items: waiting.filter((t) => t.due > td && t.due <= in7).sort(byWhen) },
+      { title: 'Done today', cls: 'g-done', items: list.filter((t) => t.status === 'done' && t.doneAt && P.ymd(new Date(t.doneAt)) === td).sort((a, b) => b.doneAt - a.doneAt) },
+    ];
+  }
+
+  function allGroups() {
+    const td = todayStr();
+    const open = active().filter((t) => t.status !== 'done');
+    const groups = [
+      { title: 'In progress', cls: 'g-doing', items: open.filter((t) => t.status === 'doing').sort(byWhen) },
+      { title: 'Overdue', cls: 'g-overdue', items: open.filter((t) => t.status !== 'doing' && t.due && t.due < td).sort(byWhen) },
+    ];
+    const byDate = new Map();
+    open.filter((t) => t.status !== 'doing' && t.due && t.due >= td).sort(byWhen).forEach((t) => {
+      if (!byDate.has(t.due)) byDate.set(t.due, []);
+      byDate.get(t.due).push(t);
+    });
+    byDate.forEach((items, due) => groups.push({ title: P.formatDay(due), cls: due === td ? 'g-today' : '', items }));
+    groups.push({ title: 'No date', cls: 'g-pending', items: open.filter((t) => t.status !== 'doing' && !t.due).sort(byWhen) });
+    return groups;
+  }
+
+  function doneGroups() {
+    const done = active().filter((t) => t.status === 'done').sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)).slice(0, 300);
+    return [{ title: 'Completed', cls: 'g-done', items: done }];
+  }
+
+  function sinceText(ms) {
+    if (!ms) return '';
+    const d = new Date(ms);
+    const day = P.ymd(d);
+    if (day === todayStr()) return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+    return P.formatDay(day).toLowerCase().replace(/^(mon|tue|wed|thu|fri|sat|sun)/, (m) => m[0].toUpperCase() + m.slice(1));
+  }
+
+  function whenText(t) {
+    if (!t.due && !t.time) return '';
+    return [t.due ? P.formatDay(t.due) : '', t.time ? P.formatTime(t.time) : ''].filter(Boolean).join(' · ');
+  }
+
+  function taskHtml(t) {
+    const td = todayStr();
+    const overdue = t.status !== 'done' && t.due && t.due < td;
+    const chips = [];
+    if (t.status === 'doing') chips.push(`<span class="chip doing">In progress · since ${esc(sinceText(t.startedAt))}</span>`);
+    if (t.due || t.time) chips.push(`<span class="chip${overdue ? ' overdue' : ''}${t.due === td ? ' today' : ''}">${esc(whenText(t))}</span>`);
+    if (t.priority === 'high') chips.push('<span class="chip high">High priority</span>');
+    if (t.notes) chips.push('<span class="chip">Notes</span>');
+    if (t.status === 'done' && t.doneAt) chips.push(`<span class="chip">Done ${esc(sinceText(t.doneAt))}</span>`);
+    let action = '';
+    if (t.status === 'todo') action = `<button class="act start" data-act="start" type="button" aria-label="Start “${esc(t.title)}”">${ICON.play}<span>Start</span></button>`;
+    if (t.status === 'doing') action = `<button class="act pause" data-act="pause" type="button" aria-label="Pause “${esc(t.title)}”">${ICON.pause}<span>Pause</span></button>`;
+    const done = t.status === 'done';
+    return `<li class="task s-${t.status}${t.priority === 'high' ? ' is-high' : ''}${overdue ? ' is-overdue' : ''}" data-id="${esc(t.id)}">
+      <button class="check" data-act="toggle" type="button" role="checkbox" aria-checked="${done}" aria-label="${done ? 'Mark not done' : 'Mark done'}: ${esc(t.title)}">${ICON.check}</button>
+      <button class="body" data-act="edit" type="button"><span class="title">${esc(t.title)}</span>${chips.length ? `<span class="meta">${chips.join('')}</span>` : ''}</button>
+      ${action}
+    </li>`;
+  }
+
+  function emptyHtml(view) {
+    const msg = {
+      today: 'Nothing planned yet. Type below, or tap the mic and say something like <b>“Call the bank tomorrow at 11”</b>.',
+      all: 'No open tasks. Nice!',
+      done: 'Finished tasks show up here.',
+    }[view];
+    return `<div class="empty">${ICON.empty}<p>${msg}</p></div>`;
+  }
+
+  // ---------------------------------------------------------------- rendering
+  function counts() {
+    const td = todayStr();
+    const open = active().filter((t) => t.status !== 'done');
+    return {
+      today: open.filter((t) => t.due === td).length,
+      doing: open.filter((t) => t.status === 'doing').length,
+      overdue: open.filter((t) => t.due && t.due < td).length,
+      pending: open.filter((t) => !t.due).length,
+      startedToday: active().filter((t) => t.startedAt && P.ymd(new Date(t.startedAt)) === td).length,
+    };
+  }
+
+  function greeting() {
+    const h = new Date().getHours();
+    return h < 5 ? 'Working late' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  }
+
+  function plural(n, word) { return `${n} ${word}${n === 1 ? '' : 's'}`; }
+
+  function nextUp() {
+    const td = todayStr();
+    const hm = new Date().toTimeString().slice(0, 5);
+    const open = active().filter((t) => t.status === 'todo');
+    return open.filter((t) => t.due === td && t.time && t.time >= hm).sort(byWhen)[0]
+      || open.filter((t) => t.due && t.due < td).sort(byWhen)[0]
+      || open.filter((t) => t.due === td).sort(byWhen)[0]
+      || open.filter((t) => !t.due).sort(byWhen)[0];
+  }
+
+  function briefSentence(long) {
+    const c = counts();
+    if (!c.today && !c.doing && !c.overdue && !c.pending) return "You're all clear. Add what you want to get done today.";
+    const parts = [];
+    parts.push(c.today ? `${plural(c.today, 'task')} due today` : 'nothing due today');
+    if (c.doing) parts.push(`${c.doing} in progress`);
+    if (c.overdue) parts.push(`${c.overdue} overdue`);
+    if (c.pending) parts.push(`${c.pending} pending with no date`);
+    let s = 'You have ' + parts.slice(0, -1).join(', ') + (parts.length > 1 ? ' and ' : '') + parts[parts.length - 1] + '.';
+    const n = nextUp();
+    if (n) s += ` Next up: ${n.title}${n.time && n.due === todayStr() ? ' at ' + P.formatTime(n.time) : ''}.`;
+    if (long) {
+      const td = todayStr();
+      const list = active().filter((t) => t.status !== 'done' && (t.due === td || t.status === 'doing')).sort(byWhen).slice(0, 6);
+      if (list.length) s += ' Your list: ' + list.map((t) => t.title).join('; ') + '.';
+    }
+    return s;
+  }
+
+  function renderHero() {
+    const c = counts();
+    const h = new Date().getHours();
+    $('#hero').classList.toggle('morning', h >= 5 && h < 12);
+    $('#hello').textContent = greeting();
+    $('#today-date').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+    $('#summary').textContent = briefSentence(false);
+    const tile = (n, label, cls, full) => `<div class="stat ${cls}${n ? ' has' : ''}" title="${n} ${full}"><b>${n}</b><span>${label}</span></div>`;
+    $('#stats').innerHTML = tile(c.today, 'Today', 'st-today', 'due today') + tile(c.doing, 'Doing', 'st-doing', 'in progress')
+      + tile(c.overdue, 'Overdue', 'st-overdue', 'overdue') + tile(c.pending, 'No date', 'st-pending', 'with no date');
+  }
+
+  function renderList() {
+    $$('.tabs [role=tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === meta.view)));
+    const groups = meta.view === 'all' ? allGroups() : meta.view === 'done' ? doneGroups() : todayGroups();
+    const html = groups.filter((g) => g.items.length).map((g) => `
+      <section class="group ${g.cls}">
+        <h2 class="group-title">${esc(g.title)} <span class="count">${g.items.length}</span></h2>
+        <ul class="tasks">${g.items.map(taskHtml).join('')}</ul>
+      </section>`).join('');
+    const hasOpen = groups.some((g) => g.items.length && g.cls !== 'g-done');
+    $('#list').innerHTML = (meta.view === 'today' && !hasOpen ? emptyHtml('today') : '') + (html || (meta.view !== 'today' ? emptyHtml(meta.view) : ''));
+  }
+
+  let syncState = 'idle';
+  let lastError = '';
+  function ago(ms) {
+    if (!ms) return 'never';
+    const s = Math.round((Date.now() - ms) / 1000);
+    if (s < 45) return 'just now';
+    if (s < 3600) return Math.round(s / 60) + ' min ago';
+    return new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  }
+  function renderPill() {
+    const n = dirty.size;
+    const map = {
+      idle: ['busy', 'Starting…'],
+      syncing: ['busy', 'Syncing…'],
+      ok: ['ok', n ? `${n} to sync` : 'Synced ' + ago(meta.lastSyncAt)],
+      offline: ['off', n ? `Offline · ${n} saved here` : 'Offline · saved here'],
+      badkey: ['bad', 'Pair again'],
+      unpaired: ['idle', 'This device only'],
+    };
+    const [cls, text] = map[syncState] || map.idle;
+    const pill = $('#sync-pill');
+    pill.className = 'pill ' + cls;
+    $('.pill-text', pill).textContent = text;
+    pill.title = syncDetail();
+  }
+  function syncDetail() {
+    if (syncState === 'ok') return `Synced with your PC ${ago(meta.lastSyncAt)}.`;
+    if (syncState === 'offline') return `${lastError || "Can't reach your PC"}. Everything is saved on this device and will sync automatically when it's on the same Wi-Fi/network as your PC.`;
+    if (syncState === 'badkey') return 'Your PC did not accept this pairing code. Enter the current code from the PC (Settings → Connect phone).';
+    if (syncState === 'unpaired') return 'Not connected to a PC yet - tasks are only on this device.';
+    return 'Connecting to your PC…';
+  }
+
+  function renderPairCard() {
+    const card = $('#pair-card');
+    const need = !isLocalPC && (syncState === 'badkey' || (!meta.key && !meta.pairDismissed));
+    card.hidden = !need;
+    if (need) {
+      $('#pair-msg').textContent = syncState === 'badkey'
+        ? 'Your PC did not accept the saved pairing code (maybe it was changed). Enter the code shown on your PC.'
+        : 'Enter the pairing code shown on your PC (TaskBridge → Settings → Connect phone).';
+    }
+  }
+
+  function render() {
+    renderHero();
+    renderList();
+    renderPill();
+    renderPairCard();
+  }
+
+  // ---------------------------------------------------------------- toast
+  let toastTimer = null;
+  function toast(msg, ms, action) {
+    const el = $('#toast');
+    el.innerHTML = `<span>${esc(msg)}</span>${action ? `<button type="button">${esc(action.label)}</button>` : ''}`;
+    if (action) $('button', el).onclick = () => { action.fn(); hideToast(); };
+    el.hidden = false;
+    requestAnimationFrame(() => el.classList.add('show'));
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideToast, ms || 4000);
+  }
+  function hideToast() {
+    const el = $('#toast');
+    el.classList.remove('show');
+    setTimeout(() => { if (!el.classList.contains('show')) el.hidden = true; }, 250);
+  }
+
+  // ---------------------------------------------------------------- sync
+  const base = () => (meta.server || location.origin).replace(/\/+$/, '');
+
+  async function fetchT(url, opts, ms) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), ms || 6000);
+    try {
+      return await fetch(url, Object.assign({ cache: 'no-store' }, opts || {}, { signal: ctl.signal }));
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  let pairInfo = null;
+  async function autoPairLocal() {
+    if (!isLocalPC || meta.server) return false;
+    try {
+      const r = await fetchT('/api/pairinfo', {}, 3000);
+      if (!r.ok) return false;
+      pairInfo = await r.json();
+      if (normKey(pairInfo.key) !== normKey(meta.key)) {
+        meta.key = prettyKey(pairInfo.key);
+        persist();
+        return true;
+      }
+    } catch (e) { /* hub not running: work offline */ }
+    return false;
+  }
+
+  function applyRemote(list) {
+    let changed = false;
+    for (const t of list) {
+      if (!t || !t.id) continue;
+      const cur = tasks.get(t.id);
+      if (!cur || newer(t, cur)) {
+        tasks.set(t.id, t);
+        dirty.delete(t.id);
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  let syncing = false;
+  let syncAgain = false;
+  let syncTimer = null;
+  function syncSoon() { clearTimeout(syncTimer); syncTimer = setTimeout(sync, 400); }
+
+  async function sync() {
+    if (!meta.key) { syncState = 'unpaired'; renderPill(); renderPairCard(); return; }
+    if (syncing) { syncAgain = true; return; }
+    syncing = true;
+    if (syncState !== 'ok') { syncState = 'syncing'; renderPill(); }
+    const changes = Array.from(dirty).map((id) => tasks.get(id)).filter(Boolean);
+    const sent = new Map(changes.map((t) => [t.id, t.updatedAt]));
+    const t0 = Date.now();
+    try {
+      const r = await fetchT(base() + '/api/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-TaskBridge-Key': meta.key },
+        body: JSON.stringify({ deviceId: meta.deviceId, epoch: meta.epoch, since: meta.lastSeq, changes }),
+      }, 8000);
+      if (r.status === 401) {
+        if (await autoPairLocal()) syncAgain = true;
+        else { syncState = 'badkey'; lastError = 'Pairing code not accepted'; }
+        return;
+      }
+      if (!r.ok) throw new Error('Your PC answered with an error (' + r.status + ')');
+      const data = await r.json();
+      const t1 = Date.now();
+      if (typeof data.serverTime === 'number' && t1 - t0 < 3000) meta.clockOffset = Math.round(data.serverTime - (t0 + t1) / 2);
+      const epochChanged = !!meta.epoch && data.epoch !== meta.epoch;
+      const changed = applyRemote(data.tasks || []);
+      sent.forEach((v, id) => { const cur = tasks.get(id); if (cur && cur.updatedAt === v) dirty.delete(id); });
+      if (epochChanged) {
+        // The PC's data was reset or replaced: send it everything this device knows.
+        tasks.forEach((t, id) => dirty.add(id));
+        syncAgain = true;
+      }
+      meta.epoch = data.epoch;
+      meta.lastSeq = data.seq;
+      meta.lastSyncAt = Date.now();
+      syncState = 'ok';
+      lastError = '';
+      persist();
+      if (changed) render();
+    } catch (e) {
+      syncState = 'offline';
+      lastError = e.name === 'AbortError' ? 'Your PC did not answer in time' : (/error \(/.test(e.message) ? e.message : "Can't reach your PC");
+    } finally {
+      syncing = false;
+      renderPill();
+      renderPairCard();
+      if (syncAgain) { syncAgain = false; setTimeout(sync, 300); }
+    }
+  }
+
+  // ---------------------------------------------------------------- composer + voice
+  const input = $('#new-task');
+  const preview = $('#preview');
+  if (window.matchMedia('(max-width: 560px)').matches) input.placeholder = 'Type a task or tap the mic…';
+  const PLACEHOLDER = input.placeholder;
+
+  function updatePreview() {
+    const v = input.value.trim();
+    if (!v) { preview.innerHTML = ''; preview.classList.remove('on'); return; }
+    const p = P.parseTask(v, new Date());
+    const chips = [];
+    if (p.due || p.time) chips.push(`<span class="chip today">${esc(whenText(p))}</span>`);
+    if (p.priority === 'high') chips.push('<span class="chip high">High priority</span>');
+    if (p.status === 'doing') chips.push('<span class="chip doing">Starts now</span>');
+    preview.innerHTML = chips.length ? `<span class="pv-title">${esc(p.title)}</span>${chips.join('')}` : '';
+    preview.classList.toggle('on', chips.length > 0);
+  }
+
+  function addFromText(text) {
+    const p = P.parseTask(text, new Date());
+    const t = createTask({ title: p.title, due: p.due, time: p.time, priority: p.priority, status: p.status });
+    input.value = '';
+    updatePreview();
+    if (meta.view === 'done') { meta.view = 'today'; persist(); render(); }
+    const when = whenText(t);
+    toast(`Added “${t.title}”${when ? ' · ' + when : ''}`, 5000, { label: 'Undo', fn: () => removeTask(t.id, true) });
+  }
+
+  $('#composer').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = input.value.trim();
+    if (v) addFromText(v);
+    else input.focus();
+  });
+  input.addEventListener('input', updatePreview);
+
+  let rec = null;
+  let listening = false;
+  function renderMic() {
+    const b = $('#mic');
+    b.innerHTML = listening ? ICON.stop : ICON.mic;
+    b.classList.toggle('listening', listening);
+    b.setAttribute('aria-label', listening ? 'Stop listening' : 'Add a task by voice');
+    input.placeholder = listening ? 'Listening… say your task' : PLACEHOLDER;
+  }
+  function voiceHelp(code) {
+    const kb = ' Tip: tap the text box and use the microphone key on your phone keyboard; it works everywhere.';
+    return ({
+      unsupported: "This browser doesn't have built-in voice input." + kb,
+      insecure: 'The mic button needs the secure (https) address of the app.' + kb,
+      'not-allowed': 'Microphone access is blocked for this app. Allow it in the browser/site settings and try again.',
+      'service-not-allowed': 'Voice input is turned off in this browser.' + kb,
+      network: "Voice recognition in this browser needs internet. You're offline." + kb,
+      'no-speech': "I didn't hear anything. Tap the mic and try again.",
+      'audio-capture': 'No microphone was found.',
+      'language-not-supported': 'That voice language is not available here. Change it in Settings.',
+    })[code] || ('Voice input stopped (' + code + ').');
+  }
+  function startVoice() {
+    if (listening && rec) { rec.stop(); return; }
+    if (!SR) { toast(voiceHelp('unsupported'), 9000); input.focus(); return; }
+    if (!window.isSecureContext) { toast(voiceHelp('insecure'), 9000); input.focus(); return; }
+    rec = new SR();
+    rec.lang = meta.voiceLang || navigator.language || 'en-US';
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.maxAlternatives = 1;
+    let finalText = '';
+    let interimText = '';
+    let error = null;
+    rec.onstart = () => { listening = true; renderMic(); };
+    rec.onresult = (e) => {
+      finalText = ''; interimText = '';
+      for (let i = 0; i < e.results.length; i++) {
+        if (e.results[i].isFinal) finalText += e.results[i][0].transcript;
+        else interimText += e.results[i][0].transcript;
+      }
+      input.value = (finalText + ' ' + interimText).trim();
+      updatePreview();
+    };
+    rec.onerror = (e) => { error = e.error; };
+    rec.onend = () => {
+      listening = false;
+      renderMic();
+      const text = (finalText || interimText).trim();
+      if (text) addFromText(text);
+      else if (error && error !== 'aborted') toast(voiceHelp(error), 8000);
+    };
+    try { rec.start(); } catch (err) { listening = false; renderMic(); toast(voiceHelp('unsupported'), 8000); }
+  }
+  $('#mic').addEventListener('click', startVoice);
+
+  // read the day aloud
+  $('#read-day').addEventListener('click', () => {
+    if (!('speechSynthesis' in window)) { toast("This browser can't read aloud."); return; }
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(greeting() + '. ' + briefSentence(true));
+    if (meta.voiceLang) u.lang = meta.voiceLang;
+    speechSynthesis.speak(u);
+  });
+
+  // ---------------------------------------------------------------- list interactions
+  $('#list').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-act]');
+    const li = e.target.closest('.task');
+    if (!btn || !li) return;
+    const id = li.dataset.id;
+    const t = tasks.get(id);
+    if (!t) return;
+    const act = btn.dataset.act;
+    if (act === 'toggle') {
+      if (t.status === 'done') setStatus(id, 'todo');
+      else {
+        setStatus(id, 'done');
+        toast(`Done: “${t.title}”`, 4000, { label: 'Undo', fn: () => setStatus(id, t.status) });
+      }
+    } else if (act === 'start') setStatus(id, 'doing');
+    else if (act === 'pause') setStatus(id, 'todo');
+    else if (act === 'edit') openEdit(id);
+  });
+
+  $$('.tabs [role=tab]').forEach((b) => b.addEventListener('click', () => {
+    meta.view = b.dataset.view;
+    persist();
+    renderList();
+  }));
+
+  // ---------------------------------------------------------------- edit dialog
+  const editDlg = $('#edit-dialog');
+  let editingId = null;
+  function setSeg(sel, v) { $$(sel + ' button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v))); }
+  function getSeg(sel) { const b = $(sel + ' button[aria-pressed="true"]'); return b ? b.dataset.v : null; }
+  $$('.seg').forEach((seg) => seg.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b) setSeg('#' + seg.id, b.dataset.v);
+  }));
+  function openEdit(id) {
+    const t = tasks.get(id);
+    if (!t) return;
+    editingId = id;
+    $('#e-title').value = t.title;
+    $('#e-notes').value = t.notes || '';
+    $('#e-due').value = t.due || '';
+    $('#e-time').value = t.time || '';
+    setSeg('#e-priority', t.priority);
+    setSeg('#e-status', t.status);
+    editDlg.returnValue = '';
+    editDlg.showModal();
+  }
+  editDlg.addEventListener('close', () => {
+    const t = tasks.get(editingId);
+    if (editDlg.returnValue !== 'save' || !t) return;
+    const title = $('#e-title').value.replace(/\s+/g, ' ').trim();
+    if (!title) return;
+    const status = getSeg('#e-status') || t.status;
+    const patch = {
+      title, notes: $('#e-notes').value.trim(), due: $('#e-due').value || null, time: $('#e-time').value || null,
+      priority: getSeg('#e-priority') || 'normal', status,
+    };
+    if (status !== t.status) {
+      if (status === 'doing') { patch.startedAt = Math.round(now()); patch.doneAt = null; }
+      if (status === 'done') patch.doneAt = Math.round(now());
+      if (status === 'todo') patch.doneAt = null;
+    }
+    save(t, patch);
+  });
+  $('#e-delete').addEventListener('click', () => {
+    editDlg.close('');
+    removeTask(editingId);
+  });
+
+  // ---------------------------------------------------------------- settings dialog
+  const setDlg = $('#settings-dialog');
+  const LANGS = [['', 'Same as this device'], ['en-US', 'English (US)'], ['en-GB', 'English (UK)'], ['en-IN', 'English (India)'],
+    ['hi-IN', 'Hindi'], ['pa-IN', 'Punjabi'], ['ur-PK', 'Urdu'], ['bn-IN', 'Bengali'], ['ta-IN', 'Tamil'], ['te-IN', 'Telugu'],
+    ['mr-IN', 'Marathi'], ['gu-IN', 'Gujarati'], ['es-ES', 'Spanish'], ['fr-FR', 'French'], ['de-DE', 'German'],
+    ['pt-BR', 'Portuguese (Brazil)'], ['ar-SA', 'Arabic'], ['zh-CN', 'Chinese'], ['ja-JP', 'Japanese']];
+  $('#s-lang').innerHTML = LANGS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+
+  function renderQR(url) {
+    try {
+      const qr = window.qrcode(0, 'M');
+      qr.addData(url);
+      qr.make();
+      $('#qr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+    } catch (e) {
+      $('#qr').textContent = url;
+    }
+  }
+
+  async function fillConnectBlock() {
+    const block = $('#connect-block');
+    block.hidden = !isLocalPC;
+    if (!isLocalPC) return;
+    await autoPairLocal();
+    if (!pairInfo) {
+      $('#qr').innerHTML = '<p class="muted small">Start the TaskBridge hub on this PC to connect a phone.</p>';
+      return;
+    }
+    $('#s-key-show').textContent = pairInfo.key;
+    const sel = $('#s-ip');
+    const addrs = pairInfo.addresses || [];
+    sel.innerHTML = addrs.map((a, i) => `<option value="${i}">${esc(a.ip)}</option>`).join('') || '<option>no network</option>';
+    const show = () => { const a = addrs[+sel.value || 0]; if (a) renderQR(a.setupUrl); };
+    sel.onchange = show;
+    if (addrs.length) show();
+    else $('#qr').innerHTML = '<p class="muted small">This PC is not on a Wi-Fi/LAN network right now.</p>';
+    $('#s-https-note').textContent = pairInfo.https
+      ? `Secure mode is on. Your phone will use https://${addrs[0] ? addrs[0].ip : 'this-pc'}:${pairInfo.httpsPort}`
+      : 'Secure (https) mode is off, so the phone will use basic mode: no offline start and no mic button (keyboard mic still works).';
+  }
+
+  async function serverConfig(method, body) {
+    const r = await fetchT(base() + '/api/config', {
+      method: method || 'GET',
+      headers: { 'Content-Type': 'application/json', 'X-TaskBridge-Key': meta.key },
+      body: body ? JSON.stringify(body) : undefined,
+    }, 5000);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  }
+
+  const CFG_FIELDS = ['digestTime', 'openOnSignIn', 'digestEnabled', 'openDashboardAtDigest', 'ntfyUrl', 'remindTimedTasks'];
+  async function fillBriefBlock() {
+    const block = $('#brief-block');
+    const fields = CFG_FIELDS.map((k) => $('#c-' + k));
+    try {
+      const c = await serverConfig();
+      fields.forEach((el) => {
+        const k = el.id.slice(2);
+        if (el.type === 'checkbox') el.checked = !!c[k];
+        else el.value = c[k] == null ? '' : c[k];
+        el.disabled = false;
+      });
+      $('#c-test').disabled = false;
+      $('#brief-note').textContent = 'Saved on your PC. The brief goes out once a day at this time (if the PC is on).';
+      block.classList.remove('disabled');
+    } catch (e) {
+      fields.forEach((el) => { el.disabled = true; });
+      $('#c-test').disabled = true;
+      $('#brief-note').textContent = 'Connect to your PC to change these.';
+      block.classList.add('disabled');
+    }
+    if (!$('#c-ntfyUrl').value) $('#c-ntfyUrl').placeholder = 'https://ntfy.sh/taskbridge-' + randomId().slice(0, 10);
+  }
+
+  function fillSyncBlock() {
+    $('#s-sync-status').innerHTML = `<span class="dot ${$('#sync-pill').className.split(' ')[1] || ''}"></span> ${esc(syncDetail())}`
+      + (dirty.size ? ` <b>${dirty.size} change${dirty.size === 1 ? '' : 's'} waiting.</b>` : '');
+    $('#s-key').value = meta.key ? prettyKey(meta.key) : '';
+    $('#s-server').value = meta.server || '';
+    $('#s-server').placeholder = 'Automatic (' + location.host + ')';
+  }
+
+  async function openSettings() {
+    $('#s-name').value = meta.deviceName;
+    $('#s-lang').value = meta.voiceLang || '';
+    $('#s-voice-note').textContent = !SR
+      ? 'This browser has no built-in voice input. Use the microphone key on your keyboard instead.'
+      : !window.isSecureContext
+        ? 'The mic button needs the secure (https) address. The keyboard microphone works anyway.'
+        : 'Voice works best online (Chrome uses Google speech, Safari uses Apple speech). Dates and times are understood in English.';
+    fillSyncBlock();
+    setDlg.showModal();
+    fillConnectBlock();
+    fillBriefBlock();
+  }
+
+  $('#settings-btn').innerHTML = ICON.settings;
+  $('#settings-btn').addEventListener('click', openSettings);
+  $$('.close').forEach((b) => { b.innerHTML = ICON.close; });
+  $('#s-close').addEventListener('click', () => setDlg.close());
+  setDlg.addEventListener('click', (e) => { if (e.target === setDlg) setDlg.close(); });
+  editDlg.addEventListener('click', (e) => { if (e.target === editDlg) editDlg.close(''); });
+
+  $('#s-name').addEventListener('change', (e) => { meta.deviceName = e.target.value.trim() || guessDeviceName(); persist(); });
+  $('#s-lang').addEventListener('change', (e) => { meta.voiceLang = e.target.value; persist(); });
+  $('#s-key').addEventListener('change', (e) => {
+    const k = normKey(e.target.value);
+    meta.key = k ? prettyKey(k) : '';
+    meta.pairDismissed = false;
+    persist();
+    updateManifestLink();
+    sync().then(fillSyncBlock);
+  });
+  $('#s-server').addEventListener('change', (e) => {
+    let v = e.target.value.trim().replace(/\/+$/, '');
+    if (v && !/^https?:\/\//i.test(v)) v = 'https://' + v;
+    meta.server = v;
+    persist();
+    sync().then(() => { fillSyncBlock(); fillBriefBlock(); });
+  });
+  $('#s-sync-now').addEventListener('click', () => sync().then(fillSyncBlock));
+  $('#s-resync').addEventListener('click', () => { meta.lastSeq = 0; persist(); sync().then(() => { fillSyncBlock(); toast('Downloaded everything from your PC.'); }); });
+  $('#s-export').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(active(), null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'taskbridge-' + todayStr() + '.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  });
+
+  CFG_FIELDS.forEach((k) => $('#c-' + k).addEventListener('change', async () => {
+    const body = {};
+    CFG_FIELDS.forEach((f) => { const el = $('#c-' + f); body[f] = el.type === 'checkbox' ? el.checked : el.value; });
+    try {
+      await serverConfig('POST', body);
+      $('#c-saved').textContent = 'Saved on your PC ✓';
+      setTimeout(() => { $('#c-saved').textContent = ''; }, 2500);
+    } catch (e) {
+      $('#c-saved').textContent = "Couldn't save - is your PC reachable?";
+    }
+  }));
+  $('#c-test').addEventListener('click', async () => {
+    try {
+      const r = await fetchT(base() + '/api/test-brief', { method: 'POST', headers: { 'X-TaskBridge-Key': meta.key, 'Content-Type': 'application/json' }, body: '{}' }, 15000);
+      const d = await r.json();
+      toast(d.ok ? 'Test brief sent - check the ntfy app on your phone.' : 'Could not send: ' + d.info, 7000);
+    } catch (e) {
+      toast("Couldn't reach your PC.");
+    }
+  });
+
+  // ---------------------------------------------------------------- pairing (phone)
+  $('#pair-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const k = normKey($('#pair-input').value);
+    if (k.length < 8) { toast('That code looks too short. It looks like ABCD-EFGH-JKMN.'); return; }
+    meta.key = prettyKey(k);
+    meta.pairDismissed = false;
+    persist();
+    updateManifestLink();
+    syncState = 'syncing';
+    render();
+    sync().then(() => { if (syncState === 'ok') toast('Connected to your PC ✓'); });
+  });
+  $('#pair-skip').addEventListener('click', () => { meta.pairDismissed = true; persist(); renderPairCard(); });
+
+  $('#sync-pill').addEventListener('click', () => {
+    if (syncState === 'unpaired' || syncState === 'badkey') {
+      if (isLocalPC) { openSettings(); return; }
+      meta.pairDismissed = false;
+      renderPairCard();
+      $('#pair-input').focus();
+      return;
+    }
+    sync().then(() => toast(syncDetail(), 7000));
+  });
+
+  function readPairFromUrl() {
+    const q = new URLSearchParams(location.search);
+    const h = new URLSearchParams(location.hash.slice(1));
+    const k = q.get('pair') || h.get('pair') || h.get('key');
+    if (k) {
+      meta.key = prettyKey(k);
+      meta.pairDismissed = false;
+      persist();
+    }
+    if (q.get('add')) setTimeout(() => input.focus(), 300);
+    if (k || q.get('add')) history.replaceState(null, '', location.pathname);
+  }
+
+  function updateManifestLink() {
+    // Lets an installed home-screen app (iPhone keeps separate storage) start already paired.
+    if (meta.key && !meta.server) $('#manifest-link').href = '/manifest.webmanifest?pair=' + encodeURIComponent(normKey(meta.key));
+  }
+
+  // ---------------------------------------------------------------- start
+  loadState();
+  readPairFromUrl();
+  updateManifestLink();
+  $('#mic').innerHTML = ICON.mic;
+  $('#add').innerHTML = ICON.add;
+  $('#read-day').innerHTML = ICON.speaker + '<span>Read my day</span>';
+  persist();
+  render();
+
+  if ('serviceWorker' in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+  (async () => {
+    if (isLocalPC) await autoPairLocal();
+    sync();
+  })();
+
+  setInterval(() => { if (!document.hidden) sync(); }, 30000);
+  setInterval(() => { renderHero(); renderPill(); }, 60000);
+  window.addEventListener('online', () => sync());
+  window.addEventListener('focus', () => sync());
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); sync(); } });
+  window.addEventListener('storage', (e) => {
+    if (e.key && e.key.indexOf('tb.') === 0) { loadState(); render(); }
+  });
+})();

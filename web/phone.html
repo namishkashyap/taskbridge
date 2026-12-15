@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Set up TaskBridge on your phone</title>
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body style="padding-bottom:0">
+  <div class="setup" id="setup" data-https-port="{{HTTPS_PORT}}" data-https-on="{{HTTPS_ON}}" data-pc="{{PC_NAME}}">
+    <div class="brand"><img src="/icons/icon.svg" alt="" width="32" height="32"><span>TaskBridge</span></div>
+    <h1>Set up this phone</h1>
+    <p class="lead">Connected to <b id="pc-name"></b>. Three steps, about two minutes, only once.</p>
+
+    <section class="card step" id="step-cert">
+      <h2><span class="num">1</span> Trust your PC</h2>
+      <p>Your PC made its own security certificate, so your phone can use a secure link to it. It only works for
+        devices on your home network, not for other websites.</p>
+      <a class="btn primary block" href="/ca.crt" id="dl-cert">Download certificate</a>
+
+      <details id="howto-android">
+        <summary>Android: install it</summary>
+        <ol>
+          <li>Tap <b>Download certificate</b> above. If it says it can't be installed from here, that's normal.</li>
+          <li>Open <b>Settings</b> and search for <b>“CA certificate”</b> (or go to Security → More security settings → Encryption &amp; credentials → Install a certificate).</li>
+          <li>Choose <b>CA certificate</b> → <b>Install anyway</b> → pick <b>TaskBridge-CA.crt</b> from Downloads.</li>
+          <li>Come back here and tap <b>Check</b>.</li>
+        </ol>
+      </details>
+      <details id="howto-ios">
+        <summary>iPhone: install it</summary>
+        <ol>
+          <li>Open this page in <b>Safari</b>, tap <b>Download certificate</b> → <b>Allow</b>.</li>
+          <li>Open <b>Settings</b> → tap <b>Profile Downloaded</b> near the top → <b>Install</b> (enter your passcode).</li>
+          <li>Go to <b>Settings → General → About → Certificate Trust Settings</b> and switch on <b>TaskBridge Local CA</b>.</li>
+          <li>Come back here and tap <b>Check</b>.</li>
+        </ol>
+      </details>
+      <div class="row" style="margin-top:12px">
+        <button class="btn" id="check" type="button">Check</button>
+        <span class="result" id="check-result" aria-live="polite"></span>
+      </div>
+    </section>
+
+    <section class="card step" id="step-open">
+      <h2><span class="num">2</span> Open TaskBridge</h2>
+      <p>Opens the app already paired with your PC.</p>
+      <a class="btn primary block" id="open-secure" href="#">Open TaskBridge</a>
+    </section>
+
+    <section class="card step">
+      <h2><span class="num">3</span> Add it to your home screen</h2>
+      <p><b>Android (Chrome):</b> menu ⋮ → <b>Add to Home screen</b> or <b>Install app</b>.<br>
+        <b>iPhone (Safari):</b> Share button → <b>Add to Home Screen</b>.</p>
+      <p>Now it opens like a normal app, works without Wi-Fi, and syncs whenever you're on the same network as your PC.</p>
+    </section>
+
+    <section class="card step">
+      <h2>Can't install the certificate?</h2>
+      <p>Use <b>basic mode</b>: it syncs fine, but only opens while your PC is on and reachable, and the in-app mic
+        button is off (the microphone key on your keyboard still works).</p>
+      <a class="btn block" id="open-basic" href="#">Open in basic mode</a>
+    </section>
+
+    <p class="muted small" style="margin-top:16px">Pairing code: <code id="code"></code></p>
+  </div>
+
+  <script src="/phone.js"></script>
+</body>
+</html>
