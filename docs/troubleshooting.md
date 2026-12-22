@@ -15,6 +15,7 @@ Start with the **sync pill** at the top of the app. Tap it: it syncs now and sho
 | "only connects to a PC on your home network" | The app only talks to private addresses (`192.168.x.x`, `10.x.x.x`, `172.16–31.x.x`, `100.64–127.x.x`, `*.local`). Use the address shown on the PC. |
 | No morning notification | Allow notifications for TaskBridge (Android settings → Apps → TaskBridge → Notifications). Check the brief is on (on the PC: Settings → Morning brief) and **Morning brief as a notification on this phone** is on in the app. On Xiaomi/Huawei/Samsung power-saving modes, set TaskBridge's battery usage to **Unrestricted**. The app learns the brief time from the PC when it syncs, so open it once after changing the time. |
 | Widget shows old tasks | It shows what the phone last synced. Open the app once on your Wi-Fi; the widget updates right after. |
+| **Read my day** says the phone has no text-to-speech voice | Install **Speech Services by Google** from the Play Store (or another text-to-speech app), then pick it in Android Settings → System → Languages → Text-to-speech output. |
 
 ## Phone browser / iPhone
 

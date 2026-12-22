@@ -48,7 +48,7 @@ import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 HUB_DIR = os.path.dirname(os.path.abspath(__file__))
 APP_DIR = os.path.dirname(HUB_DIR)          # project root: hub/, web/, data/, python/
 WEB_DIR = os.path.join(APP_DIR, "web")

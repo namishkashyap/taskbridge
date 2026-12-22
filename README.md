@@ -111,7 +111,7 @@ npm install && npm run test:e2e              # PC + phone browsers, and the Andr
 
 ## Status
 
-Version **1.1.0**. Tested automatically: unit tests on Linux, Windows and macOS in CI; end-to-end tests in Chromium (PC, phone browser, and the Android app's page with its bridge); the Windows installer and the hub on the bundled Windows Python under Wine (install, update while running, start, stop, uninstall). The APK is built, signed and inspected but has not run on a real phone yet, and the installer has not run on a real Windows PC; see [CHANGELOG.md](CHANGELOG.md).
+Version **1.1.1**. Tested automatically: unit tests on Linux, Windows and macOS in CI; end-to-end tests in Chromium (PC, phone browser, and the Android app's page with its bridge); the Windows installer and the hub on the bundled Windows Python under Wine (install, update while running, start, stop, uninstall). The Android app was tested by hand on Android 9 (Android-x86 in an emulator) against a real hub: download from the setup page, install, pairing link, sync both ways, voice input, widget, morning notification, restart, and app update. Not yet tested on a real phone or a real Windows PC; see [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

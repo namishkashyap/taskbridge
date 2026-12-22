@@ -104,6 +104,16 @@ The end-to-end test uses `127.0.0.2` as the phone's address, which works on Linu
 
 Manual checks still worth doing before a release: the Windows installer on a real PC (sign-in, unlock, wake, firewall prompt), the APK on a real Android phone (install, pairing link, widget, morning notification, voice), the macOS LaunchAgent, certificate install on an iPhone, and voice input.
 
+### Testing the APK without a phone
+
+Version 1.1.1 was tested on Android-x86 9.0 (from SourceForge) under QEMU, which needs no KVM, only patience (first boot about 10 minutes):
+
+1. Make an ext4 disk image holding `system.sfs`, `ramdisk.img` and an empty `data/` folder from the ISO (`mkfs.ext4 -d`), so the phone's data survives restarts.
+2. Boot with `-kernel kernel -initrd initrd.img -append "root=/dev/ram0 SRC= DATA= androidboot.selinux=permissive console=ttyS0 HWACCEL=0 DPI=320"`, `-device virtio-vga,xres=720,yres=1280` for a phone-shaped screen, and `-netdev user,net=192.168.76.0/24,host=192.168.76.2,hostfwd=tcp:127.0.0.1:5555-:5555`. The serial console is a root shell.
+3. Let the hub see `192.168.76.2` as its address (e.g. an `/etc/hosts` entry for the host name), so its certificate covers the address the emulated phone uses; QEMU forwards that address to the host.
+4. Turn on Wi-Fi in Android (it appears as "VirtWifi"), set `service.adb.tcp.port` to 5555, and `adb connect 127.0.0.1:5555`.
+5. userdebug builds expose every WebView to DevTools: `adb forward tcp:9223 localabstract:webview_devtools_remote_<pid>` lets you read the app's page and its errors.
+
 ## Building a release
 
 ```bash
@@ -141,7 +151,8 @@ The bundled `python/` folder and `dist/` are not committed to git (see `.gitigno
 
 - **Hub:** Python standard library only, compatible with Python 3.8. Keep it one file so it can be copied anywhere.
 - **App:** plain ES2017+ JavaScript, no dependencies, no build step. All text shown in the UI goes through `esc()`. Anything that needs the network must also work through the Android bridge (`fetchT` → `nativeFetch`): the page inside the app can't use `fetch`.
-- **Android:** Java 8 language level, no lambdas (the `dx` dexer), no libraries. Build against API 23; reach newer APIs through reflection or guard them with `Build.VERSION.SDK_INT`. Keep `Brief.java` free of Android classes so it stays testable on the JVM.
+- **Android:** Java 8 language level, no lambdas (the `dx` dexer), no libraries. The app declares `USE_EXACT_ALARM` for the on-the-minute brief; Google Play allows that permission only for alarm and calendar apps, so publishing on Play would mean switching to `SCHEDULE_EXACT_ALARM` and asking the user. Installing the APK directly is not affected.
+- **Old WebViews:** the app's minimum is Android 6, whose WebView may be years old. Use only JavaScript syntax up to ES2019. Avoid newer CSS functions such as `color-mix()` (Chrome 111): a declaration that uses `var()` is accepted when the stylesheet loads and only fails later, so an earlier "fallback" declaration does **not** help; define plain colours as theme variables instead (`--bar`, `--check-ring`, …). For declarations without `var()` (e.g. `min()`, `clamp()`), a plain declaration first works as a fallback. Flex `gap` is fine (only spacing is lost). Build against API 23; reach newer APIs through reflection or guard them with `Build.VERSION.SDK_INT`. Keep `Brief.java` free of Android classes so it stays testable on the JVM.
 - **Sync changes:** anything that changes the task format or sync rules needs a test in `tests/test_hub.py` and an update to [sync-protocol.md](sync-protocol.md).
 - **Parser changes:** add cases to `tests/parser.test.js`, including phrases that must *not* be read as dates or times.
 - **Docs:** user-visible changes go in `CHANGELOG.md` and the relevant page in `docs/`.

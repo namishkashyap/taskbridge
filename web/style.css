@@ -17,6 +17,11 @@
   --today: #2F4BCB;
   --warn: #B26A00;
   --shadow: 0 1px 2px rgba(20, 24, 40, .06), 0 4px 16px rgba(20, 24, 40, .05);
+  --bar: rgba(245, 246, 250, .88);        /* --bg, see-through */
+  --bar-strong: rgba(245, 246, 250, .92);
+  --check-ring: rgba(100, 107, 122, .7);  /* --muted */
+  --accent-faint: rgba(47, 75, 203, .4);  /* --accent */
+  --doing-faint: rgba(11, 138, 95, .4);   /* --doing */
   --radius: 16px;
   --composer-h: 76px;
   color-scheme: light dark;
@@ -40,6 +45,11 @@
     --today: #8EA2FF;
     --warn: #F2B04B;
     --shadow: 0 1px 2px rgba(0, 0, 0, .4);
+    --bar: rgba(15, 17, 21, .88);
+    --bar-strong: rgba(15, 17, 21, .92);
+    --check-ring: rgba(154, 161, 176, .7);
+    --accent-faint: rgba(142, 162, 255, .4);
+    --doing-faint: rgba(79, 209, 161, .4);
   }
 }
 
@@ -67,7 +77,7 @@ svg { width: 20px; height: 20px; flex: none; }
   position: sticky; top: 0; z-index: 5;
   display: flex; align-items: center; gap: 10px;
   padding: calc(env(safe-area-inset-top) + 10px) 16px 10px;
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  background: var(--bg); /* see-through only where the blur behind it works (below) */
   backdrop-filter: saturate(1.4) blur(12px);
   -webkit-backdrop-filter: saturate(1.4) blur(12px);
   max-width: 760px; margin: 0 auto;
@@ -146,6 +156,7 @@ main { max-width: 760px; margin: 0 auto; padding: 4px 16px 16px; }
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   height: 42px; padding: 0 16px; border-radius: 12px;
   border: 1px solid var(--line); background: var(--card); font-weight: 600;
+  color: inherit; text-decoration: none; /* also for links styled as buttons */
 }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .btn.ghost { background: transparent; }
@@ -190,11 +201,11 @@ main { max-width: 760px; margin: 0 auto; padding: 4px 16px 16px; }
 }
 .check svg {
   width: 24px; height: 24px; padding: 3px; border-radius: 50%;
-  border: 2px solid color-mix(in srgb, var(--muted) 70%, transparent); color: transparent; stroke-width: 3;
+  border: 2px solid var(--check-ring); color: transparent; stroke-width: 3;
   transition: background .15s, border-color .15s;
 }
 .is-high .check svg { border-color: var(--high); }
-.check:hover svg { border-color: var(--accent); color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.check:hover svg { border-color: var(--accent); color: var(--accent-faint); }
 .s-done .check svg { background: var(--doing); border-color: var(--doing); color: #fff; }
 .body {
   flex: 1; min-width: 0; text-align: left; border: 0; background: transparent;
@@ -218,7 +229,7 @@ main { max-width: 760px; margin: 0 auto; padding: 4px 16px 16px; }
 }
 .act svg { width: 15px; height: 15px; }
 .act.start:hover { color: var(--doing); border-color: var(--doing); }
-.act.pause { color: var(--doing); border-color: color-mix(in srgb, var(--doing) 40%, transparent); background: var(--doing-soft); }
+.act.pause { color: var(--doing); border-color: var(--doing-faint); background: var(--doing-soft); }
 .g-done .tasks { box-shadow: none; }
 .empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 28px 24px; color: var(--muted); }
 .empty svg { width: 40px; height: 40px; color: var(--doing); }
@@ -229,7 +240,7 @@ main { max-width: 760px; margin: 0 auto; padding: 4px 16px 16px; }
 .composer {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 6;
   padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
-  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  background: var(--bg);
   backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   border-top: 1px solid var(--line);
 }
@@ -247,7 +258,7 @@ main { max-width: 760px; margin: 0 auto; padding: 4px 16px 16px; }
 .mic { background: var(--accent); color: var(--accent-ink); position: relative; }
 .mic.listening { background: var(--overdue); color: #fff; }
 .mic.listening::after {
-  content: ""; position: absolute; inset: -4px; border-radius: 20px; border: 3px solid var(--overdue);
+  content: ""; position: absolute; top: -4px; right: -4px; bottom: -4px; left: -4px; border-radius: 20px; border: 3px solid var(--overdue);
   animation: pulse 1.2s ease-out infinite;
 }
 @keyframes pulse { from { opacity: .8; transform: scale(.95); } to { opacity: 0; transform: scale(1.25); } }
@@ -262,7 +273,7 @@ main { max-width: 760px; margin: 0 auto; padding: 4px 16px 16px; }
   bottom: calc(var(--composer-h) + env(safe-area-inset-bottom) + 16px);
   transform: translate(-50%, 12px); opacity: 0; transition: opacity .2s, transform .2s;
   display: flex; align-items: center; gap: 14px;
-  width: max-content; max-width: min(92vw, 560px); padding: 12px 14px 12px 16px; border-radius: 14px;
+  width: max-content; max-width: 92vw; max-width: min(92vw, 560px); padding: 12px 14px 12px 16px; border-radius: 14px;
   background: #1D2130; color: #F2F3F7; font-size: 14.5px; box-shadow: 0 8px 30px rgba(0, 0, 0, .25);
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
@@ -344,4 +355,10 @@ code { font: 600 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; 
 }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
+}
+
+/* See-through bars only where the browser can blur what scrolls behind them (old WebViews can't). */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .topbar { background: var(--bar); }
+  .composer { background: var(--bar-strong); }
 }

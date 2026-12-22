@@ -134,7 +134,7 @@ Authenticated, **and** only from the PC itself (same check as `/api/pairinfo`, o
 ```json
 {
   "key": "ABCD-EFGH-JKMN", "name": "MY-PC", "https": true, "httpPort": 8765, "httpsPort": 8766,
-  "caFingerprint": "<SHA-256 of the CA certificate, hex>", "apk": true, "version": "1.1.0",
+  "caFingerprint": "<SHA-256 of the CA certificate, hex>", "apk": true, "version": "1.1.1",
   "localName": "my-pc.local",
   "addresses": [ { "ip": "192.168.1.20",
                    "setupUrl": "http://192.168.1.20:8765/phone#key=ABCD-EFGH-JKMN&fp=<fingerprint>",

@@ -13,6 +13,8 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.speech.RecognizerIntent;
 import android.speech.tts.TextToSpeech;
 import android.webkit.ValueCallback;
@@ -191,6 +193,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (tts != null) tts.shutdown();
+        tts = null;
         if (web != null) {
             web.removeJavascriptInterface("TaskBridgeAndroid");
             web.destroy();
@@ -257,31 +260,49 @@ public final class MainActivity extends Activity {
             return;
         }
         ttsQueued = new String[] {text, lang};
-        if (tts != null) return;
+        if (tts != null) return; // still starting; the queued text is spoken when it's ready
+        final Handler ui = new Handler(Looper.getMainLooper());
         tts = new TextToSpeech(this, new TextToSpeech.OnInitListener() {
             @Override
-            public void onInit(int status) {
-                if (status != TextToSpeech.SUCCESS) {
-                    Toast.makeText(MainActivity.this, "This phone has no text-to-speech voice installed.", Toast.LENGTH_LONG).show();
-                    tts = null;
-                    return;
-                }
-                ttsReady = true;
-                if (ttsQueued != null) {
-                    speakNow(ttsQueued[0], ttsQueued[1]);
-                    ttsQueued = null;
-                }
+            public void onInit(final int status) {
+                // Android calls this from inside the constructor when the phone has no speech
+                // engine at all, i.e. before `tts` is assigned. Handle it afterwards.
+                ui.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        ttsInit(status);
+                    }
+                });
             }
         });
     }
 
-    private void speakNow(String text, String lang) {
-        if (lang != null && !lang.isEmpty()) {
-            tts.setLanguage(Locale.forLanguageTag(lang));
-        } else {
-            tts.setLanguage(Locale.getDefault());
+    private void ttsInit(int status) {
+        if (tts == null) return; // activity closed meanwhile
+        if (status != TextToSpeech.SUCCESS) {
+            tts.shutdown();
+            tts = null; // try again next time: the user may install a voice meanwhile
+            ttsQueued = null;
+            noVoice();
+            return;
         }
-        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "taskbridge-day");
+        ttsReady = true;
+        if (ttsQueued != null) {
+            speakNow(ttsQueued[0], ttsQueued[1]);
+            ttsQueued = null;
+        }
+    }
+
+    private void noVoice() {
+        Toast.makeText(this, "This phone has no text-to-speech voice. Install \"Speech Services by Google\" from the Play Store, then try again.", Toast.LENGTH_LONG).show();
+    }
+
+    private void speakNow(String text, String lang) {
+        int r = TextToSpeech.LANG_NOT_SUPPORTED;
+        if (lang != null && !lang.isEmpty()) r = tts.setLanguage(Locale.forLanguageTag(lang));
+        if (r < 0) r = tts.setLanguage(Locale.getDefault()); // chosen language has no voice: use the phone's
+        if (r < 0) tts.setLanguage(Locale.US);
+        if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "taskbridge-day") != TextToSpeech.SUCCESS) noVoice();
     }
 
     // ------------------------------------------------------------------ export

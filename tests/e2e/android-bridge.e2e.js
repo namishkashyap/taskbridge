@@ -260,7 +260,7 @@ async function main() {
 
     // ---- 1. First start: not paired, works on its own
     const native = makeNative();
-    const { ctx, page } = await openApp(browser, native, { app: 'android', version: '1.1.0', localBrief: true }, problems, 'app');
+    const { ctx, page } = await openApp(browser, native, { app: 'android', version: '1.1.1', localBrief: true }, problems, 'app');
     await page.waitForFunction(() => document.documentElement.classList.contains('in-app') ||
       document.body.classList.contains('in-app'), null, { timeout: 10000 });
     await page.waitForSelector('#pair-card:not([hidden])');
@@ -310,10 +310,15 @@ async function main() {
     assert.ok(await page.isVisible('#n-brief-row'), 'phone notification toggle shown in the app');
     await page.uncheck('#n-brief');
     assert.ok(native.state.briefs.some((b) => b.local === false));
+    // Changing the brief time in the app re-schedules the phone's notification at once.
+    await page.waitForSelector('#c-digestTime:not([disabled])');
+    await page.$eval('#c-digestTime', (el) => { el.value = '07:30'; el.dispatchEvent(new Event('change')); });
+    await page.waitForFunction(() => /Saved on your PC/.test(document.querySelector('#c-saved').textContent), null, { timeout: 10000 });
+    assert.ok(native.state.briefs.some((b) => b.time === '07:30'), 'new brief time reached the app: ' + JSON.stringify(native.state.briefs));
     assert.strictEqual(await page.evaluate(() => window.__tbNative.back()), true, 'back closes the open dialog');
     assert.ok(!(await page.isVisible('#settings-dialog[open]')));
     assert.strictEqual(await page.evaluate(() => window.__tbNative.back()), false, 'back with nothing open leaves the app');
-    step('read-aloud, notification toggle and the back button work');
+    step('read-aloud, notification toggle, brief time change (applied to the phone at once) and the back button work');
 
     // ---- 6. Changes from the PC arrive when the app comes back to the front
     const pcCtx = await browser.newContext();
@@ -324,9 +329,34 @@ async function main() {
     await pc.fill('#new-task', 'Book dentist on Friday');
     await pc.press('#new-task', 'Enter');
     await settled(pc);
+    const cfg = await fetch(`http://127.0.0.1:${httpPort}/api/config`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-TaskBridge-Key': key },
+      body: JSON.stringify({ digestTime: '08:05' }),
+    });
+    assert.strictEqual(cfg.status, 200, 'brief time changed on the PC');
     await page.evaluate(() => window.__tbNative.event('resume', {}));
     await page.waitForSelector('.task:has-text("Book dentist")', { timeout: 10000 });
-    step('task added on the PC shows up in the app on resume');
+    for (let i = 0; i < 50 && !native.state.briefs.some((b) => b.time === '08:05'); i++) await new Promise((r) => setTimeout(r, 100));
+    assert.ok(native.state.briefs.some((b) => b.time === '08:05'), 'brief time from the PC applied on resume: ' + JSON.stringify(native.state.briefs));
+    step('task added and brief time changed on the PC both reach the app on resume');
+
+    // A task due today that is in progress counts as "in progress" only: the tiles match the lists
+    // (and the PC's brief and the phone notification).
+    await pc.fill('#new-task', 'Write report today');
+    await pc.press('#new-task', 'Enter');
+    await pc.waitForSelector('.task:has-text("Write report")');
+    await pc.click('.task:has-text("Write report") [data-act="start"]');
+    await settled(pc);
+    await page.evaluate(() => window.__tbNative.event('resume', {}));
+    await page.waitForSelector('.g-doing .task:has-text("Write report")', { timeout: 10000 });
+    const tiles = await page.evaluate(() => {
+      const n = (sel) => Number((document.querySelector(sel + ' b') || {}).textContent);
+      const listed = (cls) => document.querySelectorAll('#today-list .' + cls + ' .task, .' + cls + ' .task').length;
+      return { today: n('.st-today'), doing: n('.st-doing'), todayListed: listed('g-today'), doingListed: listed('g-doing') };
+    });
+    assert.strictEqual(tiles.today, tiles.todayListed, 'Today tile matches the Today list: ' + JSON.stringify(tiles));
+    assert.strictEqual(tiles.doing, tiles.doingListed, 'Doing tile matches the In progress list: ' + JSON.stringify(tiles));
+    step(`the Today card's counts match the lists (${tiles.today} today, ${tiles.doing} in progress)`);
     await pcCtx.close();
     await ctx.close();
 
@@ -337,11 +367,11 @@ async function main() {
     const tampered = await makeNative().pairFromLink(androidUrl.replace(/host=[^&]+/, 'host=127.0.0.1')
       .replace(/fp=([0-9a-f])/, (m, c) => 'fp=' + (c === '0' ? '1' : '0')));
     assert.ok(!tampered.ok && tampered.error === 'mismatch', 'a wrong fingerprint is refused: ' + JSON.stringify(tampered));
-    const second = await openApp(browser, linkNative, { app: 'android', version: '1.1.0', localBrief: true, pending: linked },
+    const second = await openApp(browser, linkNative, { app: 'android', version: '1.1.1', localBrief: true, pending: linked },
       problems, 'linked app');
     await settled(second.page);
     await second.page.waitForSelector('.task:has-text("Book dentist")', { timeout: 10000 });
-    assert.deepStrictEqual((await titles(second.page)).sort(), ['Book dentist', 'Call mom', 'Water the plants']);
+    assert.deepStrictEqual((await titles(second.page)).sort(), ['Book dentist', 'Call mom', 'Water the plants', 'Write report']);
     step('pairing link from the PC works (and a link with the wrong certificate fingerprint is refused)');
     await second.ctx.close();
 

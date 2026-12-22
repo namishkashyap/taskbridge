@@ -3,6 +3,19 @@
 All notable changes to TaskBridge are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.1.1 - 2026-12-22
+
+Fixes from testing the Android app on a real Android system (Android 9 in an emulator, paired with a real hub).
+
+### Fixed
+- **Morning brief on time:** the Android app now uses an exact alarm (permission `USE_EXACT_ALARM` on Android 13+, `SCHEDULE_EXACT_ALARM` on Android 12). Before, Android treated it as an inexact alarm that could arrive up to an hour late (longer on older Android).
+- **Changing the brief time** on the PC or in the app now reaches the phone's notification schedule right away (when saved in the app, or the next time the app is opened). Before, it could take up to an hour.
+- **Read my day** on a phone without a text-to-speech voice: every tap now says how to fix it ("Install Speech Services by Google"); before, only the first tap did and later taps did nothing. If the chosen voice language isn't installed, the phone's default voice is used instead of staying silent.
+- **Counts on the Today card** now match the lists, the PC's brief and the notification: a task in progress counts as "in progress" only, not also as "due today". Before, the Today tile could say 2 while the Today list showed 1.
+- **Sync retries sooner after a failure** (after 3 s, then 10 s), so the app shows "Synced" within seconds when Wi-Fi is still reconnecting after unlocking, instead of "Offline" for up to 30 s.
+- **Older Android WebViews** (before Chrome 111): the task tick-boxes were invisible and the top bar had no background, so the list showed through it. The see-through colours are now plain theme colours instead of `color-mix()`. Pop-up messages can't run off the screen, and the mic's listening ring is drawn correctly.
+- The setup page's **"Open in the app"** button showed link-blue text.
+
 ## 1.1.0 - 2026-12-22
 
 ### Added

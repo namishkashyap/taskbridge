@@ -46,7 +46,7 @@ Out of scope:
 ## The Android app and the Windows installer
 
 - **APK signing.** `scripts/build/build_android.py` signs the APK (v1 + v2 + v3 signatures) with a key it creates on the first build in `android/signing/` (ignored by git). Android only installs an update over the installed app if it is signed with the **same key**, so keep that folder private and backed up. Losing it means uninstalling the app and pairing again (tasks come back from the PC).
-- **Android permissions:** Internet (to reach your PC), notifications (morning brief), start at boot (to re-schedule the brief). No location, contacts, storage or microphone permission: voice input goes through the phone's speech app.
+- **Android permissions:** Internet (to reach your PC), notifications (morning brief), start at boot (to re-schedule the brief), exact alarms (so the brief comes on the minute: `USE_EXACT_ALARM` on Android 13+, `SCHEDULE_EXACT_ALARM` on Android 12). No location, contacts, storage or microphone permission: voice input goes through the phone's speech app.
 - **Windows installer** installs per user, without administrator rights. The only elevated step is the optional firewall rule (Windows asks), which allows `python\pythonw.exe` on **Private** networks only.
 - The Windows Python in the installer is the official package from NuGet, with its SHA-256 pinned in `scripts/build/build_release.py`.
 

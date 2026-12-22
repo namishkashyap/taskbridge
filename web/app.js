@@ -233,11 +233,14 @@
   function counts() {
     const td = todayStr();
     const open = active().filter((t) => t.status !== 'done');
+    // Same split as the lists, the PC's brief and the phone notification: a task in progress
+    // counts as "in progress" only, not also as due today / overdue / pending.
+    const waiting = open.filter((t) => t.status !== 'doing');
     return {
-      today: open.filter((t) => t.due === td).length,
+      today: waiting.filter((t) => t.due === td).length,
       doing: open.filter((t) => t.status === 'doing').length,
-      overdue: open.filter((t) => t.due && t.due < td).length,
-      pending: open.filter((t) => !t.due).length,
+      overdue: waiting.filter((t) => t.due && t.due < td).length,
+      pending: waiting.filter((t) => !t.due).length,
       startedToday: active().filter((t) => t.startedAt && P.ymd(new Date(t.startedAt)) === td).length,
     };
   }
@@ -446,6 +449,17 @@
   let syncTimer = null;
   function syncSoon() { clearTimeout(syncTimer); syncTimer = setTimeout(sync, 400); }
 
+  // After a failed sync, retry soon (3 s, then 10 s) before falling back to the 30 s rhythm:
+  // right after unlocking, a phone's Wi-Fi often needs a few seconds to reconnect.
+  let failStreak = 0, lastFailAt = 0, retryTimer = null;
+  function retrySoon() {
+    if (Date.now() - lastFailAt > 60000) failStreak = 0;
+    lastFailAt = Date.now();
+    failStreak++;
+    clearTimeout(retryTimer);
+    if (failStreak <= 2) retryTimer = setTimeout(() => { if (!document.hidden) sync(); }, failStreak === 1 ? 3000 : 10000);
+  }
+
   async function sync() {
     if (!meta.key || (NATIVE && !meta.server)) { syncState = 'unpaired'; renderPill(); renderPairCard(); return; }
     if (syncing) { syncAgain = true; return; }
@@ -482,6 +496,7 @@
       meta.lastSyncAt = Date.now();
       syncState = 'ok';
       lastError = '';
+      failStreak = 0;
       persist();
       if (changed) render();
       if (NATIVE && Date.now() - nativeCfgAt > 3600e3) {
@@ -490,6 +505,7 @@
       }
     } catch (e) {
       syncState = 'offline';
+      retrySoon();
       lastError = e.userMessage || (e.name === 'AbortError' ? 'Your PC did not answer in time' : (/error \(/.test(e.message) ? e.message : "Can't reach your PC"));
     } finally {
       syncing = false;
@@ -831,7 +847,8 @@
     const body = {};
     CFG_FIELDS.forEach((f) => { const el = $('#c-' + f); body[f] = el.type === 'checkbox' ? el.checked : el.value; });
     try {
-      await serverConfig('POST', body);
+      const saved = await serverConfig('POST', body);
+      nativeBriefConfig(saved); // the Android app re-schedules its morning notification right away
       $('#c-saved').textContent = 'Saved on your PC ✓';
       setTimeout(() => { $('#c-saved').textContent = ''; }, 2500);
     } catch (e) {
@@ -859,7 +876,7 @@
     sync().then(() => { if (syncState === 'ok') toast('Connected to ' + (r.name || 'your PC') + ' ✓'); });
   }
   nativeEvents.paired = (r) => { if (r.ok) applyPairing(r); else toast(r.message || "Couldn't pair with your PC.", 10000); };
-  nativeEvents.resume = () => { render(); sync(); };
+  nativeEvents.resume = () => { nativeCfgAt = 0; render(); sync(); }; // also re-read the brief time from the PC
   nativeEvents.add = () => { if (!document.querySelector('dialog[open]')) input.focus(); };
 
   $('#pair-form').addEventListener('submit', async (e) => {

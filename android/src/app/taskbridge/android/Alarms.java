@@ -37,7 +37,7 @@ final class Alarms {
         PendingIntent brief = broadcast(c, ACTION_BRIEF, 10);
         if (briefOn(p)) {
             long at = Brief.nextBriefAt(p.getString(Store.BRIEF_TIME, "10:00"), p.getString(Store.BRIEF_LAST, ""), System.currentTimeMillis());
-            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, brief);
+            setOnTime(am, at, brief);
         } else {
             am.cancel(brief);
         }
@@ -48,6 +48,33 @@ final class Alarms {
         mid.set(Calendar.MINUTE, 1);
         mid.set(Calendar.SECOND, 0);
         am.set(AlarmManager.RTC, mid.getTimeInMillis(), broadcast(c, ACTION_MIDNIGHT, 11));
+    }
+
+    /**
+     * The brief should arrive at the minute it was set for. Android treats ordinary alarms as
+     * "inexact" and may deliver them much later (up to an hour late on Android 12+, more before),
+     * so use an exact alarm whenever Android allows it: always before Android 12, with
+     * USE_EXACT_ALARM from Android 13, and with SCHEDULE_EXACT_ALARM (granted by default) on 12.
+     */
+    static void setOnTime(AlarmManager am, long at, PendingIntent pi) {
+        if (canExact(am)) {
+            try {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+                return;
+            } catch (SecurityException notAllowed) {
+                // fall through to the inexact alarm
+            }
+        }
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+    }
+
+    static boolean canExact(AlarmManager am) {
+        if (Build.VERSION.SDK_INT < 31) return true;
+        try {
+            return (Boolean) AlarmManager.class.getMethod("canScheduleExactAlarms").invoke(am);
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     /** Notification.Builder with a channel on Android 8+ (made through reflection: built against API 23). */
