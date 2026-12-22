@@ -32,6 +32,8 @@
     <section id="pair-card" class="card pair-card" hidden>
       <h2>Connect to your PC</h2>
       <p id="pair-msg">Enter the pairing code shown on your PC (TaskBridge → Settings → Connect phone).</p>
+      <input id="pair-host" class="pair-host" hidden autocomplete="off" spellcheck="false" inputmode="url"
+             placeholder="PC address, e.g. 192.168.1.20" aria-label="PC address">
       <form id="pair-form" class="row">
         <input id="pair-input" autocomplete="off" autocapitalize="characters" spellcheck="false"
                placeholder="ABCD-EFGH-JKMN" aria-label="Pairing code">
@@ -134,7 +136,8 @@
           <ol class="steps">
             <li>Connect your phone to the <b>same Wi-Fi</b> as this PC (or turn on your phone's hotspot and join it from this PC).</li>
             <li>Scan this code with your phone camera.</li>
-            <li>Follow the 3 short steps on the phone (install certificate, open app, add to home screen).</li>
+            <li><b>Android:</b> tap <b>Download the app</b>, install it, then <b>Open in the app</b>. It pairs by itself.<br>
+              <b>iPhone</b> (or Android without the app): follow the 3 short steps on the phone.</li>
           </ol>
         </div>
         <p class="muted small">Pairing code: <code id="s-key-show"></code> · Address
@@ -205,6 +208,8 @@
           </label>
         </div>
         <p class="muted small" id="s-voice-note"></p>
+        <label class="toggle" id="n-brief-row" hidden><input type="checkbox" id="n-brief"> Morning brief as a
+          notification on this phone (at the brief time above)</label>
         <div class="row">
           <button id="s-export" class="btn ghost" type="button">Export tasks (JSON)</button>
         </div>

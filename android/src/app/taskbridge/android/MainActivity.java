@@ -1,0 +1,299 @@
+package app.taskbridge.android;
+
+import java.util.ArrayList;
+import java.util.Locale;
+
+import org.json.JSONObject;
+
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.speech.RecognizerIntent;
+import android.speech.tts.TextToSpeech;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Toast;
+
+/** The app: a full-screen WebView showing the same TaskBridge app as the PC, from the app's own files. */
+public final class MainActivity extends Activity {
+    private static final int REQ_VOICE = 1;
+    private static final int REQ_NOTIFY = 2;
+    private static final String NOTIFY = "android.permission.POST_NOTIFICATIONS";
+
+    private WebView web;
+    private boolean pageReady;
+    private JSONObject pendingPair;
+    private boolean pendingAdd;
+    private String voiceId;
+    private TextToSpeech tts;
+    private boolean ttsReady;
+    private String[] ttsQueued;
+
+    @Override
+    protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        web = new WebView(this);
+        setContentView(web);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);           // tasks live in localStorage, like in a browser
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setSupportMultipleWindows(false);
+        s.setSupportZoom(false);
+        web.addJavascriptInterface(new Bridge(this), "TaskBridgeAndroid");
+        web.setWebChromeClient(new WebChromeClient());
+        web.setWebViewClient(new Client());
+        handleIntent(getIntent());
+        web.loadUrl(Assets.START_URL);
+        askNotificationPermission(false);
+        Alarms.schedule(this);
+        TodayWidget.updateAll(this);
+    }
+
+    private final class Client extends WebViewClient {
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+            Uri u = request.getUrl();
+            if (Assets.HOST.equals(u.getHost()) && "https".equals(u.getScheme())) return Assets.serve(MainActivity.this, u.getPath());
+            // Nothing else may load inside the app.
+            return Assets.error(403, "Blocked", new java.util.HashMap<String, String>());
+        }
+
+        @Override
+        @SuppressWarnings("deprecation")
+        public boolean shouldOverrideUrlLoading(WebView view, String url) {
+            Uri u = Uri.parse(url);
+            if (Assets.HOST.equals(u.getHost())) return false;
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, u)); // other links open in the browser
+            } catch (ActivityNotFoundException ignored) {
+            }
+            return true;
+        }
+    }
+
+    // ------------------------------------------------------------------ intents (pairing link, widget +)
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleIntent(intent);
+    }
+
+    private void handleIntent(Intent intent) {
+        if (intent == null) return;
+        final Uri data = intent.getData();
+        if (Intent.ACTION_VIEW.equals(intent.getAction()) && data != null && "taskbridge".equals(data.getScheme())) {
+            Toast.makeText(this, "Connecting to your PC…", Toast.LENGTH_SHORT).show();
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    deliver("paired", Net.pairFromLink(MainActivity.this, data));
+                }
+            }, "pair").start();
+        } else if (TodayWidget.ACTION_ADD.equals(intent.getAction())) {
+            deliver("add", new JSONObject());
+        }
+    }
+
+    /** Send an event to the page, or keep it until the page has started. */
+    private void deliver(String name, JSONObject data) {
+        synchronized (this) {
+            if (!pageReady) {
+                if ("paired".equals(name)) pendingPair = data;
+                if ("add".equals(name)) pendingAdd = true;
+                return;
+            }
+        }
+        js("window.__tbNative&&window.__tbNative.event(" + JSONObject.quote(name) + "," + data + ")");
+    }
+
+    synchronized String hello() {
+        pageReady = true;
+        JSONObject o = new JSONObject();
+        try {
+            o.put("app", "android");
+            o.put("version", versionName());
+            o.put("localBrief", Store.prefs(this).getBoolean(Store.BRIEF_LOCAL, true));
+            if (pendingPair != null) o.put("pending", pendingPair);
+            if (pendingAdd) o.put("add", true);
+        } catch (Exception ignored) {
+        }
+        pendingPair = null;
+        pendingAdd = false;
+        return o.toString();
+    }
+
+    private String versionName() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (PackageManager.NameNotFoundException e) {
+            return "";
+        }
+    }
+
+    void reply(String id, JSONObject result) {
+        js("window.__tbNative&&window.__tbNative.done(" + JSONObject.quote(id) + "," + result + ")");
+    }
+
+    private void js(final String code) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (web != null) web.evaluateJavascript(code, null);
+            }
+        });
+    }
+
+    // ------------------------------------------------------------------ lifecycle
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        web.onResume();
+        boolean ready;
+        synchronized (this) {
+            ready = pageReady;
+        }
+        if (ready) js("window.__tbNative&&window.__tbNative.event('resume',{})");
+    }
+
+    @Override
+    protected void onPause() {
+        web.onPause();
+        super.onPause();
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        // Close an open dialog in the page first; otherwise leave the app.
+        web.evaluateJavascript("window.__tbNative?window.__tbNative.back():false", new ValueCallback<String>() {
+            @Override
+            public void onReceiveValue(String handled) {
+                if (!"true".equals(handled)) moveTaskToBack(true);
+            }
+        });
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (tts != null) tts.shutdown();
+        if (web != null) {
+            web.removeJavascriptInterface("TaskBridgeAndroid");
+            web.destroy();
+            web = null;
+        }
+        super.onDestroy();
+    }
+
+    // ------------------------------------------------------------------ notifications permission (Android 13+)
+
+    void askNotificationPermission(boolean force) {
+        if (Build.VERSION.SDK_INT < 33 || checkSelfPermission(NOTIFY) == PackageManager.PERMISSION_GRANTED) return;
+        SharedPreferences p = Store.prefs(this);
+        if (!force && p.getBoolean(Store.ASKED_NOTIF, false)) return;
+        p.edit().putBoolean(Store.ASKED_NOTIF, true).apply();
+        requestPermissions(new String[] {NOTIFY}, REQ_NOTIFY);
+    }
+
+    // ------------------------------------------------------------------ voice input
+
+    @SuppressWarnings("deprecation")
+    void startVoice(String id, String lang) {
+        if (voiceId != null) reply(voiceId, new JSONObject());
+        voiceId = id;
+        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        i.putExtra(RecognizerIntent.EXTRA_PROMPT, getString(R.string.voice_prompt));
+        i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+        if (lang != null && !lang.isEmpty()) i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
+        try {
+            startActivityForResult(i, REQ_VOICE);
+        } catch (ActivityNotFoundException e) {
+            voiceId = null;
+            reply(id, Net.fail("unsupported", "This phone has no voice input app. Use the microphone key on your keyboard instead."));
+        }
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQ_VOICE || voiceId == null) return;
+        String id = voiceId;
+        voiceId = null;
+        JSONObject out = new JSONObject();
+        if (resultCode == RESULT_OK && data != null) {
+            ArrayList<String> r = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+            if (r != null && !r.isEmpty()) {
+                try {
+                    out.put("text", r.get(0));
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        reply(id, out);
+    }
+
+    // ------------------------------------------------------------------ read aloud
+
+    void speak(String text, String lang) {
+        if (text == null || text.isEmpty()) return;
+        if (tts != null && ttsReady) {
+            speakNow(text, lang);
+            return;
+        }
+        ttsQueued = new String[] {text, lang};
+        if (tts != null) return;
+        tts = new TextToSpeech(this, new TextToSpeech.OnInitListener() {
+            @Override
+            public void onInit(int status) {
+                if (status != TextToSpeech.SUCCESS) {
+                    Toast.makeText(MainActivity.this, "This phone has no text-to-speech voice installed.", Toast.LENGTH_LONG).show();
+                    tts = null;
+                    return;
+                }
+                ttsReady = true;
+                if (ttsQueued != null) {
+                    speakNow(ttsQueued[0], ttsQueued[1]);
+                    ttsQueued = null;
+                }
+            }
+        });
+    }
+
+    private void speakNow(String text, String lang) {
+        if (lang != null && !lang.isEmpty()) {
+            tts.setLanguage(Locale.forLanguageTag(lang));
+        } else {
+            tts.setLanguage(Locale.getDefault());
+        }
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "taskbridge-day");
+    }
+
+    // ------------------------------------------------------------------ export
+
+    void share(String name, String text) {
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("text/plain");
+        send.putExtra(Intent.EXTRA_SUBJECT, name);
+        send.putExtra(Intent.EXTRA_TEXT, text);
+        try {
+            startActivity(Intent.createChooser(send, "Export tasks"));
+        } catch (ActivityNotFoundException ignored) {
+        }
+    }
+}

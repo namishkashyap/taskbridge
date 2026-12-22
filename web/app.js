@@ -28,6 +28,24 @@
 
   // ---------------------------------------------------------------- state
   const isLocalPC = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+  // Inside the Android app the page is served by the app itself, and networking, voice and speech go
+  // through window.TaskBridgeAndroid (the app pins your PC's certificate). See android/README.md.
+  const NATIVE = window.TaskBridgeAndroid || null;
+  const nativeWaiting = new Map();
+  const nativeEvents = {};
+  let nativeSeq = 0;
+  function nativeCall(method, ...args) {
+    return new Promise((resolve) => {
+      const id = 'n' + (++nativeSeq);
+      nativeWaiting.set(id, resolve);
+      try { NATIVE[method](id, ...args); } catch (e) { nativeWaiting.delete(id); resolve({ error: 'bridge', message: e.message }); }
+    });
+  }
+  window.__tbNative = {
+    done(id, result) { const cb = nativeWaiting.get(id); if (cb) { nativeWaiting.delete(id); cb(result || {}); } },
+    event(name, data) { if (nativeEvents[name]) nativeEvents[name](data || {}); },
+    back() { const d = document.querySelector('dialog[open]'); if (d) { d.close(''); return true; } return false; },
+  };
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
   function randomId() {
@@ -68,6 +86,16 @@
     } catch (e) {
       toast('Could not save on this device: ' + e.message);
     }
+    if (NATIVE) snapshotSoon();
+  }
+
+  // The Android app's widget and morning notification read a copy of the tasks.
+  let snapTimer = null;
+  function snapshotSoon() {
+    clearTimeout(snapTimer);
+    snapTimer = setTimeout(() => {
+      try { NATIVE.saveSnapshot(JSON.stringify(active()), meta.server || '', meta.key || ''); } catch (e) { /* old app */ }
+    }, 600);
   }
 
   const now = () => Date.now() + (meta.clockOffset || 0);
@@ -311,10 +339,16 @@
     const card = $('#pair-card');
     const need = !isLocalPC && (syncState === 'badkey' || (!meta.key && !meta.pairDismissed));
     card.hidden = !need;
+    $('#pair-host').hidden = !NATIVE;
     if (need) {
       $('#pair-msg').textContent = syncState === 'badkey'
         ? 'Your PC did not accept the saved pairing code (maybe it was changed). Enter the code shown on your PC.'
-        : 'Enter the pairing code shown on your PC (TaskBridge → Settings → Connect phone).';
+        : NATIVE
+          ? 'On your PC, open TaskBridge → Settings → Connect your phone and scan the QR code with this phone\'s camera, then tap "Open in the app". Or type the PC address and pairing code here.'
+          : 'Enter the pairing code shown on your PC (TaskBridge → Settings → Connect phone).';
+      if (NATIVE && meta.server && !$('#pair-host').value) {
+        try { $('#pair-host').value = new URL(meta.server).hostname; } catch (e) { /* ignore */ }
+      }
     }
   }
 
@@ -343,9 +377,31 @@
   }
 
   // ---------------------------------------------------------------- sync
-  const base = () => (meta.server || location.origin).replace(/\/+$/, '');
+  const base = () => (meta.server || (NATIVE ? '' : location.origin)).replace(/\/+$/, '');
+
+  async function nativeFetch(url, opts, ms) {
+    let timer;
+    const late = new Promise((_, reject) => {
+      timer = setTimeout(() => { const e = new Error('timeout'); e.name = 'AbortError'; reject(e); }, ms + 2000);
+    });
+    try {
+      const r = await Promise.race([nativeCall('http', (opts.method || 'GET').toUpperCase(), url,
+        JSON.stringify(opts.headers || {}), opts.body || '', ms), late]);
+      if (r.error) {
+        const e = new Error(r.error);
+        if (r.error === 'timeout') e.name = 'AbortError';
+        e.userMessage = r.message;
+        throw e;
+      }
+      return { ok: r.status >= 200 && r.status < 300, status: r.status,
+        json: async () => JSON.parse(r.body || 'null'), text: async () => r.body || '' };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
 
   async function fetchT(url, opts, ms) {
+    if (NATIVE) return nativeFetch(url, opts || {}, ms || 6000);
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), ms || 6000);
     try {
@@ -391,7 +447,7 @@
   function syncSoon() { clearTimeout(syncTimer); syncTimer = setTimeout(sync, 400); }
 
   async function sync() {
-    if (!meta.key) { syncState = 'unpaired'; renderPill(); renderPairCard(); return; }
+    if (!meta.key || (NATIVE && !meta.server)) { syncState = 'unpaired'; renderPill(); renderPairCard(); return; }
     if (syncing) { syncAgain = true; return; }
     syncing = true;
     if (syncState !== 'ok') { syncState = 'syncing'; renderPill(); }
@@ -428,9 +484,13 @@
       lastError = '';
       persist();
       if (changed) render();
+      if (NATIVE && Date.now() - nativeCfgAt > 3600e3) {
+        nativeCfgAt = Date.now();
+        serverConfig().then(nativeBriefConfig).catch(() => { nativeCfgAt = 0; });
+      }
     } catch (e) {
       syncState = 'offline';
-      lastError = e.name === 'AbortError' ? 'Your PC did not answer in time' : (/error \(/.test(e.message) ? e.message : "Can't reach your PC");
+      lastError = e.userMessage || (e.name === 'AbortError' ? 'Your PC did not answer in time' : (/error \(/.test(e.message) ? e.message : "Can't reach your PC"));
     } finally {
       syncing = false;
       renderPill();
@@ -497,7 +557,18 @@
       'language-not-supported': 'That voice language is not available here. Change it in Settings.',
     })[code] || ('Voice input stopped (' + code + ').');
   }
+  async function nativeVoice() {
+    if (listening) return;
+    listening = true;
+    renderMic();
+    const r = await nativeCall('voice', meta.voiceLang || '');
+    listening = false;
+    renderMic();
+    if (r.text) addFromText(r.text);
+    else if (r.message) toast(r.message, 8000);
+  }
   function startVoice() {
+    if (NATIVE) { nativeVoice(); return; }
     if (listening && rec) { rec.stop(); return; }
     if (!SR) { toast(voiceHelp('unsupported'), 9000); input.focus(); return; }
     if (!window.isSecureContext) { toast(voiceHelp('insecure'), 9000); input.focus(); return; }
@@ -533,6 +604,7 @@
 
   // read the day aloud
   $('#read-day').addEventListener('click', () => {
+    if (NATIVE) { NATIVE.speak(greeting() + '. ' + briefSentence(true), meta.voiceLang || ''); return; }
     if (!('speechSynthesis' in window)) { toast("This browser can't read aloud."); return; }
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(greeting() + '. ' + briefSentence(true));
@@ -675,6 +747,7 @@
       });
       $('#c-test').disabled = false;
       $('#brief-note').textContent = 'Saved on your PC. The brief goes out once a day at this time (if the PC is on).';
+      nativeBriefConfig(c);
       block.classList.remove('disabled');
     } catch (e) {
       fields.forEach((el) => { el.disabled = true; });
@@ -685,18 +758,28 @@
     if (!$('#c-ntfyUrl').value) $('#c-ntfyUrl').placeholder = 'https://ntfy.sh/taskbridge-' + randomId().slice(0, 10);
   }
 
+  let nativeCfgAt = 0;
+  let nativeInfo = {};
+  function nativeBriefConfig(c) {
+    if (NATIVE && c) NATIVE.setBrief(!!c.digestEnabled, c.digestTime || '10:00');
+  }
+
   function fillSyncBlock() {
     $('#s-sync-status').innerHTML = `<span class="dot ${$('#sync-pill').className.split(' ')[1] || ''}"></span> ${esc(syncDetail())}`
       + (dirty.size ? ` <b>${dirty.size} change${dirty.size === 1 ? '' : 's'} waiting.</b>` : '');
     $('#s-key').value = meta.key ? prettyKey(meta.key) : '';
     $('#s-server').value = meta.server || '';
-    $('#s-server').placeholder = 'Automatic (' + location.host + ')';
+    $('#s-server').placeholder = NATIVE ? 'e.g. https://192.168.1.20:8766' : 'Automatic (' + location.host + ')';
   }
 
   async function openSettings() {
     $('#s-name').value = meta.deviceName;
     $('#s-lang').value = meta.voiceLang || '';
-    $('#s-voice-note').textContent = !SR
+    $('#n-brief-row').hidden = !NATIVE;
+    if (NATIVE) $('#n-brief').checked = nativeInfo.localBrief !== false;
+    $('#s-voice-note').textContent = NATIVE
+      ? "Voice uses your phone's speech recognition. Dates and times are understood in English."
+      : !SR
       ? 'This browser has no built-in voice input. Use the microphone key on your keyboard instead.'
       : !window.isSecureContext
         ? 'The mic button needs the secure (https) address. The keyboard microphone works anyway.'
@@ -733,7 +816,9 @@
   });
   $('#s-sync-now').addEventListener('click', () => sync().then(fillSyncBlock));
   $('#s-resync').addEventListener('click', () => { meta.lastSeq = 0; persist(); sync().then(() => { fillSyncBlock(); toast('Downloaded everything from your PC.'); }); });
+  $('#n-brief').addEventListener('change', (e) => { NATIVE.setLocalBrief(e.target.checked); nativeInfo.localBrief = e.target.checked; });
   $('#s-export').addEventListener('click', () => {
+    if (NATIVE) { NATIVE.share('taskbridge-' + todayStr() + '.json', JSON.stringify(active(), null, 2)); return; }
     const blob = new Blob([JSON.stringify(active(), null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -764,10 +849,31 @@
   });
 
   // ---------------------------------------------------------------- pairing (phone)
-  $('#pair-form').addEventListener('submit', (e) => {
+  function applyPairing(r) {
+    meta.server = r.server;
+    meta.key = prettyKey(r.key);
+    meta.pairDismissed = false;
+    persist();
+    syncState = 'syncing';
+    render();
+    sync().then(() => { if (syncState === 'ok') toast('Connected to ' + (r.name || 'your PC') + ' ✓'); });
+  }
+  nativeEvents.paired = (r) => { if (r.ok) applyPairing(r); else toast(r.message || "Couldn't pair with your PC.", 10000); };
+  nativeEvents.resume = () => { render(); sync(); };
+  nativeEvents.add = () => { if (!document.querySelector('dialog[open]')) input.focus(); };
+
+  $('#pair-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const k = normKey($('#pair-input').value);
     if (k.length < 8) { toast('That code looks too short. It looks like ABCD-EFGH-JKMN.'); return; }
+    if (NATIVE) {
+      const host = $('#pair-host').value.trim();
+      if (!host) { toast("Enter your PC's address too. It's shown on the PC under Settings → Connect your phone.", 8000); $('#pair-host').focus(); return; }
+      toast('Connecting…', 15000);
+      const r = await nativeCall('pair', host, prettyKey(k));
+      if (r.ok) { hideToast(); applyPairing(r); } else toast(r.message || "Couldn't connect to your PC.", 10000);
+      return;
+    }
     meta.key = prettyKey(k);
     meta.pairDismissed = false;
     persist();
@@ -817,8 +923,14 @@
   persist();
   render();
 
-  if ('serviceWorker' in navigator && window.isSecureContext) {
+  if (!NATIVE && 'serviceWorker' in navigator && window.isSecureContext) {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
+  if (NATIVE) {
+    document.documentElement.classList.add('in-app');
+    try { nativeInfo = JSON.parse(NATIVE.hello() || '{}'); } catch (e) { nativeInfo = {}; }
+    if (nativeInfo.pending) setTimeout(() => nativeEvents.paired(nativeInfo.pending), 0);
+    if (nativeInfo.add) setTimeout(() => input.focus(), 300);
   }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 

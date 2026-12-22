@@ -14,6 +14,15 @@
 
   const host = location.hostname;
   const pair = key ? '#pair=' + encodeURIComponent(key) : '';
+  // CA fingerprint: from the QR code (trusted: it was on your PC's screen), else the one this page was served with.
+  const fp = (new URLSearchParams(location.hash.slice(1)).get('fp') || root.dataset.fp || '').toLowerCase();
+  const isAndroid = /Android/.test(navigator.userAgent);
+  if (isAndroid && root.dataset.apk === 'true' && httpsOn && fp && key) {
+    const q = new URLSearchParams({ host, port: httpsPort, http: root.dataset.httpPort, key, fp, name: root.dataset.pc || '' });
+    const fallback = encodeURIComponent(`http://${location.host}/TaskBridge.apk`);
+    $('open-app').href = `intent://pair?${q}#Intent;scheme=taskbridge;package=app.taskbridge.android;S.browser_fallback_url=${fallback};end`;
+    $('android-app').hidden = false;
+  }
   $('pc-name').textContent = root.dataset.pc || 'your PC';
   $('code').textContent = key || 'scan the QR code on your PC to fill this in';
   $('open-secure').href = `https://${host}:${httpsPort}/${pair}`;

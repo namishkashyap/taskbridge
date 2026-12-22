@@ -1,0 +1,89 @@
+package app.taskbridge.android;
+
+import java.util.Calendar;
+
+import android.app.AlarmManager;
+import android.app.Notification;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.os.Build;
+
+/** Morning-brief alarm, midnight widget refresh, and the notification itself. */
+final class Alarms {
+    static final String ACTION_BRIEF = "app.taskbridge.android.BRIEF";
+    static final String ACTION_MIDNIGHT = "app.taskbridge.android.MIDNIGHT";
+    static final String CHANNEL = "brief";
+    private static final int IMMUTABLE = 0x04000000; // PendingIntent.FLAG_IMMUTABLE
+
+    private Alarms() {
+    }
+
+    private static PendingIntent broadcast(Context c, String action, int code) {
+        Intent i = new Intent(c, BriefReceiver.class).setAction(action);
+        return PendingIntent.getBroadcast(c, code, i, PendingIntent.FLAG_UPDATE_CURRENT | IMMUTABLE);
+    }
+
+    static boolean briefOn(SharedPreferences p) {
+        return p.getBoolean(Store.BRIEF_HUB, true) && p.getBoolean(Store.BRIEF_LOCAL, true);
+    }
+
+    static void schedule(Context c) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        SharedPreferences p = Store.prefs(c);
+        PendingIntent brief = broadcast(c, ACTION_BRIEF, 10);
+        if (briefOn(p)) {
+            long at = Brief.nextBriefAt(p.getString(Store.BRIEF_TIME, "10:00"), p.getString(Store.BRIEF_LAST, ""), System.currentTimeMillis());
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, brief);
+        } else {
+            am.cancel(brief);
+        }
+        // Refresh the widget just after midnight, when "today" changes.
+        Calendar mid = Calendar.getInstance();
+        mid.add(Calendar.DAY_OF_MONTH, 1);
+        mid.set(Calendar.HOUR_OF_DAY, 0);
+        mid.set(Calendar.MINUTE, 1);
+        mid.set(Calendar.SECOND, 0);
+        am.set(AlarmManager.RTC, mid.getTimeInMillis(), broadcast(c, ACTION_MIDNIGHT, 11));
+    }
+
+    /** Notification.Builder with a channel on Android 8+ (made through reflection: built against API 23). */
+    @SuppressWarnings("deprecation")
+    private static Notification.Builder builder(Context c, NotificationManager nm) {
+        if (Build.VERSION.SDK_INT >= 26) {
+            try {
+                Class<?> ch = Class.forName("android.app.NotificationChannel");
+                Object channel = ch.getConstructor(String.class, CharSequence.class, int.class)
+                        .newInstance(CHANNEL, c.getString(R.string.channel_brief), 3 /* IMPORTANCE_DEFAULT */);
+                ch.getMethod("setDescription", String.class).invoke(channel, c.getString(R.string.channel_brief_desc));
+                NotificationManager.class.getMethod("createNotificationChannel", ch).invoke(nm, channel);
+                return Notification.Builder.class.getConstructor(Context.class, String.class).newInstance(c, CHANNEL);
+            } catch (Exception ignored) {
+                // fall back below
+            }
+        }
+        return new Notification.Builder(c);
+    }
+
+    static void showBrief(Context c, Brief b) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent pi = PendingIntent.getActivity(c, 1, open, PendingIntent.FLAG_UPDATE_CURRENT | IMMUTABLE);
+        String body = b.lines.isEmpty() ? b.summary() : b.summary() + "\n" + b.text(10);
+        Notification n = builder(c, nm)
+                .setSmallIcon(R.drawable.ic_stat)
+                .setColor(0xFF2F4BCB)
+                .setContentTitle(b.isEmpty() ? "Good morning · nothing due today" : "Good morning · your tasks for today")
+                .setContentText(b.summary())
+                .setStyle(new Notification.BigTextStyle().bigText(body))
+                .setContentIntent(pi)
+                .setAutoCancel(true)
+                .setShowWhen(true)
+                .build();
+        nm.notify(1, n);
+    }
+}

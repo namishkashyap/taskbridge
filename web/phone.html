@@ -8,10 +8,28 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body style="padding-bottom:0">
-  <div class="setup" id="setup" data-https-port="{{HTTPS_PORT}}" data-https-on="{{HTTPS_ON}}" data-pc="{{PC_NAME}}">
+  <div class="setup" id="setup" data-https-port="{{HTTPS_PORT}}" data-https-on="{{HTTPS_ON}}" data-pc="{{PC_NAME}}"
+       data-http-port="{{HTTP_PORT}}" data-apk="{{APK}}" data-fp="{{CA_FP}}">
     <div class="brand"><img src="/icons/icon.svg" alt="" width="32" height="32"><span>TaskBridge</span></div>
     <h1>Set up this phone</h1>
     <p class="lead">Connected to <b id="pc-name"></b>. Three steps, about two minutes, only once.</p>
+
+    <section class="card step" id="android-app" hidden>
+      <h2>Android: install the TaskBridge app</h2>
+      <p>The easiest way: no certificate to install, a <b>home-screen widget</b> with today's tasks,
+        and the <b>morning brief</b> as a notification.</p>
+      <a class="btn primary block" href="/TaskBridge.apk" id="dl-apk">1 · Download the app</a>
+      <details>
+        <summary>How to install it</summary>
+        <ol>
+          <li>Tap <b>Download the app</b>, then open <b>TaskBridge.apk</b> from the notification or your Downloads.</li>
+          <li>If Android asks, allow <b>Install unknown apps</b> for your browser, go back, and tap <b>Install</b>.
+            (Play Protect may say it doesn't know the app: tap <b>More details → Install anyway</b>.)</li>
+        </ol>
+      </details>
+      <a class="btn block" href="#" id="open-app" style="margin-top:10px">2 · Open in the app (pairs it with this PC)</a>
+      <p class="muted small" style="margin-top:12px">Prefer not to install an app? Use the steps below instead.</p>
+    </section>
 
     <section class="card step" id="step-cert">
       <h2><span class="num">1</span> Trust your PC</h2>

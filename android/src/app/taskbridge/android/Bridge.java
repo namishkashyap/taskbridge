@@ -1,0 +1,125 @@
+package app.taskbridge.android;
+
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+import org.json.JSONObject;
+
+import android.content.SharedPreferences;
+import android.webkit.JavascriptInterface;
+
+/**
+ * window.TaskBridgeAndroid inside the page (see web/app.js, "Android app bridge").
+ * Calls with an id answer later through window.__tbNative.done(id, result).
+ * Only the app's own bundled page is ever loaded, so only it can call these.
+ */
+final class Bridge {
+    private final MainActivity activity;
+    private final ExecutorService pool = Executors.newFixedThreadPool(3);
+
+    Bridge(MainActivity activity) {
+        this.activity = activity;
+    }
+
+    /** Called once when the page starts: app version, settings, and a pairing that arrived before the page was ready. */
+    @JavascriptInterface
+    public String hello() {
+        return activity.hello();
+    }
+
+    @JavascriptInterface
+    public void http(final String id, final String method, final String url, final String headers, final String body,
+                     final int timeoutMs) {
+        pool.execute(new Runnable() {
+            @Override
+            public void run() {
+                JSONObject h;
+                try {
+                    h = new JSONObject(headers == null || headers.isEmpty() ? "{}" : headers);
+                } catch (Exception e) {
+                    h = new JSONObject();
+                }
+                activity.reply(id, Net.request(activity, method, url, h, body, timeoutMs, null));
+            }
+        });
+    }
+
+    /** Pair with a typed address and code. */
+    @JavascriptInterface
+    public void pair(final String id, final String host, final String key) {
+        pool.execute(new Runnable() {
+            @Override
+            public void run() {
+                activity.reply(id, Net.pairTyped(activity, host == null ? "" : host, key == null ? "" : key));
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public void voice(final String id, final String lang) {
+        activity.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                activity.startVoice(id, lang);
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public void speak(final String text, final String lang) {
+        activity.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                activity.speak(text, lang);
+            }
+        });
+    }
+
+    /** The page's tasks, for the widget and the morning brief. Server and code are kept for the brief's refresh. */
+    @JavascriptInterface
+    public void saveSnapshot(final String tasksJson, final String server, final String key) {
+        pool.execute(new Runnable() {
+            @Override
+            public void run() {
+                Store.saveTasks(activity, tasksJson == null ? "[]" : tasksJson);
+                SharedPreferences.Editor ed = Store.prefs(activity).edit();
+                if (server != null && !server.isEmpty()) ed.putString(Store.SERVER, server);
+                if (key != null && !key.isEmpty()) ed.putString(Store.KEY, key);
+                ed.apply();
+                TodayWidget.updateAll(activity);
+            }
+        });
+    }
+
+    /** Brief settings from the PC (digestEnabled, digestTime). */
+    @JavascriptInterface
+    public void setBrief(boolean enabled, String time) {
+        SharedPreferences.Editor ed = Store.prefs(activity).edit().putBoolean(Store.BRIEF_HUB, enabled);
+        if (time != null && time.matches("([01]\\d|2[0-3]):[0-5]\\d")) ed.putString(Store.BRIEF_TIME, time);
+        ed.apply();
+        Alarms.schedule(activity);
+    }
+
+    /** "Morning brief as a notification on this phone" in Settings. */
+    @JavascriptInterface
+    public void setLocalBrief(boolean on) {
+        Store.prefs(activity).edit().putBoolean(Store.BRIEF_LOCAL, on).apply();
+        Alarms.schedule(activity);
+        if (on) activity.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                activity.askNotificationPermission(true);
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public void share(final String name, final String text) {
+        activity.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                activity.share(name, text);
+            }
+        });
+    }
+}
