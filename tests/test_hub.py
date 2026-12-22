@@ -104,6 +104,95 @@ class HubTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             S.restore_backup(os.path.join(d, "missing.json"), live)
 
+    def test_shutdown_needs_key_and_this_pc(self):
+        st, _, _ = self.req("POST", "/api/shutdown", {})
+        self.assertEqual(st, 401, "no pairing code")
+        st, _, _ = self.req("POST", "/api/shutdown", {}, key=self.key, host="evil.example:8765")
+        self.assertEqual(st, 403, "DNS rebinding / other hosts")
+        self.assertFalse(S.STOP.is_set())
+
+    def test_pairinfo_has_android_link(self):
+        class FakeCerts:
+            def ca_pem(self):
+                return b"x"
+
+            def ca_fingerprint(self):
+                return "ab" * 32
+        old = (S.CERTS, S.HTTPS_SERVER, S.local_ips)
+        S.CERTS, S.HTTPS_SERVER, S.local_ips = FakeCerts(), True, lambda: ["192.168.1.20"]
+        try:
+            info = S.pair_info()
+        finally:
+            S.CERTS, S.HTTPS_SERVER, S.local_ips = old
+        a = info["addresses"][0]
+        self.assertEqual(info["caFingerprint"], "ab" * 32)
+        self.assertTrue(a["androidUrl"].startswith("taskbridge://pair?host=192.168.1.20&port="))
+        self.assertIn("fp=" + "ab" * 32, a["androidUrl"])
+        self.assertIn("&fp=" + "ab" * 32, a["setupUrl"])
+
+    def test_apk_route(self):
+        d = tempfile.mkdtemp(dir=self.tmp.name)
+        old = S.APK_PATHS
+        try:
+            S.APK_PATHS = [os.path.join(d, "missing.apk")]
+            st, _, _ = self.req("GET", "/TaskBridge.apk")
+            self.assertEqual(st, 404)
+            with open(os.path.join(d, "TaskBridge.apk"), "wb") as f:
+                f.write(b"PK-apk")
+            S.APK_PATHS = [os.path.join(d, "TaskBridge.apk")]
+            st, body, r = self.req("GET", "/TaskBridge.apk")
+            self.assertEqual((st, body), (200, b"PK-apk"))
+            self.assertEqual(r.getheader("Content-Type"), "application/vnd.android.package-archive")
+        finally:
+            S.APK_PATHS = old
+
+    def test_installed_copy_uses_user_data_dir(self):
+        d = tempfile.mkdtemp(dir=self.tmp.name)
+        old_app, old_env = S.APP_DIR, os.environ.pop("TASKBRIDGE_DATA", None)
+        home = os.path.join(d, "home")
+        try:
+            S.APP_DIR = d
+            os.environ["APPDATA"] = os.environ["XDG_DATA_HOME"] = home
+            self.assertEqual(S.pick_data_dir(), os.path.join(d, "data"))
+            open(os.path.join(d, "installed"), "w").close()
+            self.assertEqual(S.pick_data_dir(), S.user_data_dir())
+            self.assertTrue(S.user_data_dir().startswith(home) or "Library" in S.user_data_dir())
+        finally:
+            S.APP_DIR = old_app
+            if old_env is not None:
+                os.environ["TASKBRIDGE_DATA"] = old_env
+
+    def test_chunked_body_is_read(self):
+        # A body sent in chunks (no Content-Length) must not be read as an empty sync.
+        body = json.dumps({"changes": [task("chunk1", "Sent in chunks", 5000)], "since": 0}).encode()
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        c.putrequest("POST", "/api/sync")
+        c.putheader("X-TaskBridge-Key", self.key)
+        c.putheader("Content-Type", "application/json")
+        c.putheader("Transfer-Encoding", "chunked")
+        c.endheaders()
+        for part in (body[:10], body[10:]):
+            c.send(b"%x\r\n%s\r\n" % (len(part), part))
+        c.send(b"0\r\n\r\n")
+        r = c.getresponse()
+        data = json.loads(r.read().decode())
+        c.close()
+        self.assertEqual(r.status, 200)
+        self.assertIn("Sent in chunks", [t["title"] for t in data["tasks"]])
+
+    def test_wrong_key_answer_is_not_a_connection_reset(self):
+        # The hub must read the whole body even when it refuses the request: closing a connection with
+        # unread data makes the OS reset it, and the client sees "connection reset" instead of a 401.
+        # (Seen on Windows; Linux loopback usually still delivers the answer, so this mostly guards Windows CI.)
+        body = json.dumps({"changes": [task("x%d" % i, "t" * 500, 1) for i in range(600)], "since": 0}).encode()
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        c.request("POST", "/api/sync", body=body, headers={"X-TaskBridge-Key": "WRONG-WRONG-WRNG",
+                                                           "Content-Type": "application/json"})
+        r = c.getresponse()
+        self.assertEqual(r.status, 401)
+        self.assertEqual(json.loads(r.read().decode()), {"error": "bad-key"})
+        c.close()
+
     def test_tie_break_is_deterministic(self):
         self.sync([task("t2", "from a", 5000, device="aaa")])
         self.sync([task("t2", "from b", 5000, device="bbb")])

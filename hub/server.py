@@ -18,6 +18,7 @@ Usage (from the project folder)
   python hub/server.py --no-open    never open a window from this run
   python hub/server.py --info       print addresses and the pairing code, then exit
   python hub/server.py --new-key    make a new pairing code (devices must pair again)
+  python hub/server.py --stop       stop the running hub
   python hub/server.py --restore F  restore tasks from a backup file (hub must be stopped)
   python hub/server.py --version    print the version and exit
 """
@@ -41,12 +42,13 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 HUB_DIR = os.path.dirname(os.path.abspath(__file__))
 APP_DIR = os.path.dirname(HUB_DIR)          # project root: hub/, web/, data/, python/
 WEB_DIR = os.path.join(APP_DIR, "web")
@@ -58,8 +60,22 @@ if sys.stderr is None:
     sys.stderr = open(os.devnull, "w")
 
 
+def user_data_dir():
+    """Per-user data folder, used by installed copies (the Windows installer writes an 'installed' file)."""
+    if os.name == "nt":
+        base = os.environ.get("APPDATA") or os.path.join(os.path.expanduser("~"), "AppData", "Roaming")
+        return os.path.join(base, "TaskBridge")
+    if sys.platform == "darwin":
+        return os.path.join(os.path.expanduser("~"), "Library", "Application Support", "TaskBridge")
+    base = os.environ.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local", "share")
+    return os.path.join(base, "taskbridge")
+
+
 def pick_data_dir():
-    d = os.environ.get("TASKBRIDGE_DATA") or os.path.join(APP_DIR, "data")
+    d = os.environ.get("TASKBRIDGE_DATA")
+    if not d:
+        installed = os.path.isfile(os.path.join(APP_DIR, "installed"))
+        d = user_data_dir() if installed else os.path.join(APP_DIR, "data")
     try:
         os.makedirs(d, exist_ok=True)
         probe = os.path.join(d, ".write-test")
@@ -691,6 +707,14 @@ class Certs:
         except OSError:
             return None
 
+    def ca_fingerprint(self):
+        """SHA-256 of the CA certificate (DER), lowercase hex. The Android app pins this."""
+        data = self.ca_pem()
+        if not data:
+            return ""
+        body = b"".join(l for l in data.splitlines() if l and not l.startswith(b"-----"))
+        return hashlib.sha256(base64.b64decode(body)).hexdigest()
+
 
 CERTS = None
 
@@ -893,7 +917,19 @@ def maybe_remind():
 MIME = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
         ".css": "text/css; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml",
         ".ico": "image/x-icon", ".json": "application/json", ".webmanifest": "application/manifest+json",
-        ".txt": "text/plain; charset=utf-8"}
+        ".txt": "text/plain; charset=utf-8", ".apk": "application/vnd.android.package-archive"}
+
+# Where the hub looks for the Android app it offers to phones (installed copy first, then a local build)
+APK_PATHS = [os.path.join(APP_DIR, "android", "TaskBridge.apk"),
+             os.path.join(APP_DIR, "android", "build", "TaskBridge.apk")]
+STOP = threading.Event()
+
+
+def apk_path():
+    for p in APK_PATHS:
+        if os.path.isfile(p):
+            return p
+    return None
 
 CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
        "script-src 'self'; connect-src 'self' https: http:; object-src 'none'; base-uri 'self'")
@@ -952,12 +988,38 @@ class Handler(BaseHTTPRequestHandler):
         body = json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         self._send(code, body, headers=dict(CORS, **{"Cache-Control": "no-store"}) if cors else {"Cache-Control": "no-store"})
 
-    def _body(self):
-        n = int(self.headers.get("Content-Length") or 0)
-        if n > 5 * 1024 * 1024:
+    MAX_BODY = 5 * 1024 * 1024
+
+    def _read_body(self):
+        """The raw request body. Always read before answering: closing a connection with unread data makes
+        the OS reset it, and the client would see "connection reset" instead of our answer (e.g. 401)."""
+        if "chunked" in (self.headers.get("Transfer-Encoding") or "").lower():
+            return self._read_chunked()
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            raise ValueError("bad length")
+        if n < 0 or n > self.MAX_BODY:
             raise ValueError("too large")
-        raw = self.rfile.read(n) if n else b"{}"
-        return json.loads(raw.decode("utf-8") or "{}")
+        return self.rfile.read(n) if n else b""
+
+    def _read_chunked(self):
+        # Some HTTP clients send bodies in chunks without a Content-Length. Reading such a body as empty
+        # would make a sync look successful while nothing arrived, so read it properly.
+        out = bytearray()
+        while True:
+            line = self.rfile.readline(1024)
+            if not line:
+                raise ValueError("truncated body")
+            size = int(line.split(b";", 1)[0].strip() or b"x", 16)
+            if size == 0:
+                while self.rfile.readline(1024) not in (b"\r\n", b"\n", b""):
+                    pass  # trailers
+                return bytes(out)
+            if len(out) + size > self.MAX_BODY:
+                raise ValueError("too large")
+            out += self.rfile.read(size)
+            self.rfile.readline(1024)  # CRLF after each chunk
 
     def _authed(self):
         ip = self.client_address[0]
@@ -1013,18 +1075,25 @@ class Handler(BaseHTTPRequestHandler):
                 "Content-Disposition": 'attachment; filename="TaskBridge-CA.crt"', "Cache-Control": "no-store"})
         if path in ("/phone", "/phone/"):
             return self._phone_page()
+        if path == "/TaskBridge.apk":
+            return self._apk()
         if path == "/manifest.webmanifest":
             return self._manifest(query)
         return self._static(path)
 
     def do_POST(self):
         path = urllib.parse.urlsplit(self.path).path
+        try:
+            raw = self._read_body()
+        except ValueError:
+            self.close_connection = True
+            return self._json(413, {"error": "body too large or malformed"})
         if not path.startswith("/api/"):
             return self._send(404, b"not found", "text/plain")
         if not self._authed():
             return self._json(401, {"error": "bad-key"})
         try:
-            body = self._body()
+            body = json.loads(raw.decode("utf-8") or "{}")
         except (ValueError, UnicodeDecodeError):
             return self._json(400, {"error": "bad json"})
         if path == "/api/sync":
@@ -1045,6 +1114,12 @@ class Handler(BaseHTTPRequestHandler):
                 CFG.update(changed)
             save_config()
             return self._json(200, public_config())
+        if path == "/api/shutdown":
+            if not self._is_local_request():
+                return self._json(403, {"error": "only from this PC"}, cors=False)
+            logging.info("Stop requested")
+            threading.Timer(0.3, STOP.set).start()
+            return self._json(200, {"ok": True}, cors=False)
         if path == "/api/test-brief":
             ok, info = send_ntfy("TaskBridge test - your tasks for today",
                                  brief_text(STORE.snapshot(), dt.date.today().isoformat()), "sunrise")
@@ -1075,9 +1150,20 @@ class Handler(BaseHTTPRequestHandler):
         html = (html.replace("{{HTTPS_PORT}}", str(CFG["httpsPort"]))
                     .replace("{{HTTP_PORT}}", str(CFG["httpPort"]))
                     .replace("{{HTTPS_ON}}", "true" if https_on else "false")
-                    .replace("{{PC_NAME}}", host_label()))
+                    .replace("{{PC_NAME}}", host_label())
+                    .replace("{{APK}}", "true" if apk_path() else "false")
+                    .replace("{{CA_FP}}", CERTS.ca_fingerprint() if https_on else ""))
         return self._send(200, html.encode("utf-8"), MIME[".html"],
                           {"Cache-Control": "no-store", "Content-Security-Policy": CSP})
+
+    def _apk(self):
+        p = apk_path()
+        if not p:
+            return self._send(404, b"The Android app is not included with this copy of TaskBridge", "text/plain")
+        with open(p, "rb") as f:
+            data = f.read()
+        return self._send(200, data, MIME[".apk"], {
+            "Content-Disposition": 'attachment; filename="TaskBridge.apk"', "Cache-Control": "no-store"})
 
     def _manifest(self, query):
         m = {
@@ -1109,16 +1195,28 @@ def pair_info():
     ips = local_ips()
     https_on = bool(CERTS and CERTS.ca_pem() and HTTPS_SERVER)
     key = CFG["syncKey"]
+    fp = CERTS.ca_fingerprint() if https_on else ""
 
     def links(ip):
-        return {"ip": ip,
-                "setupUrl": "http://%s:%d/phone#key=%s" % (ip, CFG["httpPort"], key),
-                "appUrl": ("https://%s:%d/#pair=%s" % (ip, CFG["httpsPort"], key)) if https_on
-                else ("http://%s:%d/#pair=%s" % (ip, CFG["httpPort"], key))}
+        out = {"ip": ip,
+               "setupUrl": "http://%s:%d/phone#key=%s%s" % (ip, CFG["httpPort"], key, "&fp=" + fp if fp else ""),
+               "appUrl": ("https://%s:%d/#pair=%s" % (ip, CFG["httpsPort"], key)) if https_on
+               else ("http://%s:%d/#pair=%s" % (ip, CFG["httpPort"], key))}
+        if fp:
+            out["androidUrl"] = android_pair_link(ip, key, fp)
+        return out
 
     return {"key": key, "name": host_label(), "https": https_on, "httpPort": CFG["httpPort"],
             "httpsPort": CFG["httpsPort"], "addresses": [links(ip) for ip in ips],
-            "localName": host_label().lower() + ".local"}
+            "localName": host_label().lower() + ".local", "caFingerprint": fp,
+            "apk": bool(apk_path()), "version": VERSION}
+
+
+def android_pair_link(ip, key, fp):
+    """Link that opens the TaskBridge Android app already paired (it pins the CA by fingerprint)."""
+    q = urllib.parse.urlencode({"host": ip, "port": CFG["httpsPort"], "http": CFG["httpPort"],
+                                "key": key, "fp": fp, "name": host_label()})
+    return "taskbridge://pair?" + q
 
 
 class HubServer(ThreadingHTTPServer):
@@ -1161,6 +1259,37 @@ def hub_running(port, timeout=1.5):
             return json.loads(r.read().decode()).get("app") == "taskbridge"
     except Exception:
         return False
+
+
+STOP_OK, STOP_FAILED, STOP_OTHER_COPY = 0, 1, 3  # exit codes of --stop (the Windows installer reads them)
+
+
+def stop_hub(port, timeout=15):
+    """Ask the hub running on this PC to exit, and wait until it has. Returns an exit code."""
+    try:
+        req = urllib.request.Request("http://127.0.0.1:%d/api/shutdown" % port, data=b"{}", method="POST",
+                                     headers={"Content-Type": "application/json", "X-TaskBridge-Key": CFG["syncKey"]})
+        LOCAL_OPENER.open(req, timeout=5).read()
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403, 404):
+            # Another copy (e.g. the zip download) with its own data folder and pairing code.
+            say("A different copy of TaskBridge is running on port %d (it has another data folder), "
+                "so it can't be stopped from here. Close it in Task Manager (pythonw.exe) or with its own "
+                "uninstaller." % port)
+            return STOP_OTHER_COPY
+        say("Could not ask TaskBridge to stop: %s" % e)
+        return STOP_FAILED
+    except Exception as e:
+        say("Could not ask TaskBridge to stop: %s" % e)
+        return STOP_FAILED
+    end = time.time() + timeout
+    while time.time() < end:
+        if not hub_running(port, timeout=0.5):
+            say("TaskBridge stopped.")
+            return STOP_OK
+        time.sleep(0.3)
+    say("TaskBridge did not stop in time.")
+    return STOP_FAILED
 
 
 def background_loop():
@@ -1233,6 +1362,7 @@ def main():
     ap.add_argument("--detach", action="store_true", help="run the hub in the background and exit")
     ap.add_argument("--info", action="store_true", help="print addresses and pairing code")
     ap.add_argument("--new-key", action="store_true", help="create a new pairing code")
+    ap.add_argument("--stop", action="store_true", help="stop the running hub")
     ap.add_argument("--restore", metavar="FILE", help="restore tasks from a backup file (stop the hub first)")
     ap.add_argument("--version", action="version", version="TaskBridge " + VERSION)
     args = ap.parse_args()
@@ -1249,6 +1379,12 @@ def main():
 
     port = CFG["httpPort"]
     running = hub_running(port)
+
+    if args.stop:
+        if not running:
+            say("TaskBridge is not running.")
+            return
+        sys.exit(stop_hub(port))
 
     if args.restore:
         if running:
@@ -1318,10 +1454,12 @@ def main():
         open_per_policy()
 
     try:
-        while True:
-            time.sleep(3600)
+        while not STOP.wait(3600):
+            pass
+        say("TaskBridge stopped.")
     except KeyboardInterrupt:
         say("Stopping TaskBridge.")
+    logging.info("Hub stopped")
 
 
 if __name__ == "__main__":
