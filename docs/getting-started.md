@@ -1,6 +1,6 @@
 # Getting started
 
-Setting up TaskBridge takes about five minutes: install the hub on your PC, then connect your phone once.
+Setting up TaskBridge takes about five minutes: install it on your PC, then connect your phone once.
 
 - [1. Requirements](#1-requirements)
 - [2. Install on Windows](#2-install-on-windows)
@@ -14,40 +14,39 @@ Setting up TaskBridge takes about five minutes: install the hub on your PC, then
 
 | | Needs |
 |---|---|
-| PC | Windows 10/11, macOS or Linux. **Python 3.8 or newer** (already included in the Windows download). |
+| PC | Windows 10/11 (64-bit), macOS or Linux. On Windows nothing else is needed; on macOS/Linux, **Python 3.8 or newer**. |
 | Browser on the PC | Chrome or Edge recommended (opens as its own app window). Firefox and Safari work in a normal tab. |
-| Phone | Android (Chrome) or iPhone (Safari), on the same Wi-Fi/LAN as the PC. |
+| Phone | **Android 6 or newer** (TaskBridge app), or **iPhone** (Safari, added to the Home Screen). On the same Wi-Fi/LAN as the PC. |
 | Network | Any local network: home Wi-Fi, the phone's hotspot, USB tethering or office LAN. Internet is **not** required. |
 
 ## 2. Install on Windows
 
-1. Download **`TaskBridge-<version>-Windows.zip`**.
-   - If Windows marks the file as downloaded from the internet: right-click the zip → **Properties** → tick **Unblock** → **OK**.
-2. Unzip it into a **permanent** folder, for example `D:\Personal work project\taskbridge` or `Documents\taskbridge`.
-   Don't run it from inside the zip or from the Downloads preview.
-3. Double-click **`Install on Windows.bat`**. If you see "Windows protected your PC", click **More info → Run anyway**.
+1. Download **`TaskBridge-Setup-<version>.exe`** and double-click it.
+2. If you see **"Windows protected your PC"**, click **More info → Run anyway**. (The installer isn't code-signed, so Windows doesn't recognise it yet.)
+3. Click through the installer. No administrator rights are needed. On the **Choose Components** page you can switch off any of these:
 
-The installer (no administrator rights needed):
-
-| Step | What it sets up |
+| Option | What it sets up |
 |---|---|
-| Python | Uses the bundled `python\` folder, or an installed Python 3.8+ |
-| Start at sign-in | A shortcut in your Startup folder runs the hub in the background |
-| Show tasks on unlock / wake | A Task Scheduler task "TaskBridge (show tasks on unlock)" |
+| TaskBridge | The app, its own Python and the Android app for your phone, in `%LOCALAPPDATA%\Programs\TaskBridge`. A **TaskBridge** entry in the Start menu. |
+| Start TaskBridge when I sign in | A shortcut in your Startup folder that starts TaskBridge in the background |
+| Show my tasks when I unlock or wake the PC | A Task Scheduler entry "TaskBridge (show tasks on unlock)" |
 | Desktop shortcut | **TaskBridge** on your desktop |
-| Start now | Starts the hub and opens TaskBridge |
+| Let my phone connect over Wi-Fi | A Windows Firewall rule for **private** (home) networks, so your phone can reach the PC. Windows asks for permission once. |
 
-4. If Windows Firewall asks whether Python may use the network, allow **Private networks** only.
-   Make sure your home Wi-Fi is set to *Private* (Settings → Network & internet → Wi-Fi → your network → Private).
+4. Leave **Open TaskBridge now** ticked on the last page and click **Finish**.
 
-**Try without installing:** double-click **`Start TaskBridge.bat`**. TaskBridge runs while that window stays open.
+Make sure your home Wi-Fi is set to **Private** (Settings → Network & internet → Wi-Fi → your network → Private), otherwise Windows blocks the phone.
 
-**From a source checkout** (no bundled Python): install Python from <https://www.python.org/downloads/> with "Add python.exe to PATH" ticked, then run `Install on Windows.bat`.
+Your tasks and settings are kept in `%APPDATA%\TaskBridge`. Updating means running a newer installer; your tasks stay.
+
+**Silent install** (for scripts): `TaskBridge-Setup-<version>.exe /S` installs with all options except the firewall rule and starts TaskBridge in the background.
+
+**Prefer a zip?** `TaskBridge-<version>-Windows.zip` still works: unzip it to a permanent folder and double-click **`Install on Windows.bat`**. Don't use both: uninstall one first.
 
 ## 3. Install on macOS
 
 1. Install Python 3 from <https://www.python.org/downloads/>.
-2. Put the `taskbridge` folder in your **home folder**, for example `~/taskbridge`.
+2. Download `TaskBridge-<version>.zip` and put the `taskbridge` folder in your **home folder**, for example `~/taskbridge`.
    Not in Desktop, Documents or Downloads: macOS stops background apps from reading those folders.
 3. In Terminal:
 
@@ -70,21 +69,36 @@ This adds `~/.config/autostart/taskbridge.desktop` (start at login) and an app-m
 
 Do this once per phone. The phone and the PC must be on the **same network**. No Wi-Fi? Turn on the phone's **hotspot** and connect the PC to it.
 
-1. On the PC, open TaskBridge → **Settings** (top-right) → **Connect your phone**.
-2. Scan the **QR code** with the phone's camera. The setup page opens on the phone.
-3. Follow the three steps on the phone:
+On the PC, open TaskBridge → **Settings** (top-right) → **Connect your phone**, and scan the **QR code** with the phone's camera. The setup page opens on the phone.
 
-   **Step 1: Trust your PC.** Download the certificate and install it.
+### Android: the TaskBridge app
 
-   | Android | iPhone |
-   |---|---|
-   | Tap **Download certificate**. Open Settings and search for "CA certificate" (or Security → More security settings → Encryption & credentials → Install a certificate) → **CA certificate** → Install anyway → pick `TaskBridge-CA.crt` from Downloads. Wording varies by phone. | Open the page in **Safari**, tap **Download certificate** → Allow. Settings → **Profile Downloaded** → Install. Then Settings → General → About → **Certificate Trust Settings** → switch on **TaskBridge Local CA**. |
+1. Tap **Download the app**. When the download finishes, tap it to install.
+   - Android asks to allow installs from your browser: tap **Settings** → switch on **Allow from this source** → go back → **Install**.
+   - If **Play Protect** warns about an unknown app, tap **More details → Install anyway**. The app comes from your own PC, not the Play Store, so Google doesn't know it.
+2. Back on the setup page, tap **Open in the app**. The app opens already connected to your PC (the pill at the top says **Synced**).
+3. Allow **notifications** when asked, for the morning brief.
+4. Optional: long-press the home screen → **Widgets** → **TaskBridge · Today** for today's tasks on your home screen.
 
-   Tap **Check** on the setup page. It turns green when the phone trusts your PC.
+Nothing else to install: the app checks your PC's identity itself (it remembers your PC's certificate from the QR code), so no certificate has to be installed on the phone.
 
-   **Step 2: Open TaskBridge.** The link already contains your pairing code.
+**No QR code?** Open the app, enter the PC's address (shown under Settings → Connect your phone on the PC, like `192.168.1.20`) and the pairing code, and tap **Connect**.
 
-   **Step 3: Add to Home Screen.** Android: Chrome menu ⋮ → **Install app** / **Add to Home screen**. iPhone: Share → **Add to Home Screen**.
+### iPhone (and Android without the app)
+
+The setup page shows three steps:
+
+**Step 1: Trust your PC.** Download the certificate and install it.
+
+| iPhone | Android |
+|---|---|
+| Open the page in **Safari**, tap **Download certificate** → Allow. Settings → **Profile Downloaded** → Install. Then Settings → General → About → **Certificate Trust Settings** → switch on **TaskBridge Local CA**. | Tap **Download certificate**. Open Settings and search for "CA certificate" (or Security → More security settings → Encryption & credentials → Install a certificate) → **CA certificate** → Install anyway → pick `TaskBridge-CA.crt` from Downloads. Wording varies by phone. |
+
+Tap **Check** on the setup page. It turns green when the phone trusts your PC.
+
+**Step 2: Open TaskBridge.** The link already contains your pairing code.
+
+**Step 3: Add to Home Screen.** iPhone: Share → **Add to Home Screen**. Android: Chrome menu ⋮ → **Install app** / **Add to Home screen**.
 
 > **Why a certificate?** Phones only allow offline start and the in-app mic on secure (`https://`) pages. TaskBridge makes its own small certificate authority on your PC, and it is **restricted to home-network addresses**, so it can't be used to impersonate real websites. See [security.md](security.md).
 >
@@ -102,9 +116,9 @@ Problems? See [troubleshooting.md](troubleshooting.md).
 
 | | |
 |---|---|
-| Windows | Double-click **`Uninstall TaskBridge.bat`** (removes auto-start, the unlock task and the desktop shortcut, and stops the hub) |
+| Windows (installer) | Settings → Apps → **TaskBridge** → Uninstall. It asks whether to delete your tasks too (default: keep them in `%APPDATA%\TaskBridge`). |
+| Windows (zip) | Double-click **`Uninstall TaskBridge.bat`**. Your tasks stay in the `data` folder; delete the folder to remove everything. |
 | macOS | `launchctl unload ~/Library/LaunchAgents/com.taskbridge.hub.plist && rm ~/Library/LaunchAgents/com.taskbridge.hub.plist` |
 | Linux | `rm ~/.config/autostart/taskbridge.desktop ~/.local/share/applications/taskbridge.desktop` |
-
-Your tasks stay in the `data` folder. Delete the whole `taskbridge` folder to remove everything.
-On the phone, remove the home-screen app and (optionally) the **TaskBridge** certificate.
+| Android | Uninstall the TaskBridge app like any app. |
+| iPhone | Remove the home-screen app and (optionally) the **TaskBridge** certificate profile. |

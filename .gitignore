@@ -24,3 +24,9 @@ npm-debug.log*
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Android app build output and the signing key (keep android/signing/ private and backed up)
+android/build/
+android/signing/
+*.jks
+*.keystore

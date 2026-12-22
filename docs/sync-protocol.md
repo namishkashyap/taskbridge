@@ -123,6 +123,10 @@ Returns the current values of those fields.
 
 Authenticated. Sends the morning brief to the ntfy address now. Returns `{ "ok": true, "info": "HTTP 200" }`.
 
+### `POST /api/shutdown`
+
+Authenticated, **and** only from the PC itself (same check as `/api/pairinfo`, otherwise `403`). Stops the hub about 0.3 s after answering `{ "ok": true }`. Used by `server.py --stop` and the Windows installer.
+
 ### `GET /api/pairinfo`
 
 **Only answered for requests from the PC itself** (client address `127.0.0.1`/`::1` **and** `Host: localhost`/`127.0.0.1`; anything else gets `403`). No CORS headers, so other websites can't read it. The PC's app uses it to pair itself and to draw the phone QR code.
@@ -130,11 +134,16 @@ Authenticated. Sends the morning brief to the ntfy address now. Returns `{ "ok":
 ```json
 {
   "key": "ABCD-EFGH-JKMN", "name": "MY-PC", "https": true, "httpPort": 8765, "httpsPort": 8766,
+  "caFingerprint": "<SHA-256 of the CA certificate, hex>", "apk": true, "version": "1.1.0",
+  "localName": "my-pc.local",
   "addresses": [ { "ip": "192.168.1.20",
-                   "setupUrl": "http://192.168.1.20:8765/phone#key=ABCD-EFGH-JKMN",
-                   "appUrl": "https://192.168.1.20:8766/#pair=ABCD-EFGH-JKMN" } ]
+                   "setupUrl": "http://192.168.1.20:8765/phone#key=ABCD-EFGH-JKMN&fp=<fingerprint>",
+                   "appUrl": "https://192.168.1.20:8766/#pair=ABCD-EFGH-JKMN",
+                   "androidUrl": "taskbridge://pair?host=192.168.1.20&port=8766&http=8765&key=ABCD-EFGH-JKMN&fp=<fingerprint>&name=MY-PC" } ]
 }
 ```
+
+`androidUrl` (only when HTTPS is on) opens the Android app and pairs it: the app downloads `/ca.crt` over `http`, accepts it only if its SHA-256 equals `fp`, and from then on trusts only that CA for this hub. `apk` says whether the hub can serve the Android app.
 
 ### Other routes
 
@@ -142,8 +151,13 @@ Authenticated. Sends the morning brief to the ntfy address now. Returns `{ "ok":
 |---|---|
 | `GET /` and static files | The app from `web/` (path traversal is blocked; `phone.html` is only served as `/phone`) |
 | `GET /phone` | Phone setup page (with this PC's ports and name filled in) |
-| `GET /ca.crt` | The certificate authority, for installing on phones |
+| `GET /ca.crt` | The certificate authority, for installing on phones (and for the Android app to pin) |
+| `GET /TaskBridge.apk` | The Android app, if it is next to the hub (`android/TaskBridge.apk` in an installed copy or a zip, or `android/build/TaskBridge.apk` in a source checkout); otherwise `404`. Served as a download. |
 | `GET /manifest.webmanifest[?pair=CODE]` | Web app manifest. With a valid `pair` code its `start_url` carries the code, so an iPhone home-screen app (which has separate storage from Safari) starts already paired. |
+
+### Request bodies
+
+`POST` bodies are JSON, at most 5 MB, with a `Content-Length` or chunked transfer encoding. The hub always reads the whole body before answering, so even a refused request gets a clean answer (`401`, `403`, …) rather than a reset connection.
 
 ### CORS
 

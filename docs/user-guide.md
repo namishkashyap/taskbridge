@@ -1,6 +1,6 @@
 # User guide
 
-TaskBridge is the same app on your PC and your phone. Everything below works on both.
+TaskBridge is the same app on your PC and your phone. Everything below works on both. The Android app adds a few phone-only extras, described in [The Android app](#the-android-app).
 
 - [The Today screen](#the-today-screen)
 - [Adding tasks](#adding-tasks)
@@ -10,6 +10,7 @@ TaskBridge is the same app on your PC and your phone. Everything below works on 
 - [The sync pill](#the-sync-pill)
 - [Morning brief and reminders](#morning-brief-and-reminders)
 - [Opening by itself on the PC](#opening-by-itself-on-the-pc)
+- [The Android app](#the-android-app)
 - [Settings reference](#settings-reference)
 - [Backups and export](#backups-and-export)
 
@@ -48,7 +49,7 @@ Tap the **mic** button and speak. The task is added when you stop talking.
 
 | Option | Notes |
 |---|---|
-| In-app mic | Uses the browser's speech recognition. In Chrome this needs internet (Google's speech service). Safari uses Apple's. Needs the secure `https://` address on the phone. |
+| In-app mic | Uses the browser's speech recognition. In Chrome this needs internet (Google's speech service). Safari uses Apple's. Needs the secure `https://` address on the phone. In the **Android app** the mic opens the phone's own voice input (Google's, or your phone maker's), which can work offline if offline speech is downloaded. |
 | Keyboard mic | The microphone key on Gboard or the iPhone keyboard works in the task box, often offline. Also works in basic mode. |
 | Language | Settings → **Voice language**: English (US/UK/India), Hindi, Punjabi, Urdu, Bengali, Tamil, Telugu and more. Dates and times are understood in English. |
 
@@ -100,7 +101,9 @@ Syncing happens right after every change, every 30 seconds while the app is open
 
 ## Morning brief and reminders
 
-Settings → **Morning brief & reminders** (these settings are stored on the PC, so they're shared by all devices):
+Settings → **Morning brief & reminders** (these settings are stored on the PC, so they're shared by all devices).
+
+With the **Android app**, the brief shows as a notification on the phone at the brief time, with no extra setup and no internet (see [The Android app](#the-android-app)). The ntfy option below is for iPhone, or for getting the brief while away from home.
 
 | Setting | Default | What it does |
 |---|---|---|
@@ -141,6 +144,23 @@ Setting **When I sign in / unlock my PC**:
 
 On Chrome or Edge, TaskBridge opens in its own app window. Otherwise it opens in your default browser.
 
+## The Android app
+
+The Android app is the same TaskBridge app, packed with your PC's files so it opens instantly and works offline. It adds:
+
+| Feature | How it works |
+|---|---|
+| **Pairing by QR code** | Scan the QR code on the PC, then tap **Open in the app** on the setup page. The app checks your PC's certificate against the one in the QR code and only ever trusts that one, so you don't install any certificate. Without the QR code: enter the PC's address and the pairing code on the start screen. |
+| **Morning brief notification** | At the brief time set on the PC (default 10:00) the phone shows *"Good morning · your tasks for today"* with what's due, in progress and overdue. If the phone is on your Wi-Fi it first gets the latest tasks from the PC; otherwise it uses what it last synced. If the phone was off at the brief time it shows the brief when it's turned on, up to 3 hours late. Switch it off for this phone in Settings → This device → **Morning brief as a notification on this phone**. Turning off the brief on the PC turns it off everywhere. |
+| **Home-screen widget** | Long-press the home screen → Widgets → **TaskBridge · Today**. Shows today's summary and tasks (in progress, overdue, due today); tap it to open the app, tap **+** to add a task. It updates whenever the app syncs, every 30 minutes and just after midnight. |
+| **Voice** | The mic uses the phone's own speech recognition (a voice prompt pops up). **Read my day** uses the phone's text-to-speech voice. |
+| **Back button** | Closes an open dialog first; otherwise leaves the app. |
+| **Export** | Settings → Export tasks opens the share sheet (save to Files, Drive, email…). |
+
+The app talks only to your PC, and only on your home network (addresses like `192.168.x.x`, `10.x.x.x`, `172.16–31.x.x`, Tailscale's `100.64–127.x.x`, or `*.local`). It has no internet features of its own.
+
+Android 13 and newer ask whether TaskBridge may show notifications; allow it for the morning brief. Some phones (Xiaomi, Huawei, some Samsung modes) stop alarms of apps they consider unused. If the brief doesn't show up, set TaskBridge's battery usage to **Unrestricted**.
+
 ## Settings reference
 
 | Section | Settings |
@@ -148,11 +168,11 @@ On Chrome or Edge, TaskBridge opens in its own app window. Otherwise it opens in
 | **Connect your phone** (PC only) | QR code, pairing code, which PC address to use |
 | **Sync** | Status, pairing code, PC address (leave empty for automatic), **Sync now**, **Download everything again** |
 | **Morning brief & reminders** | See above |
-| **This device** | Device name, voice language, **Export tasks (JSON)** |
+| **This device** | Device name, voice language, **Export tasks (JSON)**; in the Android app also **Morning brief as a notification on this phone** |
 
 ## Backups and export
 
-- The hub keeps a **daily backup** of all tasks in `data/backups/` (the last 14 days).
-- To recover from a backup, stop TaskBridge and run `python hub/server.py --restore data/backups/tasks-<date>.json`, then start it again. Your devices merge back anything newer they still have.
+- The hub keeps a **daily backup** of all tasks in `backups/` in the data folder (the last 14 days). The data folder is `%APPDATA%\TaskBridge` for the Windows installer, otherwise `data/` in the TaskBridge folder (see [configuration.md](configuration.md#the-data-folder)).
+- To recover from a backup, stop TaskBridge and run `python hub/server.py --restore <data folder>/backups/tasks-<date>.json`, then start it again. Your devices merge back anything newer they still have. With the Windows installer: `"%LOCALAPPDATA%\Programs\TaskBridge\python\python.exe" "%LOCALAPPDATA%\Programs\TaskBridge\hub\server.py" --restore "%APPDATA%\TaskBridge\backups\tasks-<date>.json"`.
 - **Export tasks (JSON)** in Settings downloads your tasks from the device you're on.
-- To move to a new PC, copy the whole `data` folder to the new installation. Devices stay paired.
+- To move to a new PC, copy the whole data folder to the new installation before its first start. Devices stay paired.

@@ -4,11 +4,14 @@
 
 | Tool | Version | For |
 |---|---|---|
-| Python | 3.8+ | Running the hub and its tests |
-| Node.js | 18+ | Parser tests and the end-to-end test |
-| Playwright + Chromium | see `package.json` | End-to-end test only |
+| Python | 3.8+ | Running the hub and its tests; the build scripts |
+| Node.js | 18+ | Parser tests and the end-to-end tests |
+| Playwright + Chromium | see `package.json` | End-to-end tests only |
+| JDK | 8+ (tested with 21) | Android app: building it and its logic tests |
+| Android build tools | Ubuntu/Debian: `sudo apt-get install android-sdk-platform-23 aapt dalvik-exchange zipalign apksigner` | Android app |
+| NSIS 3 + MinGW-w64 | Ubuntu/Debian: `sudo apt-get install nsis gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64` | Windows installer and launcher |
 
-No build step: the hub is one Python file, and the app is plain HTML, CSS and JavaScript (no framework, no bundler).
+No build step for the app itself: the hub is one Python file, and the app is plain HTML, CSS and JavaScript (no framework, no bundler). Only the Android app and the Windows installer are built.
 
 ## Run from source
 
@@ -39,16 +42,36 @@ web/
   phone.html, phone.js        phone setup page
   icons/                      app icons (SVG source + PNG/ICO renders)
   vendor/qrcode.js            QR code generator (MIT, third party)
+android/
+  AndroidManifest.xml         package app.taskbridge.android, permissions, activity, receivers, widget
+  res/                        strings, theme (light/dark), widget layout, icons
+  src/app/taskbridge/android/
+    MainActivity.java         WebView, serves assets/web, pairing links, voice, read-aloud, back button
+    Bridge.java               window.TaskBridgeAndroid (called by web/app.js)
+    Net.java                  HTTPS with the pinned CA, pairing, home-network address check
+    Assets.java               serves the bundled web/ files with a strict CSP
+    Store.java                settings + task snapshot
+    Brief.java                today's summary, merge, next brief time (plain Java, unit-tested)
+    Alarms.java, BriefReceiver.java   morning-brief alarm and notification, re-scheduling
+    TodayWidget.java          home-screen widget
+packaging/windows/
+  installer.nsi               NSIS installer (per user, components, firewall rule, uninstaller)
+  launcher.c                  TaskBridge.exe (runs python\pythonw.exe hub\server.py, no console)
+  launcher.rc.in, TaskBridge.exe.manifest, wizard.bmp
 scripts/
-  windows/install.ps1         auto-start, unlock/wake task, shortcuts
+  windows/install.ps1         zip download: auto-start, unlock/wake task, shortcuts
   windows/uninstall.ps1
   macos/install.sh            LaunchAgent
   linux/install.sh            XDG autostart + menu entry
+  build/build_android.py      builds and signs the APK (and runs its JVM tests with --test)
+  build/build_windows.py      builds TaskBridge.exe and the installer
   build/build_release.py      builds the download zips into dist/
 tests/
   parser.test.js              parser cases (Node, no dependencies)
   test_hub.py                 hub unit/integration tests (unittest, no dependencies)
+  android/BriefTest.java      Android app logic on a normal JVM
   e2e/sync.e2e.js             PC + phone browsers syncing through a real hub (Playwright)
+  e2e/android-bridge.e2e.js   the Android app's page, with a stand-in for the Java bridge, against a real hub
 docs/                         documentation
 .github/                      CI workflow, issue and PR templates
 ```
@@ -60,32 +83,47 @@ npm test                                   # parser + hub tests (same as the two
 node tests/parser.test.js
 python3 -m unittest discover -s tests -v
 
+python3 scripts/build/build_android.py --test   # Android app logic (downloads org.json once, SHA-256 pinned)
+
 npm install                                # once: installs Playwright
 npx playwright install chromium            # once, if no Chromium is installed
-npm run test:e2e                           # end-to-end
+npm run test:e2e                           # both end-to-end tests
 ```
 
 | Suite | Covers |
 |---|---|
 | `parser.test.js` | 40 phrases: dates, times, parts of day, priority, "starting now", filler removal, false positives ("Movie night", "Log in") |
-| `test_hub.py` | Auth and ping, last-writer-wins, incremental pull, deterministic tie-break, epoch change, input cleaning, `/api/pairinfo` local-only + DNS-rebinding check, static files and path traversal, manifest pairing, config validation, rate limiting, brief text, backup restore |
+| `test_hub.py` | Auth and ping, last-writer-wins, incremental pull, deterministic tie-break, epoch change, input cleaning, `/api/pairinfo` local-only + DNS-rebinding check, static files and path traversal, manifest pairing, config validation, rate limiting, brief text, backup restore, shutdown (key + this PC only), Android pairing link, APK download, installed-copy data folder, chunked bodies, clean 401 for refused requests |
+| `android/BriefTest.java` | Brief counts, order and text; merge (newest wins, device tie-break); next brief time incl. the 3-hour catch-up; home-network address check |
 | `e2e/sync.e2e.js` | Starts a hub on free ports with a temporary data folder, then: PC auto-pairs; natural-language add; wrong code is refused and sees nothing; phone pairs via link; phone → PC; done on PC → phone; phone offline queue and catch-up; hub's final state |
+| `e2e/android-bridge.e2e.js` | Loads the bundled page at `https://appassets.androidplatform.net/` with the app's CSP and a Node stand-in for the Java bridge that pins the CA like `Net.java`: offline use before pairing; wrong code refused; typed pairing; voice; widget snapshot and brief time; read-aloud, notification toggle, back button; PC → app on resume; pairing link incl. a wrong fingerprint; no network requests or CSP errors from the page |
+
+Set `PYTHON` to run the end-to-end tests against another Python, for example the bundled Windows one under Wine.
 
 The end-to-end test uses `127.0.0.2` as the phone's address, which works on Linux and Windows. CI runs all three suites on every push and pull request (`.github/workflows/ci.yml`).
 
-Manual checks still worth doing before a release: the Windows installer on a real PC (sign-in, unlock, wake), the macOS LaunchAgent, certificate install on a real Android phone and iPhone, and voice input on both.
+Manual checks still worth doing before a release: the Windows installer on a real PC (sign-in, unlock, wake, firewall prompt), the APK on a real Android phone (install, pairing link, widget, morning notification, voice), the macOS LaunchAgent, certificate install on an iPhone, and voice input.
 
 ## Building a release
 
 ```bash
-python3 scripts/build/build_release.py              # both zips
-python3 scripts/build/build_release.py --no-windows # only the cross-platform zip
+python3 scripts/build/build_android.py              # 1. the APK (first: makes the signing key)
+python3 scripts/build/build_windows.py              # 2. the Windows installer (includes the APK)
+python3 scripts/build/build_release.py              # 3. the zips (include the APK)
 ```
+
+or `npm run build:all`.
 
 | Output | Contents |
 |---|---|
+| `dist/TaskBridge-<version>.apk` | The Android app. minSdk 23 (Android 6), targetSdk 34. Also copied into the installer and the zips, so the PC can offer it to phones at `/TaskBridge.apk`. |
+| `dist/TaskBridge-Setup-<version>.exe` | Windows installer: `TaskBridge.exe`, `hub\`, `web\`, `docs\`, `python\`, `android\TaskBridge.apk`, and the `installed` marker (data goes to `%APPDATA%\TaskBridge`). |
 | `dist/TaskBridge-<version>.zip` | App, scripts, docs. Needs Python 3.8+ installed. |
 | `dist/TaskBridge-<version>-Windows.zip` | The same plus `python/`: the official Windows Python from the NuGet `python` package (published by the Python Software Foundation), trimmed of pip, headers and import libraries. |
+
+### The Android signing key
+
+The first `build_android.py` run creates `android/signing/release.jks` (RSA 3072, valid 30 years) and `release.properties` with its random password. Both are ignored by git. **Back them up and keep them private.** Android installs an update over an existing app only if it's signed with the same key; with a different key, users must uninstall and pair again. To build releases on another machine or in CI, copy that folder there (in CI, from an encrypted secret). The CI workflow builds with a throw-away key, so its APK is for testing only.
 
 The Python package's SHA-256 is pinned in `build_release.py`; a different download is refused. To move to a newer Python, download the new `.nupkg`, verify it, and add its version and hash to `PINNED_PYTHON`.
 
@@ -93,19 +131,20 @@ The bundled `python/` folder and `dist/` are not committed to git (see `.gitigno
 
 ### Release checklist
 
-1. Update `VERSION` in `hub/server.py` and `CACHE` in `web/sw.js` if the app shell changed.
+1. Update `VERSION` in `hub/server.py` (the APK, installer and zips take their version from it), `version` in `package.json`, and `CACHE` in `web/sw.js` if the app shell changed.
 2. Add a section to `CHANGELOG.md`.
-3. Run all tests.
-4. `python3 scripts/build/build_release.py`.
-5. Tag the commit (`git tag v1.0.0 && git push --tags`) and attach the zips from `dist/` to a GitHub release.
+3. Run all tests (including `build_android.py --test` and `npm run test:e2e`).
+4. `npm run build:all` with the real signing key in `android/signing/`.
+5. Tag the commit (`git tag v1.1.0 && git push --tags`) and attach the APK, the installer and the zips from `dist/` to a GitHub release.
 
 ## Coding guidelines
 
 - **Hub:** Python standard library only, compatible with Python 3.8. Keep it one file so it can be copied anywhere.
-- **App:** plain ES2017+ JavaScript, no dependencies, no build step. All text shown in the UI goes through `esc()`.
+- **App:** plain ES2017+ JavaScript, no dependencies, no build step. All text shown in the UI goes through `esc()`. Anything that needs the network must also work through the Android bridge (`fetchT` → `nativeFetch`): the page inside the app can't use `fetch`.
+- **Android:** Java 8 language level, no lambdas (the `dx` dexer), no libraries. Build against API 23; reach newer APIs through reflection or guard them with `Build.VERSION.SDK_INT`. Keep `Brief.java` free of Android classes so it stays testable on the JVM.
 - **Sync changes:** anything that changes the task format or sync rules needs a test in `tests/test_hub.py` and an update to [sync-protocol.md](sync-protocol.md).
 - **Parser changes:** add cases to `tests/parser.test.js`, including phrases that must *not* be read as dates or times.
 - **Docs:** user-visible changes go in `CHANGELOG.md` and the relevant page in `docs/`.
-- Formatting follows `.editorconfig` (4 spaces for Python and PowerShell, 2 for JS/HTML/CSS, CRLF for `.bat` files).
+- Formatting follows `.editorconfig` (4 spaces for Python, PowerShell, Java and C; 2 for JS, HTML, CSS, XML and NSIS; CRLF for `.bat` files).
 
 See [CONTRIBUTING.md](../CONTRIBUTING.md) for the pull-request process.

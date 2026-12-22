@@ -23,31 +23,34 @@
 | **Opens by itself** | Starts when you sign in to your PC and shows today's list when you unlock it or open the lid (once a day, every time, or never). |
 | **Today view** | What's due today, what's **in progress since this morning**, what's overdue, what's pending, and the next 7 days. |
 | **Voice input** | Tap the mic and say "Call the bank tomorrow at 11 a.m., urgent". Date, time and priority are filled in for you. |
-| **Morning brief** | Optional 10 AM summary and reminders for timed tasks, pushed to your phone (via the free ntfy app). "Read my day" reads it out loud. |
-| **Private by design** | A pairing code protects your tasks; HTTPS for the phone uses a certificate authority that only works for home-network addresses. |
-| **Nothing to install** | The hub is a single Python file using only the standard library. The Windows download even brings its own Python. |
+| **Android app** | Install it from your PC's setup page: pairs by QR code, a **home-screen widget** with today's tasks, the **morning brief as a notification** at 10 AM (time set on the PC), the phone's own voice input and read-aloud. |
+| **Morning brief** | Optional 10 AM summary: a notification from the Android app, or pushed via the free ntfy app (iPhone too), plus reminders for timed tasks. "Read my day" reads it out loud. |
+| **Private by design** | A pairing code protects your tasks; HTTPS for the phone uses a certificate authority that only works for home-network addresses, and the Android app pins it. |
+| **Easy to install** | A normal Windows installer (no admin rights, brings its own Python) and an Android APK. The hub itself is a single Python file using only the standard library. |
 
 ## Quick start
 
-**Windows:** download `TaskBridge-<version>-Windows.zip`, unzip it to a permanent folder, and double-click **`Install on Windows.bat`**.
+**Windows:** download and run **`TaskBridge-Setup-<version>.exe`**. (Unsigned: if Windows says "Windows protected your PC", click **More info → Run anyway**.)
 
-**macOS / Linux:** install Python 3.8+, then run:
+**Android:** on the PC open TaskBridge → **Settings** → **Connect your phone** and scan the QR code. Tap **Download the app**, install it, then tap **Open in the app**. (Or install `TaskBridge-<version>.apk` directly.)
+
+**iPhone:** scan the same QR code and follow the three steps on the page (it ends up as a Home Screen app).
+
+**macOS / Linux:** install Python 3.8+, unzip `TaskBridge-<version>.zip`, then run:
 
 ```bash
 bash scripts/macos/install.sh     # macOS
 bash scripts/linux/install.sh     # Linux
 ```
 
-**Phone:** on the PC open TaskBridge → **Settings** → **Connect your phone**, scan the QR code and follow the three steps.
-
 Full instructions: **[docs/getting-started.md](docs/getting-started.md)**.
 
-Just trying it? `python3 hub/server.py --open` (or double-click `Start TaskBridge.bat` on Windows).
+Just trying it from source? `python3 hub/server.py --open`.
 
 ## How it works
 
 ```
-   PC (browser window)                       Phone (home-screen app)
+   PC (browser window)                       Phone (Android app / iPhone home-screen app)
    ┌───────────────────┐                     ┌───────────────────┐
    │ TaskBridge app    │                     │ TaskBridge app    │
    │ own copy of tasks │                     │ own copy of tasks │
@@ -56,7 +59,7 @@ Just trying it? `python3 hub/server.py --open` (or double-click `Start TaskBridg
              │                                         │
              └──────────────►  TaskBridge hub  ◄───────┘
                                hub/server.py on the PC
-                               data/tasks.json (master copy + daily backups)
+                               tasks.json (master copy + daily backups)
 ```
 
 Each device saves changes locally first and syncs with the hub right after a change, every 30 seconds, and when the app is opened. If the same task was changed on two devices while apart, the later change wins on every device. Details: [docs/architecture.md](docs/architecture.md) and [docs/sync-protocol.md](docs/sync-protocol.md).
@@ -66,45 +69,49 @@ Each device saves changes locally first and syncs with the hub right after a cha
 ```
 taskbridge/
 ├── hub/server.py            the hub: sync server, HTTPS, auto-open, morning brief (Python 3.8+, stdlib only)
-├── web/                     the app (same code on PC and phone): HTML, CSS, JS, service worker, icons
+├── web/                     the app (same code on PC, phone browser and inside the Android app)
+├── android/                 Android app: WebView shell, native bridge, widget, morning-brief alarm (Java, no Gradle)
+├── packaging/windows/       Windows installer (NSIS) and the TaskBridge.exe launcher (C)
 ├── scripts/
-│   ├── windows/             install.ps1 / uninstall.ps1 (auto-start, unlock/wake task, shortcut)
+│   ├── windows/             install.ps1 / uninstall.ps1 for the zip download
 │   ├── macos/install.sh     LaunchAgent
 │   ├── linux/install.sh     XDG autostart + app-menu entry
-│   └── build/               build_release.py: makes the download zips
-├── tests/                   parser tests (Node), hub tests (Python), end-to-end test (Playwright)
+│   └── build/               build_android.py (APK), build_windows.py (installer), build_release.py (zips)
+├── tests/                   parser (Node), hub (Python), Android logic (Java), end-to-end (Playwright)
 ├── docs/                    documentation
-├── Install on Windows.bat   double-click setup
+├── Install on Windows.bat   setup for the zip download
 ├── Start TaskBridge.bat     run without installing
 ├── Uninstall TaskBridge.bat remove auto-start (keeps your tasks)
-└── data/                    created on first run: tasks, backups, settings, certificates (private, not in git)
+└── data/                    created on first run when run from a folder: tasks, backups, settings, certificates
+                             (the Windows installer uses %APPDATA%\TaskBridge instead; private, not in git)
 ```
 
 ## Documentation
 
 | Document | What's in it |
 |---|---|
-| [Getting started](docs/getting-started.md) | Installing on Windows, macOS and Linux; connecting your phone |
-| [User guide](docs/user-guide.md) | Every feature: Today view, voice, what you can say, morning brief, reminders, settings |
+| [Getting started](docs/getting-started.md) | Installing on Windows, macOS and Linux; installing the Android app; connecting your phone |
+| [User guide](docs/user-guide.md) | Every feature: Today view, voice, what you can say, the Android app and widget, morning brief, reminders, settings |
 | [Configuration](docs/configuration.md) | Settings, `config.json`, command-line options, the data folder |
 | [Architecture](docs/architecture.md) | Components, data flow, offline behaviour, design decisions |
 | [Sync protocol & API](docs/sync-protocol.md) | The sync algorithm and every HTTP endpoint |
 | [Security](docs/security.md) | Pairing, the local certificate authority, threat model |
 | [Troubleshooting](docs/troubleshooting.md) | Common problems and fixes |
-| [Development](docs/development.md) | Running from source, tests, building releases, contributing |
+| [Development](docs/development.md) | Running from source, tests, building the APK, the Windows installer and the zips |
 | [Possibilities](docs/possibilities.md) | Other ways this could be built (native, cloud, existing apps) and the roadmap |
 
 ## Running the tests
 
 ```bash
 node tests/parser.test.js                    # voice/typing parser (40 phrases)
-python3 -m unittest discover -s tests -v     # hub: sync rules, auth, rate limit, input cleaning, paths
-npm install && npm run test:e2e              # PC + phone browsers syncing through a real hub
+python3 -m unittest discover -s tests -v     # hub: sync rules, auth, rate limit, input cleaning, paths, shutdown
+python3 scripts/build/build_android.py --test  # Android app logic on the JVM (brief, merge, alarm time, address check)
+npm install && npm run test:e2e              # PC + phone browsers, and the Android app's page, against a real hub
 ```
 
 ## Status
 
-Version **1.0.0**. Tested automatically on Linux (unit tests, and Chromium end-to-end tests with a desktop and an emulated Android phone). The Windows and macOS installers and real phones still need testing on real devices; see [CHANGELOG.md](CHANGELOG.md).
+Version **1.1.0**. Tested automatically: unit tests on Linux, Windows and macOS in CI; end-to-end tests in Chromium (PC, phone browser, and the Android app's page with its bridge); the Windows installer and the hub on the bundled Windows Python under Wine (install, update while running, start, stop, uninstall). The APK is built, signed and inspected but has not run on a real phone yet, and the installer has not run on a real Windows PC; see [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

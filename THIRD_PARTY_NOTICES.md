@@ -11,10 +11,26 @@ TaskBridge includes or redistributes the following third-party software.
 
 The word "QR Code" is a registered trademark of DENSO WAVE INCORPORATED.
 
-## Python (Windows download only)
+## Python (Windows installer and Windows zip only)
 
-- Folder: `python/` in `TaskBridge-<version>-Windows.zip` (not in this repository)
+- Folder: `python/` in `TaskBridge-Setup-<version>.exe` and `TaskBridge-<version>-Windows.zip` (not in this repository)
 - Python 3.14, from the official NuGet package `python`, published by the Python Software Foundation
 - Copyright (c) 2001 Python Software Foundation; All Rights Reserved
 - License: Python Software Foundation License Version 2, full text in `python/LICENSE.txt` (includes the licenses of the components Python bundles, such as OpenSSL, libffi, SQLite and zlib)
 - Changes: unused parts removed (pip, C headers, import libraries, `ensurepip`, `pydoc_data`); no files modified
+
+## NSIS (Windows installer only)
+
+- The installer and uninstaller in `TaskBridge-Setup-<version>.exe` are built with NSIS 3 (Nullsoft Scriptable Install System), including its Modern UI, `nsExec` plug-in and installer stub code
+- Copyright (C) 1999-2023 Nullsoft and Contributors
+- License: zlib/libpng license, <https://nsis.sourceforge.io/License>; the LZMA compression code is under the Common Public License / LZMA SDK terms described there
+
+## MinGW-w64 runtime (Windows launcher only)
+
+- `TaskBridge.exe` is compiled with MinGW-w64 GCC and contains its C runtime start-up code
+- License: the mingw-w64 runtime is in the public domain or under permissive licenses (ZPL / MIT-style), <https://www.mingw-w64.org/>
+
+## Used for testing only (not distributed)
+
+- **org.json** (JSON-java, version 20240303, public domain): downloaded by `scripts/build/build_android.py --test` to run the Android app's logic tests on a desktop JVM. The Android app itself uses the `org.json` copy built into Android.
+- **Playwright** (Apache-2.0): end-to-end tests.

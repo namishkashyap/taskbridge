@@ -42,7 +42,7 @@ If there's no Wi-Fi router at all, you can still make a local network:
 Built with Flutter, React Native, or Kotlin + Swift.
 - **Adds:** a real **home-screen widget** showing today's tasks, true **scheduled notifications at 10 AM** without internet, offline voice recognition on the phone, **automatic discovery** of the PC on the network (no IP addresses), background sync.
 - **Cons:** several times more work. Android is easy to install from a file (APK). An **iPhone needs a Mac and a paid Apple developer account** ($99/year) to install your own app permanently.
-- **Good next step** once the prototype proves the idea: wrap TaskBridge's web app in an Android shell (Capacitor or a Trusted Web Activity) to get the widget and notifications while reusing all the code.
+- **Done in 1.1.0 for Android:** TaskBridge's web app now ships inside a thin Android shell (plain Java, no Capacitor) that adds the widget, the 10 AM notification without internet, the phone's voice input, and pairing without a certificate. See [architecture.md](architecture.md#the-android-app).
 
 ### C. Cloud sync (Firebase, Supabase, or your own server)
 - **Pros:** syncs **anywhere**, even when the PC is off; easy push notifications.
@@ -73,10 +73,11 @@ Built with Flutter, React Native, or Kotlin + Swift.
 |---|---|---|---|
 | **Today screen** as the app's home page | Open the app → "Good morning · 3 due today, 1 in progress, 1 overdue… Next up: …" plus lists | Nothing | ✅ built |
 | **"Read my day" button** | The phone reads your day out loud | Nothing | ✅ built |
-| **Push notification at 10:00** | A notification with your list; tapping it opens the app | Free **ntfy** app on the phone, internet on the PC (or run your own ntfy server at home) | ✅ built (optional) |
+| **Notification at 10:00 from the Android app** | "Good morning · your tasks for today" with the list; tapping it opens the app | The TaskBridge Android app | ✅ built (1.1.0) |
+| **Push notification at 10:00 via ntfy** | Same, for iPhone or while away from home | Free **ntfy** app on the phone, internet on the PC (or run your own ntfy server at home) | ✅ built (optional) |
 | **Reminder when a task's time comes** | "Call bank – 11:00" notification | Same as above | ✅ built (optional) |
 | **Phone automation opens the app at 10:00** | iPhone: Shortcuts → Automation → Time of Day → Open App. Android: Modes & Routines (Samsung), MacroDroid, or Tasker | Nothing extra | Works today (set up on the phone) |
-| **Home-screen widget** | Always visible, no tap | A native app (option B) | Future |
+| **Home-screen widget** | Always visible, no tap | The TaskBridge Android app | ✅ built for Android (1.1.0); iPhone would need a native app |
 
 "Started today" is tracked: pressing **Start** on a task records when you started it, and the Today screen shows an **In progress · since 9:40** section.
 
@@ -86,7 +87,7 @@ Built with Flutter, React Native, or Kotlin + Swift.
 
 | Way | Works offline? | Status |
 |---|---|---|
-| **Mic button in the app.** Say "Call the bank tomorrow at 11 a.m., urgent" and it fills in the date, time and priority | Needs internet in Chrome (Google speech). Safari uses Apple's speech service | ✅ built |
+| **Mic button in the app.** Say "Call the bank tomorrow at 11 a.m., urgent" and it fills in the date, time and priority | Needs internet in Chrome (Google speech). Safari uses Apple's speech service. The Android app uses the phone's speech recognizer, which can work offline | ✅ built |
 | **Microphone key on the phone keyboard** (Gboard / iPhone keyboard) in the task box | Often yes (offline voice typing) | ✅ works automatically |
 | Many languages for speech (English-India, Hindi, Punjabi, …) | n/a | ✅ setting (dates and times are understood in English) |
 | "Hey Siri / Hey Google, add a task" | n/a | Future: needs a small "add" API + a Shortcut (iPhone) or a native app (Android) |
@@ -101,22 +102,23 @@ What the voice and typing parser understands: *today, tonight, tomorrow (morning
 - Every task carries a "last changed" time. When two devices change the **same** task while apart, the **later change wins**, everywhere. Different tasks never clash.
 - Each device only sends what changed since its last sync, so syncing is quick even with thousands of tasks.
 - Deleting keeps a small "deleted" marker so a task doesn't come back from another device.
-- The hub keeps a **daily backup** (last 14 days) in `data/backups/`.
+- The hub keeps a **daily backup** (last 14 days) in `backups/` in its data folder.
 
 ---
 
-## 7. Limits of this first version (honest list)
+## 7. Limits (honest list)
 
 - The phone syncs only when it's on the **same network as the PC** and the hub is running (it works offline in between and catches up automatically).
-- First phone setup needs **installing a certificate**, or using "basic mode" (no offline start, no in-app mic button).
+- On **iPhone**, the first phone setup needs **installing a certificate**, or using "basic mode" (no offline start, no in-app mic button). The Android app doesn't need it.
 - If your PC's address changes (new router, hotspot), the phone may need the new address. A **DHCP reservation** in your router fixes the address permanently. The app also has a "PC address" setting.
-- No home-screen widget (needs a native app).
-- Built and tested on Linux with automated browser tests (PC + Android phone emulation, offline mode, conflicting edits, wrong pairing code). The **Windows/Mac installers and real phones were not tested** in this environment.
+- No home-screen widget on iPhone (needs a native app and an Apple developer account).
+- The APK and the Windows installer are not code-signed by a known publisher, so Android and Windows show a warning before installing.
+- Tested automatically on Linux (browsers, the Android app's page with a stand-in bridge, JVM tests of the app's logic) and with the Windows installer and Windows Python under Wine. The **APK on a real phone, the installer on a real Windows PC, and the Mac installer were not tested** in this environment.
 
 ## 8. Suggested roadmap
 
 1. Try TaskBridge for a week on your PC and phone.
 2. Add **recurring tasks** ("every Monday").
 3. Add a simple **"add task" API** so Siri Shortcuts / Google Assistant routines can add tasks by voice from the lock screen.
-4. Wrap the app for **Android** to get a widget and offline notifications.
+4. ~~Wrap the app for **Android** to get a widget and offline notifications.~~ Done in 1.1.0.
 5. Optional: **Tailscale** for syncing when you're away from home, still without a cloud.

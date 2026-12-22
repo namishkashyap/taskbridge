@@ -1,6 +1,6 @@
 {
   "name": "taskbridge",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "One task list on your PC and phone, synced over your own Wi-Fi or LAN. No cloud, no account.",
   "license": "MIT",
@@ -8,9 +8,15 @@
     "test": "node tests/parser.test.js && python3 -m unittest discover -s tests",
     "test:parser": "node tests/parser.test.js",
     "test:hub": "python3 -m unittest discover -s tests -v",
-    "test:e2e": "node tests/e2e/sync.e2e.js",
+    "test:e2e": "node tests/e2e/sync.e2e.js && node tests/e2e/android-bridge.e2e.js",
+    "test:e2e:sync": "node tests/e2e/sync.e2e.js",
+    "test:e2e:android": "node tests/e2e/android-bridge.e2e.js",
+    "test:android": "python3 scripts/build/build_android.py --test",
     "start": "python3 hub/server.py --open",
-    "build": "python3 scripts/build/build_release.py"
+    "build": "python3 scripts/build/build_release.py",
+    "build:android": "python3 scripts/build/build_android.py",
+    "build:windows": "python3 scripts/build/build_windows.py",
+    "build:all": "python3 scripts/build/build_android.py && python3 scripts/build/build_windows.py && python3 scripts/build/build_release.py"
   },
   "devDependencies": {
     "playwright": "^1.49.0"

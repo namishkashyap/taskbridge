@@ -1,6 +1,6 @@
 # Architecture
 
-TaskBridge is an **offline-first web app** plus a small **hub** that runs on the PC. There is no cloud service.
+TaskBridge is an **offline-first web app** plus a small **hub** that runs on the PC. On Android the same web app runs inside a thin native app that adds a widget, notifications and pinned HTTPS. There is no cloud service.
 
 ## Components
 
@@ -29,7 +29,9 @@ TaskBridge is an **offline-first web app** plus a small **hub** that runs on the
 | Service worker | `web/sw.js` | Caches the app so it opens with no connection (cache first, refreshed in the background). Never caches `/api/`. |
 | Phone setup | `web/phone.html`, `phone.js` | Certificate download and check, pairing link, add-to-home-screen help. |
 | QR code | `web/vendor/qrcode.js` | Third-party QR generator (MIT). |
-| Installers | `scripts/windows`, `scripts/macos`, `scripts/linux` | Auto-start at sign-in; on Windows also the unlock/wake task and shortcuts. |
+| Android app | `android/` | Java shell around the same `web/` app (see below): WebView, native bridge, pinned HTTPS, voice and text-to-speech, morning-brief alarm and notification, home-screen widget. |
+| Windows installer | `packaging/windows/` | NSIS installer (per user, no admin) and `TaskBridge.exe`, a small C launcher that runs the bundled `python\pythonw.exe hub\server.py` without a console window. |
+| Scripts for the zip download | `scripts/windows`, `scripts/macos`, `scripts/linux` | Auto-start at sign-in; on Windows also the unlock/wake task and shortcuts. |
 
 ## Data model
 
@@ -81,15 +83,37 @@ The hub stores `data/tasks.json` as `{ "epoch", "seq", "tasks": { id: task + "_s
 | PC browser, hub stopped | The PC page needs the hub to load (served from `localhost`); once loaded it keeps working |
 | Hub data replaced (`--restore` from a backup, data folder lost, new PC) | The hub's `epoch` changes; devices notice and re-send everything they have, so nothing is lost |
 
+## The Android app
+
+```
+┌─────────────────────────── TaskBridge app (app.taskbridge.android) ───────────────────────────┐
+│  MainActivity: full-screen WebView                                                            │
+│    https://appassets.androidplatform.net/index.html  ← served from the APK's assets/web/      │
+│    (the same web/ files; CSP connect-src 'none': the page never touches the network itself)  │
+│         │ window.TaskBridgeAndroid (Bridge.java)            ▲ window.__tbNative.done/event    │
+│         ▼                                                   │                                 │
+│  Net.java  HTTPS to the hub, trusting only the pinned CA ───┼──► hub :8766 (home network only)│
+│  Voice: RecognizerIntent      Read aloud: TextToSpeech      │                                 │
+│  Store.java  tasks snapshot + settings ──► TodayWidget (home screen)                          │
+│  Alarms / BriefReceiver  morning brief at the PC's brief time ──► notification                │
+└───────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+- **Same app, native plumbing.** `web/app.js` checks for `window.TaskBridgeAndroid`. If present, it sends HTTP through the bridge instead of `fetch`, uses the phone's speech recognizer and text-to-speech, skips the service worker, and tells the app about every change (`saveSnapshot`) and the brief settings from the PC (`setBrief`). Answers come back asynchronously through `window.__tbNative.done(id, result)`; events (`paired`, `resume`, `add`) through `window.__tbNative.event`.
+- **Pairing.** The PC's setup page links to `taskbridge://pair?host=…&port=…&http=…&key=…&fp=…`. The app downloads `http://host:8765/ca.crt`, checks its SHA-256 against `fp`, then calls `/api/ping` over HTTPS with the key. Only then does it store the CA (pinned) and the address.
+- **Morning brief.** An `AlarmManager` alarm (`setAndAllowWhileIdle`) at the brief time. When it fires, the app pulls the latest tasks from the hub if it can (5 s timeout), merges them with its snapshot (same last-writer-wins rule), and posts the notification. Re-scheduled after reboot, app update and clock or time-zone changes. Same catch-up rule as the hub: up to 3 hours late.
+- **Widget.** Built from the snapshot with the same rules as the hub's brief text (`Brief.java`): in progress, overdue, due today by time.
+- **Build.** No Gradle: `aapt` → `javac` (Java 8 bytecode against the API 23 `android.jar`) → `dx` → `zipalign` → `apksigner`. Newer APIs (notification channels) are used through reflection, so the app targets Android 14 while building against API 23.
+
 ## Opening on the PC
 
 | Trigger | Mechanism | Runs |
 |---|---|---|
-| Sign-in | Startup-folder shortcut / LaunchAgent / XDG autostart | `hub/server.py --detach` |
-| Unlock, wake from sleep (Windows) | Task Scheduler: session-unlock trigger and Power-Troubleshooter event 1 | `hub/server.py --detach` |
-| Desktop shortcut | Shortcut | `hub/server.py --detach --open` |
+| Sign-in | Startup-folder shortcut / LaunchAgent / XDG autostart | `hub/server.py --detach` (Windows installer: `TaskBridge.exe --background`) |
+| Unlock, wake from sleep (Windows) | Task Scheduler: session-unlock trigger and Power-Troubleshooter event 1 | `hub/server.py --detach` (Windows installer: `TaskBridge.exe --background`) |
+| Desktop / Start menu shortcut | Shortcut | `hub/server.py --detach --open` (Windows installer: `TaskBridge.exe`) |
 
-`--detach` starts the hub in the background if it isn't already running (on Windows with `pythonw.exe`, breaking away from the Task Scheduler job so it keeps running), then opens the dashboard according to `openOnSignIn`. "Opened today" is recorded in `data/state.json`. The dashboard opens as a Chrome/Edge `--app` window when one of those browsers is found.
+`--detach` starts the hub in the background if it isn't already running (on Windows with `pythonw.exe`, breaking away from the Task Scheduler job so it keeps running), then opens the dashboard according to `openOnSignIn`. "Opened today" is recorded in `state.json` in the data folder. The dashboard opens as a Chrome/Edge `--app` window when one of those browsers is found.
 
 ## HTTPS for phones
 
@@ -99,13 +123,15 @@ Phones only allow service workers (offline start) and the microphone API on secu
 2. Issues a **server certificate** for the PC's current private IP addresses (and `<pc-name>.local`), valid 397 days, renewed automatically when the addresses change.
 3. Serves HTTPS on port 8766 with that certificate. The TLS handshake runs per connection in its own thread, so a stalled client can't block the hub.
 
-Phones install the CA once (setup page step 1). Details: [security.md](security.md).
+Phones install the CA once (setup page step 1). The Android app instead pins the CA itself (see above), so nothing is installed on the phone. Details: [security.md](security.md).
 
 ## Design decisions
 
 | Decision | Why |
 |---|---|
-| Web app (PWA) instead of native apps | One codebase for Windows, Mac, Linux, Android and iPhone; nothing to install from an app store; no developer accounts. Trade-off: no home-screen widget. |
+| Web app (PWA), plus a thin Android shell | One codebase for Windows, Mac, Linux, Android and iPhone; nothing from an app store; no developer accounts. The Android shell reuses that code and adds only what a web page can't do: a home-screen widget, a scheduled notification without internet, and pinned HTTPS without installing a certificate. |
+| Android app without Gradle or the Android SDK manager | Builds from Ubuntu packages in seconds, with no downloads from Google during the build; small APK (under 1 MB). |
+| Windows installer with NSIS and a tiny C launcher | Per-user install without admin rights, a real Start-menu app with an icon and an uninstaller, while the hub stays a plain Python file. |
 | Hub on the PC instead of peer-to-peer | Browsers can't listen for connections, so one side must be a server. The PC is on when you work and has storage. |
 | No cloud | Privacy, no account, works on a hotspot with no internet. Trade-off: the phone syncs only on the same network (or through Tailscale). |
 | Standard-library Python | Nothing to `pip install`; runs on any Python 3.8+; the Windows download bundles Python so users install nothing. |

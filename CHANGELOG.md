@@ -3,9 +3,15 @@
 All notable changes to TaskBridge are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 1.1.0 - 2026-12-22
 
 ### Added
+- **Windows installer** (`TaskBridge-Setup-<version>.exe`, NSIS): installs per user without administrator rights into `%LOCALAPPDATA%\Programs\TaskBridge`, with its own Python and a `TaskBridge.exe` launcher (no console window). Options: start at sign-in, show tasks on unlock/wake, desktop shortcut, and a Windows Firewall rule for private networks. Start-menu entry and an entry in Settings → Apps with an uninstaller (asks whether to keep your tasks). Updating stops the running TaskBridge first and keeps your tasks. Silent install and uninstall with `/S`.
+- **Android app** (`TaskBridge-<version>.apk`, Android 6+): the same app in a native shell, with pairing from the PC's QR code (no certificate to install: it pins your PC's certificate authority by fingerprint), a **home-screen widget** with today's tasks, the **morning brief as a notification** at the brief time set on the PC (refreshed from the PC first when on your Wi-Fi), the phone's own voice input and text-to-speech, and sharing for exports. Built without Gradle (`scripts/build/build_android.py`).
+- The PC's phone setup page offers the Android app (**Download the app**, then **Open in the app**), served by the hub at `/TaskBridge.apk`.
+- `--stop` command-line option (exit code 3 when a different copy of TaskBridge holds the port).
+- Installed copies keep their data in the per-user folder (`%APPDATA%\TaskBridge` on Windows).
+- Tests: Android logic tests on the JVM (40 checks), an end-to-end test of the Android app's page with a stand-in bridge, and more hub tests (18 in total). CI builds the APK, the installer and the zips.
 - `--restore FILE` command: restores the task list from a daily backup, keeps the replaced file as `backups/pre-restore-<time>.json`, and gives the data a new sync epoch so devices merge back anything newer.
 - `--version` command-line option.
 - `Uninstall TaskBridge.bat` for Windows.
@@ -14,7 +20,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Documentation in `docs/`: getting started, user guide, configuration, architecture, sync protocol and API, security, troubleshooting, development.
 - Project files: MIT license, contributing guide, security policy, third-party notices, CI workflow, issue and pull-request templates, `.editorconfig`, `.gitattributes`.
 
+### Fixed
+- The hub now reads the whole request body before answering. Before, a refused request (for example a wrong pairing code) could reach the client as "connection reset" instead of "wrong code", which made a phone show *Offline* instead of *Pair again*.
+- Request bodies sent in chunks (no `Content-Length`) were read as empty, so such a sync looked successful while nothing was sent.
+
 ### Changed
+- The phone setup page and the PC's "Connect your phone" steps lead with the Android app; the certificate steps remain for iPhone and for Android without the app.
+- The zips include the Android app when it has been built.
 - Project layout: the hub moved to `hub/server.py`; installers moved to `scripts/windows`, `scripts/macos` and `scripts/linux`; `POSSIBILITIES.md` moved to `docs/possibilities.md`. The `.bat` launchers and installers were updated to the new paths; the `data/` folder stays at the project root, so existing installs keep their tasks. After updating an existing install, run `Install on Windows.bat` (or the macOS/Linux installer) again so the auto-start entries point to the new location.
 - The bundled Windows Python is no longer stored in the repository; it is added by the release build.
 

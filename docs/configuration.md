@@ -2,15 +2,24 @@
 
 Most settings are changed in the app (**Settings**). This page lists everything, including what lives in files.
 
+In this page, **`<data>`** is the data folder:
+
+| How TaskBridge was installed | Data folder |
+|---|---|
+| Windows installer | `%APPDATA%\TaskBridge` (for example `C:\Users\you\AppData\Roaming\TaskBridge`) |
+| Zip download / source checkout | `data\` inside the TaskBridge folder |
+| Any, with `TASKBRIDGE_DATA` set | That folder |
+
 ## Where settings live
 
 | Setting | Stored | Shared by all devices? |
 |---|---|---|
-| Morning brief, reminders, ntfy address, open-on-sign-in | `data/config.json` on the PC | Yes |
-| Ports, pairing code, app-window mode | `data/config.json` on the PC (edit the file) | Yes |
-| Device name, voice language, PC address, pairing code entered | The browser's local storage on each device | No |
+| Morning brief, reminders, ntfy address, open-on-sign-in | `<data>/config.json` on the PC | Yes |
+| Ports, pairing code, app-window mode | `<data>/config.json` on the PC (edit the file) | Yes |
+| Device name, voice language, PC address, pairing code entered | The browser's local storage on each device (in the Android app: the app's own storage) | No |
+| Android: morning brief notification on this phone, the PC's pinned certificate | The Android app's private storage | No |
 
-## `data/config.json`
+## `<data>/config.json`
 
 Created on first run. Stop the hub before editing it by hand, then start it again.
 
@@ -37,6 +46,15 @@ Run from the project folder:
 python hub/server.py [option]
 ```
 
+With the Windows installer, use the launcher instead (it runs the bundled Python without a console window, so options that print something, like `--info`, show nothing; use the second form for those):
+
+```
+"%LOCALAPPDATA%\Programs\TaskBridge\TaskBridge.exe" [option]
+"%LOCALAPPDATA%\Programs\TaskBridge\python\python.exe" "%LOCALAPPDATA%\Programs\TaskBridge\hub\server.py" [option]
+```
+
+`TaskBridge.exe` with no option is the same as `--detach --open` (what the Start menu and desktop shortcuts do); `TaskBridge.exe --background` is the same as `--detach` (used at sign-in and on unlock/wake). Any other options are passed to `server.py` unchanged.
+
 | Option | What it does |
 |---|---|
 | *(none)* | Start the hub in this window; open the dashboard per `openOnSignIn` |
@@ -44,8 +62,9 @@ python hub/server.py [option]
 | `--no-open` | Start without ever opening a window from this run |
 | `--detach` | Make sure a hub is running in the background, open the dashboard per policy, then exit. Used by the auto-start shortcut and the unlock/wake task. |
 | `--info` | Print the addresses, phone setup link and pairing code, then exit |
+| `--stop` | Stop the hub running on this PC. Exit code **0**: stopped, or wasn't running. **1**: it didn't stop. **3**: a *different* copy of TaskBridge (another data folder, so another pairing code) is running on the port and can't be stopped from here. The Windows installer uses this before updating. |
 | `--new-key` | Make a new pairing code. Restart the hub; every device must pair again. |
-| `--restore FILE` | Put a backup (for example `data/backups/tasks-2026-12-01.json`) back as the task list. Stop the hub first. The replaced file is kept as `backups/pre-restore-<time>.json`. Devices then send the hub everything they have, and the newest version of each task wins, so restoring recovers lost tasks without deleting newer work. |
+| `--restore FILE` | Put a backup (for example `<data>/backups/tasks-2026-12-01.json`) back as the task list. Stop the hub first. The replaced file is kept as `backups/pre-restore-<time>.json`. Devices then send the hub everything they have, and the newest version of each task wins, so restoring recovers lost tasks without deleting newer work. |
 | `--version` | Print the version |
 
 Only one hub runs at a time. Starting another one detects the running hub and just opens the dashboard if asked.
@@ -54,14 +73,14 @@ Only one hub runs at a time. Starting another one detects the running hub and ju
 
 | Variable | Meaning |
 |---|---|
-| `TASKBRIDGE_DATA` | Use this folder for data instead of `data/` in the project folder |
+| `TASKBRIDGE_DATA` | Use this folder for data instead of the default (see the table at the top) |
 
-If the project folder isn't writable, the hub falls back to `~/TaskBridge-data`.
+A copy is treated as installed when an `installed` file sits next to `hub/` (the Windows installer creates it); it then uses the per-user folder (`%APPDATA%\TaskBridge` on Windows, `~/Library/Application Support/TaskBridge` on macOS, `$XDG_DATA_HOME/taskbridge` or `~/.local/share/taskbridge` on Linux). Otherwise it uses `data/`, and if the project folder isn't writable, it falls back to `~/TaskBridge-data`.
 
 ## The data folder
 
 ```
-data/
+<data>/
 ├── config.json        settings and the pairing code          (private)
 ├── tasks.json         the master copy of all tasks            (private)
 ├── state.json         "already opened today", "brief sent today", reminders sent
@@ -75,13 +94,13 @@ data/
 └── taskbridge.log     log file (rotates at 512 KB, 2 old files kept)
 ```
 
-`data/` is excluded from git. Back it up like any personal file. Copying it to a new PC moves everything, including pairings.
+`data/` is excluded from git. Back the data folder up like any personal file. Copying it to a new PC (before TaskBridge's first start there) moves everything, including pairings.
 
 ## Ports and firewall
 
 | Port | Protocol | Who connects |
 |---|---|---|
-| 8765 | HTTP | This PC's browser; phones in basic mode; the phone setup page |
-| 8766 | HTTPS | Phones (the installed app) |
+| 8765 | HTTP | This PC's browser; phones in basic mode; the phone setup page, the Android app download (`/TaskBridge.apk`) and the CA certificate (`/ca.crt`) |
+| 8766 | HTTPS | Phones (the Android app and the home-screen app) |
 
-Both listen on all network interfaces. On Windows, allow Python on **Private** networks only. To change a port, edit `config.json` and restart the hub; phones need the new address (scan the QR code again).
+Both listen on all network interfaces. On Windows, allow Python on **Private** networks only. The installer's "Let my phone connect over Wi-Fi" option does this for you: it adds an inbound firewall rule named **TaskBridge** for `python\pythonw.exe` on the Private profile (the uninstaller removes it). To change a port, edit `config.json` and restart the hub; phones need the new address (scan the QR code again).
