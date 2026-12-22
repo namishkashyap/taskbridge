@@ -1,0 +1,31 @@
+// Icon and version information for TaskBridge.exe. @VERSION@ / @VERSION_COMMAS@ are filled in by build_windows.py.
+#include <winver.h>
+
+1 ICON "@ICON@"
+1 24 "@MANIFEST@"   // RT_MANIFEST: Windows 10/11, no elevation
+
+1 VERSIONINFO
+FILEVERSION @VERSION_COMMAS@,0
+PRODUCTVERSION @VERSION_COMMAS@,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "CompanyName", "TaskBridge"
+      VALUE "FileDescription", "TaskBridge"
+      VALUE "FileVersion", "@VERSION@"
+      VALUE "InternalName", "TaskBridge"
+      VALUE "LegalCopyright", "MIT License"
+      VALUE "OriginalFilename", "TaskBridge.exe"
+      VALUE "ProductName", "TaskBridge"
+      VALUE "ProductVersion", "@VERSION@"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

@@ -80,7 +80,18 @@ def add(z, arcname, data, executable=False):
     z.writestr(info, data)
 
 
-def write_app(z, top):
+def find_apk(v):
+    """The Android app, if it has been built (scripts/build/build_android.py). The hub offers it to phones."""
+    for p in (os.path.join(ROOT, "dist", "TaskBridge-%s.apk" % v), os.path.join(ROOT, "android", "build", "TaskBridge.apk")):
+        if os.path.isfile(p):
+            return p
+    return None
+
+
+def write_app(z, top, apk=None):
+    if apk:
+        with open(apk, "rb") as f:
+            add(z, top + "/android/TaskBridge.apk", f.read())
     for rel in app_files():
         with open(os.path.join(ROOT, rel), "rb") as f:
             data = f.read()
@@ -137,17 +148,20 @@ def main():
     v = version()
     os.makedirs(a.out, exist_ok=True)
     top = "taskbridge"
+    apk = find_apk(v)
+    if not apk:
+        print("Note: no Android APK found (run scripts/build/build_android.py first); the zips will not include it.")
 
     plain = os.path.join(a.out, "TaskBridge-%s.zip" % v)
     with zipfile.ZipFile(plain, "w") as z:
-        write_app(z, top)
+        write_app(z, top, apk)
     print("Built", plain, "(%.1f MB)" % (os.path.getsize(plain) / 1e6))
 
     if not a.no_windows:
         nupkg = fetch_python(a.python, os.path.join(a.out, ".cache"))
         win = os.path.join(a.out, "TaskBridge-%s-Windows.zip" % v)
         with zipfile.ZipFile(win, "w") as z:
-            write_app(z, top)
+            write_app(z, top, apk)
             n = write_python(z, top, nupkg)
         print("Built", win, "(%.1f MB, Python %s, %d runtime files)" % (os.path.getsize(win) / 1e6, a.python, n))
 

@@ -1,0 +1,262 @@
+; TaskBridge for Windows - installer (NSIS 3).  Built by scripts/build/build_windows.py, which passes:
+;   /DVERSION=1.1.0  /DVERSION4=1.1.0.0  /DSRC=<staged app folder>  /DPKGDIR=<this folder>  /DOUTFILE=<setup exe>
+;
+; Installs for the current user only (no administrator rights) into %LOCALAPPDATA%\Programs\TaskBridge.
+; Tasks and settings live in %APPDATA%\TaskBridge and are kept on update and (by default) on uninstall.
+;
+; Silent install:    TaskBridge-Setup-x.y.z.exe /S         (all options except the firewall rule, which needs a UAC prompt)
+; Silent uninstall:  "Uninstall TaskBridge.exe" /S          (keeps your tasks)
+
+Unicode true
+Target amd64-unicode
+ManifestDPIAware true
+ManifestSupportedOS Win10
+RequestExecutionLevel user
+SetCompressor /SOLID lzma
+
+!include "MUI2.nsh"
+!include "LogicLib.nsh"
+!include "FileFunc.nsh"
+!include "WinVer.nsh"
+
+!define APP "TaskBridge"
+!define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\TaskBridge"
+!define TASK_NAME "TaskBridge (show tasks on unlock)"
+!define FW_RULE "TaskBridge"
+
+Name "${APP}"
+OutFile "${OUTFILE}"
+InstallDir "$LOCALAPPDATA\Programs\TaskBridge"
+InstallDirRegKey HKCU "Software\TaskBridge" "InstallDir"
+BrandingText "TaskBridge ${VERSION}"
+ShowInstDetails show
+ShowUninstDetails show
+
+VIProductVersion "${VERSION4}"
+VIFileVersion "${VERSION4}"
+VIAddVersionKey "ProductName" "TaskBridge"
+VIAddVersionKey "FileDescription" "TaskBridge Setup"
+VIAddVersionKey "FileVersion" "${VERSION}"
+VIAddVersionKey "ProductVersion" "${VERSION}"
+VIAddVersionKey "CompanyName" "TaskBridge"
+VIAddVersionKey "LegalCopyright" "MIT License"
+
+!define MUI_ICON "${SRC}\web\icons\taskbridge.ico"
+!define MUI_UNICON "${SRC}\web\icons\taskbridge.ico"
+!define MUI_ABORTWARNING
+!define MUI_COMPONENTSPAGE_SMALLDESC
+!define MUI_WELCOMEFINISHPAGE_BITMAP "${PKGDIR}\wizard.bmp"
+!define MUI_UNWELCOMEFINISHPAGE_BITMAP "${PKGDIR}\wizard.bmp"
+!define MUI_WELCOMEPAGE_TITLE "Welcome to TaskBridge ${VERSION}"
+!define MUI_WELCOMEPAGE_TEXT "TaskBridge keeps your tasks on this PC and your phone in sync over your own Wi-Fi or network cable. No account, no cloud.$\r$\n$\r$\nIt opens your tasks when you sign in or open the lid, and your phone can show them every morning.$\r$\n$\r$\nNo administrator rights are needed. Click Next to continue."
+!define MUI_FINISHPAGE_TITLE "TaskBridge is installed"
+!define MUI_FINISHPAGE_TEXT "To connect your phone: open TaskBridge, go to Settings → Connect your phone and scan the QR code with the phone's camera. On Android you can install the TaskBridge app from there."
+!define MUI_FINISHPAGE_RUN "$INSTDIR\TaskBridge.exe"
+!define MUI_FINISHPAGE_RUN_TEXT "Open TaskBridge now"
+
+!insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_COMPONENTS
+!insertmacro MUI_PAGE_DIRECTORY
+!insertmacro MUI_PAGE_INSTFILES
+!insertmacro MUI_PAGE_FINISH
+!insertmacro MUI_UNPAGE_CONFIRM
+!insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "English"
+
+; ------------------------------------------------------------------ helpers
+
+; Stop a TaskBridge that is running from this folder, so its files can be replaced.
+!macro StopHub
+  ${If} ${FileExists} "$INSTDIR\TaskBridge.exe"
+    DetailPrint "Stopping TaskBridge if it is running..."
+    nsExec::Exec '"$INSTDIR\TaskBridge.exe" --stop'
+    Pop $0
+    Sleep 1500
+  ${EndIf}
+!macroend
+
+; Task Scheduler entry: run "TaskBridge.exe --background" when this user unlocks the PC (and, if $1 = 1,
+; when the PC wakes from sleep). Written as UTF-16 XML for schtasks.
+Function WriteTaskXml
+  ReadEnvStr $2 "USERDOMAIN"
+  ReadEnvStr $3 "USERNAME"
+  ${If} $2 != ""
+    StrCpy $3 "$2\$3"
+  ${EndIf}
+  FileOpen $0 "$PLUGINSDIR\task.xml" w
+  FileWriteUTF16LE /BOM $0 '<?xml version="1.0" encoding="UTF-16"?>$\r$\n'
+  FileWriteUTF16LE $0 '<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">$\r$\n'
+  FileWriteUTF16LE $0 '  <RegistrationInfo><Description>Shows your TaskBridge tasks when you unlock or wake this PC.</Description></RegistrationInfo>$\r$\n'
+  FileWriteUTF16LE $0 '  <Triggers>$\r$\n'
+  FileWriteUTF16LE $0 '    <SessionStateChangeTrigger><Enabled>true</Enabled><StateChange>SessionUnlock</StateChange><UserId>$3</UserId></SessionStateChangeTrigger>$\r$\n'
+  ${If} $1 == 1
+    FileWriteUTF16LE $0 "    <EventTrigger><Enabled>true</Enabled><Subscription>&lt;QueryList&gt;&lt;Query Id='0' Path='System'&gt;&lt;Select Path='System'&gt;*[System[Provider[@Name='Microsoft-Windows-Power-Troubleshooter'] and EventID=1]]&lt;/Select&gt;&lt;/Query&gt;&lt;/QueryList&gt;</Subscription></EventTrigger>$\r$\n"
+  ${EndIf}
+  FileWriteUTF16LE $0 '  </Triggers>$\r$\n'
+  FileWriteUTF16LE $0 '  <Principals><Principal id="Author"><UserId>$3</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>$\r$\n'
+  FileWriteUTF16LE $0 '  <Settings>$\r$\n'
+  FileWriteUTF16LE $0 '    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>$\r$\n'
+  FileWriteUTF16LE $0 '    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>$\r$\n'
+  FileWriteUTF16LE $0 '    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>$\r$\n'
+  FileWriteUTF16LE $0 '    <ExecutionTimeLimit>PT5M</ExecutionTimeLimit>$\r$\n'
+  FileWriteUTF16LE $0 '    <Enabled>true</Enabled>$\r$\n'
+  FileWriteUTF16LE $0 '  </Settings>$\r$\n'
+  FileWriteUTF16LE $0 '  <Actions Context="Author"><Exec><Command>"$INSTDIR\TaskBridge.exe"</Command><Arguments>--background</Arguments><WorkingDirectory>$INSTDIR</WorkingDirectory></Exec></Actions>$\r$\n'
+  FileWriteUTF16LE $0 '</Task>$\r$\n'
+  FileClose $0
+FunctionEnd
+
+Function .onInit
+  ${IfNot} ${AtLeastWin10}
+    MessageBox MB_OK|MB_ICONSTOP "TaskBridge needs Windows 10 or 11 (64-bit)."
+    Abort
+  ${EndIf}
+  SetShellVarContext current
+FunctionEnd
+
+; After a silent install or update, start TaskBridge in the background, as at sign-in.
+; (A normal install offers "Open TaskBridge now" on the last page instead.)
+Function .onInstSuccess
+  ${If} ${Silent}
+    Exec '"$INSTDIR\TaskBridge.exe" --background'
+  ${EndIf}
+FunctionEnd
+
+; ------------------------------------------------------------------ sections
+
+Section "TaskBridge" SecApp
+  SectionIn RO
+  SetShellVarContext current
+  InitPluginsDir
+  !insertmacro StopHub
+
+  ; Replace the program files (never touch anything else in this folder; your data is in %APPDATA%\TaskBridge).
+  RMDir /r "$INSTDIR\hub"
+  RMDir /r "$INSTDIR\web"
+  RMDir /r "$INSTDIR\python"
+  RMDir /r "$INSTDIR\android"
+  RMDir /r "$INSTDIR\docs"
+  SetOutPath "$INSTDIR"
+  File /r "${SRC}\*.*"
+  WriteUninstaller "$INSTDIR\Uninstall TaskBridge.exe"
+
+  ; Another copy (e.g. the zip download used before) still holding the port?
+  check_other:
+  nsExec::Exec '"$INSTDIR\TaskBridge.exe" --stop'
+  Pop $0
+  ${If} $0 == 3
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Another copy of TaskBridge is still running on this PC (probably the zip version you used before).$\r$\n$\r$\nClose it first: run $\"Uninstall TaskBridge.bat$\" in its folder, or end $\"pythonw.exe$\" in Task Manager. Then click Retry.$\r$\n$\r$\nYour tasks are not lost: the TaskBridge page on this PC and your phone send them to the new version when they connect." /SD IDCANCEL IDRETRY check_other
+    DetailPrint "Another copy of TaskBridge is still running; close it, then start TaskBridge."
+  ${EndIf}
+
+  ; Start menu entry (choices below are re-applied on every install)
+  CreateShortcut "$SMPROGRAMS\TaskBridge.lnk" "$INSTDIR\TaskBridge.exe" "" "$INSTDIR\TaskBridge.exe" 0 SW_SHOWNORMAL "" "Your tasks on this PC and your phone"
+  Delete "$SMSTARTUP\TaskBridge.lnk"
+  Delete "$DESKTOP\TaskBridge.lnk"
+  nsExec::Exec '"$SYSDIR\schtasks.exe" /Delete /TN "${TASK_NAME}" /F'
+  Pop $0
+
+  ; Apps & features entry
+  WriteRegStr HKCU "Software\TaskBridge" "InstallDir" "$INSTDIR"
+  WriteRegStr HKCU "${UNINST_KEY}" "DisplayName" "TaskBridge"
+  WriteRegStr HKCU "${UNINST_KEY}" "DisplayVersion" "${VERSION}"
+  WriteRegStr HKCU "${UNINST_KEY}" "Publisher" "TaskBridge"
+  WriteRegStr HKCU "${UNINST_KEY}" "DisplayIcon" "$INSTDIR\TaskBridge.exe"
+  WriteRegStr HKCU "${UNINST_KEY}" "InstallLocation" "$INSTDIR"
+  WriteRegStr HKCU "${UNINST_KEY}" "UninstallString" '"$INSTDIR\Uninstall TaskBridge.exe"'
+  WriteRegStr HKCU "${UNINST_KEY}" "QuietUninstallString" '"$INSTDIR\Uninstall TaskBridge.exe" /S'
+  WriteRegDWORD HKCU "${UNINST_KEY}" "NoModify" 1
+  WriteRegDWORD HKCU "${UNINST_KEY}" "NoRepair" 1
+  ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
+  IntFmt $0 "0x%08X" $0
+  WriteRegDWORD HKCU "${UNINST_KEY}" "EstimatedSize" "$0"
+SectionEnd
+
+Section "Start TaskBridge when I sign in" SecStartup
+  SetShellVarContext current
+  CreateShortcut "$SMSTARTUP\TaskBridge.lnk" "$INSTDIR\TaskBridge.exe" "--background" "$INSTDIR\TaskBridge.exe" 0 SW_SHOWNORMAL "" "Starts TaskBridge and shows today's tasks"
+  DetailPrint "TaskBridge will start when you sign in."
+SectionEnd
+
+Section "Show my tasks when I unlock or wake the PC" SecUnlock
+  StrCpy $1 1
+  Call WriteTaskXml
+  nsExec::ExecToLog '"$SYSDIR\schtasks.exe" /Create /F /TN "${TASK_NAME}" /XML "$PLUGINSDIR\task.xml"'
+  Pop $0
+  ${If} $0 != 0
+    ; Some PCs do not allow the wake-up trigger without admin rights: try unlock only.
+    StrCpy $1 0
+    Call WriteTaskXml
+    nsExec::ExecToLog '"$SYSDIR\schtasks.exe" /Create /F /TN "${TASK_NAME}" /XML "$PLUGINSDIR\task.xml"'
+    Pop $0
+  ${EndIf}
+  ${If} $0 == 0
+    DetailPrint "Your tasks will also show when you unlock the PC or open the lid."
+  ${Else}
+    DetailPrint "Could not add the unlock/wake task (TaskBridge still starts when you sign in)."
+  ${EndIf}
+SectionEnd
+
+Section "Desktop shortcut" SecDesktop
+  SetShellVarContext current
+  CreateShortcut "$DESKTOP\TaskBridge.lnk" "$INSTDIR\TaskBridge.exe" "" "$INSTDIR\TaskBridge.exe" 0 SW_SHOWNORMAL "" "Open TaskBridge"
+SectionEnd
+
+Section "Let my phone connect over Wi-Fi" SecFirewall
+  ${If} ${Silent}
+    DetailPrint "Silent install: skipped the firewall rule (Windows will ask the first time a phone connects)."
+  ${Else}
+    DetailPrint "Adding a Windows Firewall rule for private networks (Windows asks for permission)..."
+    ExecShellWait "runas" "$SYSDIR\cmd.exe" '/c "$SYSDIR\netsh.exe" advfirewall firewall delete rule name="${FW_RULE}" >nul 2>&1 & "$SYSDIR\netsh.exe" advfirewall firewall add rule name="${FW_RULE}" description="Lets your phone sync with TaskBridge on your home network" dir=in action=allow program="$INSTDIR\python\pythonw.exe" profile=private enable=yes >nul' SW_HIDE
+  ${EndIf}
+SectionEnd
+
+!insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecApp} "The TaskBridge app with everything it needs, including the Android app for your phone."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecStartup} "Starts TaskBridge in the background when you sign in to Windows."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecUnlock} "Opens your tasks when you unlock the PC or open the lid (adds a Task Scheduler entry)."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecDesktop} "A TaskBridge icon on your desktop."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecFirewall} "Adds a Windows Firewall rule for home (private) networks so your phone can reach this PC. Windows asks for permission once."
+!insertmacro MUI_FUNCTION_DESCRIPTION_END
+
+; ------------------------------------------------------------------ uninstall
+
+Section "Uninstall"
+  SetShellVarContext current
+  !insertmacro StopHub
+  Delete "$SMSTARTUP\TaskBridge.lnk"
+  Delete "$DESKTOP\TaskBridge.lnk"
+  Delete "$SMPROGRAMS\TaskBridge.lnk"
+  nsExec::Exec '"$SYSDIR\schtasks.exe" /Delete /TN "${TASK_NAME}" /F'
+  Pop $0
+
+  ${IfNot} ${Silent}
+    nsExec::Exec '"$SYSDIR\netsh.exe" advfirewall firewall show rule name="${FW_RULE}"'
+    Pop $0
+    ${If} $0 == 0
+      ExecShellWait "runas" "$SYSDIR\netsh.exe" 'advfirewall firewall delete rule name="${FW_RULE}"' SW_HIDE
+    ${EndIf}
+  ${EndIf}
+
+  RMDir /r "$INSTDIR\hub"
+  RMDir /r "$INSTDIR\web"
+  RMDir /r "$INSTDIR\python"
+  RMDir /r "$INSTDIR\android"
+  RMDir /r "$INSTDIR\docs"
+  Delete "$INSTDIR\TaskBridge.exe"
+  Delete "$INSTDIR\installed"
+  Delete "$INSTDIR\README.md"
+  Delete "$INSTDIR\LICENSE"
+  Delete "$INSTDIR\CHANGELOG.md"
+  Delete "$INSTDIR\THIRD_PARTY_NOTICES.md"
+  Delete "$INSTDIR\Uninstall TaskBridge.exe"
+  RMDir "$INSTDIR"
+  DeleteRegKey HKCU "${UNINST_KEY}"
+  DeleteRegKey HKCU "Software\TaskBridge"
+
+  ${IfNot} ${Silent}
+    MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Also delete your tasks and settings from this PC?$\r$\n$\r$\n$APPDATA\TaskBridge$\r$\n$\r$\nChoose No to keep them (they come back if you install TaskBridge again)." IDNO keep_data
+    RMDir /r "$APPDATA\TaskBridge"
+    keep_data:
+  ${EndIf}
+SectionEnd
