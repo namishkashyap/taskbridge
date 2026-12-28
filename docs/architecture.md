@@ -23,7 +23,9 @@ TaskBridge is an **offline-first web app** plus a small **hub** that runs on the
 
 | Component | Path | Role |
 |---|---|---|
-| Hub | `hub/server.py` | Serves the app, stores the master copy, syncs devices, makes HTTPS certificates, opens the dashboard, sends the brief and reminders. One file, Python 3.8+ standard library only. |
+| Hub | `hub/server.py` | Serves the app, stores the master copy, syncs devices, makes HTTPS certificates, opens the dashboard, sends the brief and reminders. Python 3.8+ standard library only. |
+| Finding phones | `hub/nearby.py` | Answers phones looking for the PC (UDP), and the "press Connect on both" pairing. |
+| Windows extras | `hub/winui.py` | The icon near the clock with its notifications, and the firewall check and rule. |
 | App | `web/index.html`, `app.js`, `style.css` | The UI. Same code on PC and phone. Keeps its own copy of the tasks in `localStorage`. |
 | Parser | `web/parser.js` | Turns "Call bank tomorrow at 11am urgent" into title, date, time, priority, status. Pure function, also loadable in Node for tests. |
 | Service worker | `web/sw.js` | Caches the app so it opens with no connection (cache first, refreshed in the background). Never caches `/api/`. |
@@ -100,7 +102,8 @@ The hub stores `data/tasks.json` as `{ "epoch", "seq", "tasks": { id: task + "_s
 ```
 
 - **Same app, native plumbing.** `web/app.js` checks for `window.TaskBridgeAndroid`. If present, it sends HTTP through the bridge instead of `fetch`, uses the phone's speech recognizer and text-to-speech, skips the service worker, and tells the app about every change (`saveSnapshot`) and the brief settings from the PC (`setBrief`). Answers come back asynchronously through `window.__tbNative.done(id, result)`; events (`paired`, `resume`, `add`) through `window.__tbNative.event`.
-- **Pairing.** The PC's setup page links to `taskbridge://pair?host=…&port=…&http=…&key=…&fp=…`. The app downloads `http://host:8765/ca.crt`, checks its SHA-256 against `fp`, then calls `/api/ping` over HTTPS with the key. Only then does it store the CA (pinned) and the address.
+- **Finding the PC.** While the app is open and not connected, `Nearby.java` asks the Wi-Fi for PCs (`Finder.java`) and holds a `PairSession` with each one found, until Connect was pressed on both. Once connected it stores the PC's CA, address and id; when the address stops answering, it looks for the same id again. `SyncJob` (JobScheduler, about every 15 minutes, Wi-Fi only) does the same in the background. Protocol: [sync-protocol.md](sync-protocol.md#finding-the-pc-udp-8767).
+- **Pairing by hand.** The PC's setup page links to `taskbridge://pair?host=…&port=…&http=…&key=…&fp=…`. The app downloads `http://host:8765/ca.crt`, checks its SHA-256 against `fp`, then calls `/api/ping` over HTTPS with the key. Only then does it store the CA (pinned) and the address.
 - **Morning brief.** An `AlarmManager` alarm (`setAndAllowWhileIdle`) at the brief time. When it fires, the app pulls the latest tasks from the hub if it can (5 s timeout), merges them with its snapshot (same last-writer-wins rule), and posts the notification. Re-scheduled after reboot, app update and clock or time-zone changes. Same catch-up rule as the hub: up to 3 hours late.
 - **Widget.** Built from the snapshot with the same rules as the hub's brief text (`Brief.java`): in progress, overdue, due today by time.
 - **Build.** No Gradle: `aapt` → `javac` (Java 8 bytecode against the API 23 `android.jar`) → `dx` → `zipalign` → `apksigner`. Newer APIs (notification channels) are used through reflection, so the app targets Android 14 while building against API 23.

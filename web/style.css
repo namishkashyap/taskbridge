@@ -112,6 +112,20 @@ main { max-width: 760px; margin: 0 auto; padding: 4px 16px 16px; }
 .pair-card { margin: 8px 0 16px; border-color: var(--accent); }
 .pair-card h2 { margin: 0 0 4px; font-size: 18px; }
 .pair-card p { margin: 0 0 12px; color: var(--muted); }
+.pair-card summary { color: var(--muted); cursor: pointer; padding: 6px 0; }
+.pair-card details[open] summary { margin-bottom: 6px; }
+.pair-card details.only > summary { display: none; }
+.near-list { list-style: none; margin: 0; padding: 0; }
+.near { display: flex; flex-wrap: wrap; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.near:first-child { border-top: 0; padding-top: 0; }
+.near .who { flex: 1 1 200px; min-width: 0; margin: 0 12px 0 0; }
+.near .who > b { display: block; color: var(--text); }
+.near .who span { color: var(--muted); font-size: 15px; }
+.near .match-no { font-weight: 700; color: var(--text); letter-spacing: .12em; font-variant-numeric: tabular-nums; }
+.near .btn { margin: 6px 0 0 8px; }
+.near .btn:first-of-type { margin-left: 0; }
+.devices { margin: 12px 0 0; color: var(--muted); font-size: 15px; }
+.devices .dot { display: inline-block; margin-right: 6px; }
 .pair-card input { flex: 1; min-width: 0; letter-spacing: .08em; text-transform: uppercase; }
 .pair-card input.pair-host { display: block; width: 100%; margin-bottom: 10px; letter-spacing: normal; text-transform: none; }
 .pair-card input.pair-host[hidden] { display: none; }

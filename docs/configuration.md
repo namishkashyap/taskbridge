@@ -27,6 +27,7 @@ Created on first run. Stop the hub before editing it by hand, then start it agai
 |---|---|---|---|
 | `httpPort` | `8765` | port | Plain HTTP: the PC's own browser (`http://localhost:8765`), basic mode and the phone setup page |
 | `httpsPort` | `8766` | port | HTTPS for phones |
+| `discoveryPort` | `8767` | UDP port | Where phones ask for the PC. The Android app always asks on 8767. |
 | `syncKey` | random | `XXXX-XXXX-XXXX` | The pairing code. Change it with `--new-key`, not by hand. |
 | `openOnSignIn` | `"daily"` | `daily`, `always`, `never` | Open the dashboard on sign-in / unlock / wake |
 | `appWindow` | `true` | bool | Open as a Chrome/Edge app window instead of a browser tab |
@@ -102,5 +103,6 @@ A copy is treated as installed when an `installed` file sits next to `hub/` (the
 |---|---|---|
 | 8765 | HTTP | This PC's browser; phones in basic mode; the phone setup page, the Android app download (`/TaskBridge.apk`) and the CA certificate (`/ca.crt`) |
 | 8766 | HTTPS | Phones (the Android app and the home-screen app) |
+| 8767 | UDP | The Android app looking for the PC. The hub also sends a short message to the local network every 5 seconds: its name, ports, version and certificate fingerprint. |
 
-Both listen on all network interfaces. On Windows, allow Python on **Private** networks only. The installer's "Let my phone connect over Wi-Fi" option does this for you: it adds an inbound firewall rule named **TaskBridge** for `python\pythonw.exe` on the Private profile (the uninstaller removes it). To change a port, edit `config.json` and restart the hub; phones need the new address (scan the QR code again).
+They listen on all network interfaces. On Windows, the installer's "Let my phone connect over Wi-Fi" option (or the firewall button on TaskBridge's page) adds inbound rules named **TaskBridge** for `python\pythonw.exe`: private and domain networks, and on public networks only devices in the same local network. The uninstaller removes them. To change a port, edit `config.json` and restart the hub; phones need the new address (scan the QR code again).

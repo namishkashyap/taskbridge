@@ -4,6 +4,8 @@
     <string name="widget_name">TaskBridge · Today</string>
     <string name="channel_brief">Morning brief</string>
     <string name="channel_brief_desc">Your tasks for today, once a day at the brief time set on your PC.</string>
+    <string name="channel_connect">PC found</string>
+    <string name="channel_connect_desc">Tells you when a PC with TaskBridge is on the same Wi-Fi.</string>
     <string name="voice_prompt">Say your task</string>
     <string name="add_task">Add a task</string>
 </resources>

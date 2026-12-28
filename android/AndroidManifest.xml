@@ -5,6 +5,9 @@
     android:installLocation="auto">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Finding the PC on the Wi-Fi (Nearby.java) -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- The morning brief at the exact minute (see Alarms.setOnTime). USE_EXACT_ALARM: Android 13+,
@@ -58,6 +61,10 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
+
+        <!-- On Wi-Fi, about every 15 minutes: sync in the background, or say that a PC was found -->
+        <service android:name=".SyncJob" android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <receiver android:name=".TodayWidget" android:exported="false" android:label="@string/widget_name">
             <intent-filter>

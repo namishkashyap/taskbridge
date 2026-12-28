@@ -150,6 +150,8 @@ The Android app is the same TaskBridge app, packed with your PC's files so it op
 
 | Feature | How it works |
 |---|---|
+| **Finds your PC** | On the same Wi-Fi the app and the PC show each other. Press **Connect** on both; the same 4-digit number on both screens shows it's the right device. If the PC's address changes later, the app finds it again. |
+| **Background sync** | About every 15 minutes on Wi-Fi (Android decides the exact moment), so the widget and the morning brief are current. |
 | **Pairing by QR code** | Scan the QR code on the PC, then tap **Open in the app** on the setup page. The app checks your PC's certificate against the one in the QR code and only ever trusts that one, so you don't install any certificate. Without the QR code: enter the PC's address and the pairing code on the start screen. |
 | **Morning brief notification** | At the brief time set on the PC (default 10:00), on the minute, the phone shows *"Good morning · your tasks for today"* with what's due, in progress and overdue. If the phone is on your Wi-Fi it first gets the latest tasks from the PC; otherwise it uses what it last synced. If the phone was off at the brief time it shows the brief when it's turned on, up to 3 hours late. Switch it off for this phone in Settings → This device → **Morning brief as a notification on this phone**. Turning off the brief on the PC turns it off everywhere. |
 | **Home-screen widget** | Long-press the home screen → Widgets → **TaskBridge · Today**. Shows today's summary and tasks (in progress, overdue, due today); tap it to open the app, tap **+** to add a task. It updates whenever the app syncs, every 30 minutes and just after midnight. |
@@ -165,7 +167,7 @@ Android 13 and newer ask whether TaskBridge may show notifications; allow it for
 
 | Section | Settings |
 |---|---|
-| **Connect your phone** (PC only) | QR code, pairing code, which PC address to use |
+| **Connect your phone** (PC only) | How to connect; QR code, pairing code and which PC address to use |
 | **Sync** | Status, pairing code, PC address (leave empty for automatic), **Sync now**, **Download everything again** |
 | **Morning brief & reminders** | See above |
 | **This device** | Device name, voice language, **Export tasks (JSON)**; in the Android app also **Morning brief as a notification on this phone** |

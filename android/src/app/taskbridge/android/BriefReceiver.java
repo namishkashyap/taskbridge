@@ -24,6 +24,7 @@ public final class BriefReceiver extends BroadcastReceiver {
                     // never crash in the background
                 } finally {
                     Alarms.schedule(c);
+                    SyncJob.schedule(c);
                     done.finish();
                 }
             }
@@ -34,13 +35,9 @@ public final class BriefReceiver extends BroadcastReceiver {
         SharedPreferences p = Store.prefs(c);
         String today = Store.today();
         if (!Alarms.briefOn(p) || today.equals(p.getString(Store.BRIEF_LAST, ""))) return;
-        JSONArray tasks = Store.loadTasks(c);
         // On home Wi-Fi, get the latest from the PC first, so tasks added there since you last opened the app show up.
-        JSONArray fresh = Net.pullAll(c);
-        if (fresh != null) {
-            tasks = Brief.merge(tasks, fresh);
-            Store.saveTasks(c, tasks.toString());
-        }
+        if (!p.getString(Store.KEY, "").isEmpty()) SyncJob.syncTasks(c);
+        JSONArray tasks = Store.loadTasks(c);
         p.edit().putString(Store.BRIEF_LAST, today).apply();
         Alarms.showBrief(c, Brief.build(tasks, today));
     }

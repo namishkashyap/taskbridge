@@ -29,6 +29,10 @@ final class Store {
     static final String BRIEF_TIME = "briefTime";   // "10:00" (setting from the PC)
     static final String BRIEF_LOCAL = "briefLocal"; // show it on this phone
     static final String BRIEF_LAST = "briefLast";   // date the last brief was shown
+    static final String DEVICE_ID = "deviceId";     // same as in the page
+    static final String DEVICE_NAME = "deviceName"; // set in the app's settings; empty = the phone's own name
+    static final String ALONE = "alone";            // "Use on this phone only": don't offer PCs
+    static final String TOLD_PC = "toldPc";         // "PC found" notification: day + PC, so it comes once a day
     static final String ASKED_NOTIF = "askedNotif";
 
     private Store() {

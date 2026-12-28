@@ -52,7 +52,7 @@ Notes:
 
 ### When devices sync
 
-Right after a change (debounced), every 30 s while the app is visible, when the app gets focus or becomes visible, when the network comes back, and when the user taps the sync pill.
+Right after a change (debounced), every 3 s on the PC's page and every 8 s on phones while the app is visible, about every 15 minutes in the background (Android app on Wi-Fi), when the app gets focus or becomes visible, when the network comes back, and when the user taps the sync pill.
 
 ### Example conflict
 
@@ -134,7 +134,7 @@ Authenticated, **and** only from the PC itself (same check as `/api/pairinfo`, o
 ```json
 {
   "key": "ABCD-EFGH-JKMN", "name": "MY-PC", "https": true, "httpPort": 8765, "httpsPort": 8766,
-  "caFingerprint": "<SHA-256 of the CA certificate, hex>", "apk": true, "version": "1.1.1",
+  "caFingerprint": "<SHA-256 of the CA certificate, hex>", "apk": true, "version": "1.2.0",
   "localName": "my-pc.local",
   "addresses": [ { "ip": "192.168.1.20",
                    "setupUrl": "http://192.168.1.20:8765/phone#key=ABCD-EFGH-JKMN&fp=<fingerprint>",
@@ -144,6 +144,32 @@ Authenticated, **and** only from the PC itself (same check as `/api/pairinfo`, o
 ```
 
 `androidUrl` (only when HTTPS is on) opens the Android app and pairs it: the app downloads `/ca.crt` over `http`, accepts it only if its SHA-256 equals `fp`, and from then on trusts only that CA for this hub. `apk` says whether the hub can serve the Android app.
+
+### Finding the PC (UDP 8767)
+
+The Android app sends `{"tb":1,"t":"who","id":"<device>","name":"Pixel 8"}` to the broadcast address. The hub answers the sender, and sends the same message to the network by itself every 5 seconds:
+
+```json
+{ "tb": 1, "t": "hub", "id": "2e8b818636d94565", "name": "MY-PC", "http": 8765, "https": 8766, "fp": "<SHA-256 of the CA certificate>", "v": "1.2.0" }
+```
+
+`id` is the start of `fp`. If nobody answers, the app tries `GET /api/ping` on the addresses of its own /24 network; the reply has the same data in `hub`. When the hub's messages arrive but its ports don't answer, the app reports that a firewall blocks the connection.
+
+### `POST /api/pair/request`, `/reveal`, `/poll`
+
+Connecting without a code. No key needed; **HTTPS and private addresses only**.
+
+| Step | Phone sends | Hub answers |
+|---|---|---|
+| `request` | `device`, `name`, `commit` = SHA-256(`tb-commit\|nonce\|fp\|device`) | `id`, `secret`, `nonce` (the hub's) |
+| `reveal` | `id`, `secret`, `nonce` (the phone's) | `ok`: whether it fits `commit` |
+| `poll` (every second or so) | `id`, `secret`, `want` (Connect was pressed) | `state`, and `key` once both agreed |
+
+States: `available`, `waiting` (phone agreed), `approved` (PC agreed), `connected`, `declined`, `gone`. The number on both screens is the first 8 bytes of SHA-256(`tb-number\|fp\|phone nonce\|hub nonce\|device`) modulo 10000. `fp` is the certificate each side really sees, so a device in between leads to different numbers.
+
+### `GET /api/nearby`, `POST /api/nearby/answer`, `POST /api/firewall`
+
+Only from the PC itself (same check as `/api/pairinfo`); the two `POST`s also need the key. `nearby` lists waiting phones, connected phones and the state of the Windows firewall (`ok`, `missing`, `blocked`, `unknown`). `answer` takes `{ "id", "accept" }`. `firewall` asks Windows for permission and adds the rule.
 
 ### Other routes
 

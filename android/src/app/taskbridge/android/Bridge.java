@@ -15,7 +15,7 @@ import android.webkit.JavascriptInterface;
  */
 final class Bridge {
     private final MainActivity activity;
-    private final ExecutorService pool = Executors.newFixedThreadPool(3);
+    private final ExecutorService pool = Executors.newFixedThreadPool(4);
 
     Bridge(MainActivity activity) {
         this.activity = activity;
@@ -55,6 +55,35 @@ final class Bridge {
         });
     }
 
+    /** Look for PCs while the page needs one. The page hears back through the "nearby" and "paired" events. */
+    @JavascriptInterface
+    public void nearby(boolean on) {
+        activity.wantNearby(on);
+    }
+
+    @JavascriptInterface
+    public void nearbyConnect(String hubId) {
+        activity.nearby.connect(hubId);
+    }
+
+    /** The paired PC doesn't answer: maybe it has a new address. */
+    @JavascriptInterface
+    public void refind(final String id) {
+        pool.execute(new Runnable() {
+            @Override
+            public void run() {
+                activity.reply(id, Nearby.refind(activity, true));
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public void setDevice(String id, String name, boolean aloneByChoice) {
+        SharedPreferences.Editor ed = Store.prefs(activity).edit();
+        if (id != null && id.matches("[A-Za-z0-9-]{8,64}")) ed.putString(Store.DEVICE_ID, id);
+        ed.putString(Store.DEVICE_NAME, name == null ? "" : name).putBoolean(Store.ALONE, aloneByChoice).apply();
+    }
+
     @JavascriptInterface
     public void voice(final String id, final String lang) {
         activity.runOnUiThread(new Runnable() {
@@ -89,6 +118,12 @@ final class Bridge {
                 TodayWidget.updateAll(activity);
             }
         });
+    }
+
+    /** The user removed the pairing code in the settings. */
+    @JavascriptInterface
+    public void forget() {
+        Store.prefs(activity).edit().remove(Store.KEY).remove(Store.SERVER).apply();
     }
 
     /** Brief settings from the PC (digestEnabled, digestTime). */

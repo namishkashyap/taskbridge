@@ -1,0 +1,97 @@
+package app.taskbridge.android;
+
+import java.util.Map;
+
+import org.json.JSONArray;
+
+import android.app.job.JobInfo;
+import android.app.job.JobParameters;
+import android.app.job.JobScheduler;
+import android.app.job.JobService;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.net.wifi.WifiManager;
+
+/**
+ * Runs by itself about every 15 minutes (does nothing without Wi-Fi or another local network), also when the app is closed.
+ * Paired: syncs with the PC, so the widget and the PC are up to date. Not paired: if a PC is found,
+ * shows "... is available" (once a day per PC).
+ */
+public final class SyncJob extends JobService {
+    private static final int ID = 20;
+    private volatile Thread worker;
+
+    static void schedule(Context c) {
+        try {
+            JobScheduler js = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+            for (JobInfo j : js.getAllPendingJobs()) if (j.getId() == ID) return; // keep its rhythm
+            js.schedule(new JobInfo.Builder(ID, new ComponentName(c, SyncJob.class))
+                    .setPeriodic(15 * 60 * 1000L)
+                    // No network condition: Android would then wait for a network with internet, and a
+                    // home network without internet is fine for us. work() checks for a local network.
+                    .setPersisted(true)
+                    .build());
+        } catch (Exception e) {
+            android.util.Log.w("TaskBridge", "background sync not scheduled", e);
+        }
+    }
+
+    @Override
+    public boolean onStartJob(final JobParameters params) {
+        worker = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    work(getApplicationContext());
+                } catch (Exception e) {
+                    android.util.Log.w("TaskBridge", "background sync failed", e);
+                }
+                jobFinished(params, false);
+            }
+        }, "sync-job");
+        worker.start();
+        return true;
+    }
+
+    @Override
+    public boolean onStopJob(JobParameters params) {
+        Thread t = worker;
+        if (t != null) t.interrupt();
+        return false; // the next round comes anyway
+    }
+
+    static void work(Context c) {
+        if (Finder.lanAddresses().isEmpty()) return; // mobile data only: the PC can't be reached
+        SharedPreferences p = Store.prefs(c);
+        if (!p.getString(Store.KEY, "").isEmpty()) {
+            if (syncTasks(c)) TodayWidget.updateAll(c);
+            return;
+        }
+        if (p.getBoolean(Store.ALONE, false)) return;
+        WifiManager.MulticastLock lock = Nearby.lock(c);
+        try {
+            Map<String, Finder.Hub> hubs = Finder.ask(Nearby.deviceId(c), Nearby.deviceName(c), Finder.PORT, 3000, null, Nearby.useWifi(c), null);
+            for (Finder.Hub h : hubs.values()) {
+                String mark = Store.today() + h.id;
+                if (mark.equals(p.getString(Store.TOLD_PC, ""))) continue;
+                p.edit().putString(Store.TOLD_PC, mark).apply();
+                Alarms.showFound(c, h.name);
+                break;
+            }
+        } finally {
+            if (lock != null) lock.release();
+        }
+    }
+
+    /** Exchange tasks with the PC and keep the result for the widget and the brief. */
+    static boolean syncTasks(Context c) {
+        Nearby.useWifi(c);
+        JSONArray mine = Store.loadTasks(c);
+        JSONArray fresh = Net.syncAll(c, mine);
+        if (fresh == null && Nearby.refind(c, false).has("server")) fresh = Net.syncAll(c, mine);
+        if (fresh == null) return false;
+        Store.saveTasks(c, Brief.merge(Store.loadTasks(c), fresh).toString());
+        return true;
+    }
+}

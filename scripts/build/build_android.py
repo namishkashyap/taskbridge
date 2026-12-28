@@ -105,18 +105,23 @@ def org_json():
     return jar
 
 
-def test():
-    """Compile the app's pure-Java logic with tests/android/*.java and run it on this JVM."""
+def compile_tests(out):
+    """Compile the app's pure-Java logic with tests/android/*.java into `out`. Returns the class path."""
     jar = org_json()
     src = os.path.join(ANDROID, "src", "app", "taskbridge", "android")
     tests = os.path.join(ROOT, "tests", "android")
+    files = [os.path.join(src, f + ".java") for f in ("Brief", "Net", "Store", "Finder", "PairSession", "Nearby")]
+    files += [os.path.join(tests, f) for f in sorted(os.listdir(tests)) if f.endswith(".java")]
+    # android.jar only satisfies the compiler; the tested methods do not touch Android.
+    run([tool("javac"), "-encoding", "UTF-8", "-cp", os.pathsep.join([jar, PLATFORM_JAR]), "-d", out] + files)
+    return os.pathsep.join([out, jar, PLATFORM_JAR])
+
+
+def test():
+    """Run the app's logic tests on this JVM. (tests/nearby_live.py runs the ones that need a hub.)"""
     with tempfile.TemporaryDirectory() as out:
-        files = [os.path.join(src, f) for f in ("Brief.java", "Net.java", "Store.java")]
-        files += [os.path.join(tests, f) for f in sorted(os.listdir(tests)) if f.endswith(".java")]
-        # android.jar only satisfies the compiler for Net/Store; the tested methods do not touch Android.
-        cp = os.pathsep.join([jar, PLATFORM_JAR])
-        run([tool("javac"), "-encoding", "UTF-8", "-cp", cp, "-d", out] + files)
-        r = subprocess.run(["java", "-cp", os.pathsep.join([out, jar, PLATFORM_JAR]), "app.taskbridge.android.BriefTest"],
+        cp = compile_tests(out)
+        r = subprocess.run(["java", "-cp", cp, "app.taskbridge.android.BriefTest"],
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         print("\n".join(l for l in r.stdout.splitlines() if not l.startswith("Picked up ")))
         if r.returncode != 0:

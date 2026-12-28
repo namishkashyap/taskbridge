@@ -3,6 +3,7 @@ package app.taskbridge.android;
 import java.util.ArrayList;
 import java.util.Locale;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import android.app.Activity;
@@ -32,6 +33,9 @@ public final class MainActivity extends Activity {
     private static final int REQ_NOTIFY = 2;
     private static final String NOTIFY = "android.permission.POST_NOTIFICATIONS";
 
+    Nearby nearby;
+    private boolean nearbyWanted;
+    private boolean visible;
     private WebView web;
     private boolean pageReady;
     private JSONObject pendingPair;
@@ -44,6 +48,22 @@ public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        nearby = new Nearby(this, new Nearby.Listener() {
+            @Override
+            public void nearby(JSONArray pcs) {
+                JSONObject o = new JSONObject();
+                try {
+                    o.put("pcs", pcs);
+                } catch (Exception ignored) {
+                }
+                deliver("nearby", o);
+            }
+
+            @Override
+            public void paired(JSONObject result) {
+                deliver("paired", result);
+            }
+        });
         web = new WebView(this);
         setContentView(web);
         WebSettings s = web.getSettings();
@@ -60,6 +80,7 @@ public final class MainActivity extends Activity {
         web.loadUrl(Assets.START_URL);
         askNotificationPermission(false);
         Alarms.schedule(this);
+        SyncJob.schedule(this);
         TodayWidget.updateAll(this);
     }
 
@@ -128,7 +149,15 @@ public final class MainActivity extends Activity {
         try {
             o.put("app", "android");
             o.put("version", versionName());
+            o.put("deviceName", Nearby.deviceName(this));
             o.put("localBrief", Store.prefs(this).getBoolean(Store.BRIEF_LOCAL, true));
+            // What the app itself has saved. Android writes the page's own storage a little late, so after a
+            // quick close the page may have forgotten that it is connected, or the latest tasks.
+            JSONObject saved = new JSONObject();
+            saved.put("server", Store.prefs(this).getString(Store.SERVER, ""));
+            saved.put("key", Store.prefs(this).getString(Store.KEY, ""));
+            saved.put("tasks", Store.loadTasks(this));
+            o.put("saved", saved);
             if (pendingPair != null) o.put("pending", pendingPair);
             if (pendingAdd) o.put("add", true);
         } catch (Exception ignored) {
@@ -161,10 +190,29 @@ public final class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ lifecycle
 
+    void wantNearby(final boolean on) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                setNearby(visible, on);
+            }
+        });
+    }
+
+    /** Looks for PCs only while the app is on screen and the page asked for it. */
+    private void setNearby(boolean isVisible, boolean wanted) {
+        visible = isVisible;
+        nearbyWanted = wanted;
+        if (visible && nearbyWanted) nearby.start();
+        else nearby.stop();
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
         web.onResume();
+        Nearby.useWifi(this); // the phone may have changed networks meanwhile
+        setNearby(true, nearbyWanted);
         boolean ready;
         synchronized (this) {
             ready = pageReady;
@@ -175,6 +223,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onPause() {
         web.onPause();
+        setNearby(false, nearbyWanted);
         super.onPause();
     }
 

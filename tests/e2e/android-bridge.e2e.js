@@ -131,6 +131,37 @@ function makeNative() {
     return { ok: true, server, key, name: name || ping.name };
   }
 
+  // What Nearby.java and PairSession.java do (tested for real by tests/nearby_live.py), for one known PC.
+  const sha = (t) => crypto.createHash('sha256').update(t).digest();
+  async function nearby(on) {
+    state.looking = on;
+    state.want = false;
+    if (!on || !state.pc || state.busy) return;
+    state.busy = true;
+    const { httpsPort, httpPort } = state.pc;
+    const pem = await (await fetch(`http://127.0.0.1:${httpPort}/ca.crt`)).text();
+    const fp = sha(new crypto.X509Certificate(pem).raw).toString('hex');
+    const post = async (what, body) => JSON.parse((await request('POST', `https://127.0.0.1:${httpsPort}/api/pair/${what}`,
+      { 'Content-Type': 'application/json' }, JSON.stringify(body), 5000, pem)).body);
+    const device = state.device;
+    const nonce = crypto.randomBytes(16).toString('hex');
+    const r = await post('request', { device, name: 'Pixel 8', commit: sha(`tb-commit|${nonce}|${fp}|${device}`).toString('hex') });
+    await post('reveal', { id: r.id, secret: r.secret, nonce });
+    const number = String(sha(`tb-number|${fp}|${nonce}|${r.nonce}|${device}`).readBigUInt64BE() % 10000n).padStart(4, '0');
+    while (state.looking) {
+      const a = await post('poll', { id: r.id, secret: r.secret, want: state.want });
+      if (a.state === 'connected') {
+        state.pem = pem;
+        state.looking = false;
+        state.emit('paired', { ok: true, server: `https://127.0.0.1:${httpsPort}`, key: a.key, name: 'MY-PC' });
+        break;
+      }
+      state.emit('nearby', { pcs: [{ id: fp.slice(0, 16), name: 'MY-PC', state: a.state, number, want: state.want }] });
+      await new Promise((ok) => setTimeout(ok, 300));
+    }
+    state.busy = false;
+  }
+
   function pairTyped(input, key) {
     let s = input.trim().replace(/^[a-zA-Z]+:\/\//, '').split('/')[0];
     let httpsPort = 8766;
@@ -152,6 +183,10 @@ function makeNative() {
     switch (method) {
       case 'http': return request(args[0], args[1], JSON.parse(args[2] || '{}'), args[3], args[4]);
       case 'pair': return pairTyped(args[0], args[1]);
+      case 'nearby': nearby(args[0]).catch((e) => { state.error = e; }); return null;
+      case 'nearbyConnect': state.want = true; return null;
+      case 'refind': return state.refind || { found: false, others: 0 };
+      case 'setDevice': state.device = args[0]; state.deviceName = args[1]; return null;
       case 'voice': return { text: 'Call mom tomorrow at 5pm' };
       case 'saveSnapshot': state.snapshots.push({ tasks: JSON.parse(args[0]), server: args[1], key: args[2] }); return null;
       case 'setBrief': state.briefs.push({ enabled: args[0], time: args[1] }); return null;
@@ -173,6 +208,11 @@ function bridgeScript(hello) {
       hello: () => ${JSON.stringify(JSON.stringify(hello))},
       http: (id, method, url, headers, body, ms) => { call('http', [method, url, headers, body, ms]).then(answer(id)); },
       pair: (id, host, key) => { call('pair', [host, key]).then(answer(id)); },
+      nearby: (on) => { call('nearby', [on]); },
+      nearbyConnect: (hub) => { call('nearbyConnect', [hub]); },
+      refind: (id) => { call('refind', []).then(answer(id)); },
+      forget: () => { call('forget', []); },
+      setDevice: (id, name, alone) => { call('setDevice', [id, name, alone]); },
       voice: (id, lang) => { call('voice', [lang]).then(answer(id)); },
       speak: (text, lang) => { call('speak', [text, lang]); },
       saveSnapshot: (json, server, key) => { call('saveSnapshot', [json, server, key]); },
@@ -206,6 +246,7 @@ async function openApp(browser, native, hello, problems, label) {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => problems.push(`${label}: ${e.message}`));
   page.on('console', (m) => { if (/Content.Security.Policy|Refused to/i.test(m.text())) problems.push(`${label}: ${m.text()}`); });
+  native.state.emit = (name, data) => page.evaluate(([n, d]) => window.__tbNative.event(n, d), [name, data]).catch(() => {});
   await page.goto(APP_ORIGIN + '/index.html');
   return { ctx, page };
 }
@@ -231,7 +272,7 @@ async function main() {
     httpPort, httpsPort, openOnSignIn: 'never', digestEnabled: true, digestTime: '09:15', remindTimedTasks: false,
   }));
   const hub = spawn(PY, [path.join(ROOT, 'hub', 'server.py'), '--no-open'], {
-    env: Object.assign({}, process.env, { TASKBRIDGE_DATA: data }),
+    env: Object.assign({}, process.env, { TASKBRIDGE_DATA: data, DISPLAY: '' }),
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let hubLog = '';
@@ -260,10 +301,13 @@ async function main() {
 
     // ---- 1. First start: not paired, works on its own
     const native = makeNative();
-    const { ctx, page } = await openApp(browser, native, { app: 'android', version: '1.1.1', localBrief: true }, problems, 'app');
+    const { ctx, page } = await openApp(browser, native, { app: 'android', version: '1.2.0', deviceName: 'Pixel 8', localBrief: true }, problems, 'app');
     await page.waitForFunction(() => document.documentElement.classList.contains('in-app') ||
       document.body.classList.contains('in-app'), null, { timeout: 10000 });
     await page.waitForSelector('#pair-card:not([hidden])');
+    assert.ok(/Looking for your PC/.test(await page.textContent('#pair-auto-msg')) && native.state.looking, 'the app looks for the PC by itself');
+    assert.ok(!(await page.isVisible('#pair-host')), 'nothing to type in unless you want to');
+    await page.click('#pair-manual summary');
     assert.ok(await page.isVisible('#pair-host'), 'the app asks for the PC address as well as the code');
     await page.fill('#new-task', 'Water the plants today');
     await page.press('#new-task', 'Enter');
@@ -367,13 +411,58 @@ async function main() {
     const tampered = await makeNative().pairFromLink(androidUrl.replace(/host=[^&]+/, 'host=127.0.0.1')
       .replace(/fp=([0-9a-f])/, (m, c) => 'fp=' + (c === '0' ? '1' : '0')));
     assert.ok(!tampered.ok && tampered.error === 'mismatch', 'a wrong fingerprint is refused: ' + JSON.stringify(tampered));
-    const second = await openApp(browser, linkNative, { app: 'android', version: '1.1.1', localBrief: true, pending: linked },
+    const second = await openApp(browser, linkNative, { app: 'android', version: '1.2.0', deviceName: 'Pixel 8', localBrief: true, pending: linked },
       problems, 'linked app');
     await settled(second.page);
     await second.page.waitForSelector('.task:has-text("Book dentist")', { timeout: 10000 });
     assert.deepStrictEqual((await titles(second.page)).sort(), ['Book dentist', 'Call mom', 'Water the plants', 'Write report']);
+    await second.page.waitForTimeout(100);
     step('pairing link from the PC works (and a link with the wrong certificate fingerprint is refused)');
     await second.ctx.close();
+
+    // ---- Finding each other: nothing typed, Connect pressed on both
+    const auto = makeNative();
+    auto.state.pc = { httpPort, httpsPort };
+    const pc2 = await (await browser.newContext()).newPage();
+    pc2.on('pageerror', (e) => problems.push('PC: ' + e.message));
+    await pc2.goto(`http://localhost:${httpPort}/`);
+    const third = await openApp(browser, auto, { app: 'android', version: '1.2.0', deviceName: 'Pixel 8', localBrief: true }, problems, 'auto app');
+    await third.page.waitForSelector('#pc-list .near:has-text("MY-PC") button:has-text("Connect")', { timeout: 10000 });
+    await pc2.waitForSelector('#nearby-card .near:has-text("Pixel 8") button:has-text("Connect")', { timeout: 10000 });
+    const numbers = [await third.page.textContent('#pc-list .match-no'), await pc2.textContent('#nearby-card .match-no')];
+    assert.ok(/^\d{4}$/.test(numbers[0]) && numbers[0] === numbers[1], 'same number on both: ' + numbers);
+    if (process.env.SHOTS) {
+      await third.page.screenshot({ path: process.env.SHOTS + '/phone-found.png' });
+      await pc2.screenshot({ path: process.env.SHOTS + '/pc-found.png' });
+    }
+    await third.page.click('#pc-list button');
+    await third.page.waitForSelector('#pc-list :text("Now press")');
+    await pc2.waitForSelector('#nearby-card :text("wants to connect")', { timeout: 10000 });
+    assert.strictEqual(auto.state.pem, null, 'not connected until the PC agrees');
+    await pc2.click('#nearby-card [data-yes]');
+    await settled(third.page);
+    assert.ok(await third.page.isHidden('#pair-card'), 'the card goes away once connected');
+    await third.page.waitForSelector('.task:has-text("Book dentist")', { timeout: 10000 });
+    await pc2.waitForFunction(() => /Pixel 8 · connected/.test(document.querySelector('#devices').textContent), null, { timeout: 10000 });
+    step('phone and PC found each other and connected with one press each (number ' + numbers[0] + ' on both); the PC shows "Pixel 8 · connected"');
+
+    // ---- The PC got a new address: the app finds it again by itself
+    await third.page.evaluate(() => { const m = JSON.parse(localStorage.getItem('tb.meta')); m.server = 'https://127.0.0.1:9'; localStorage.setItem('tb.meta', JSON.stringify(m)); });
+    auto.state.refind = { found: true, others: 0, name: 'MY-PC', blocked: false, server: `https://127.0.0.1:${httpsPort}` };
+    await third.page.reload();
+    await settled(third.page);
+    step('after the PC\'s address changed, the app found it again by itself');
+    await third.ctx.close();
+
+    // ---- Closed right after connecting: Android lost the page's storage, the app itself still knows
+    const saved = { server: `https://127.0.0.1:${httpsPort}`, key, tasks: [{ id: 'abcdef12', title: 'Typed just before closing', notes: '',
+      due: null, time: null, priority: 'normal', status: 'todo', startedAt: null, doneAt: null, createdAt: Date.now(), updatedAt: Date.now(), deleted: false, device: 'x' }] };
+    const fourth = await openApp(browser, auto, { app: 'android', version: '1.2.0', deviceName: 'Pixel 8', localBrief: true, saved }, problems, 'reopened app');
+    await settled(fourth.page);
+    assert.ok(await fourth.page.isHidden('#pair-card'), 'still connected');
+    await pc2.waitForSelector('.task:has-text("Typed just before closing")', { timeout: 10000 }).catch(async () => { await pc2.click('text=All tasks'); await pc2.waitForSelector('.task:has-text("Typed just before closing")'); });
+    step('after losing the page\'s storage the app is still connected and no task is lost');
+    await fourth.ctx.close();
 
     assert.deepStrictEqual(problems, [], 'no errors, CSP violations or network requests from the page');
     step('the page made no network requests of its own and broke no CSP rule');

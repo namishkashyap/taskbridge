@@ -31,6 +31,12 @@
   <main id="main">
     <section id="pair-card" class="card pair-card" hidden>
       <h2>Connect to your PC</h2>
+      <div id="pair-auto" hidden>
+        <p id="pair-auto-msg" aria-live="polite"></p>
+        <ul id="pc-list" class="near-list"></ul>
+      </div>
+      <details id="pair-manual" class="only" open>
+      <summary>Connect by hand instead</summary>
       <p id="pair-msg">Enter the pairing code shown on your PC (TaskBridge → Settings → Connect phone).</p>
       <input id="pair-host" class="pair-host" hidden autocomplete="off" spellcheck="false" inputmode="url"
              placeholder="PC address, e.g. 192.168.1.20" aria-label="PC address">
@@ -39,8 +45,12 @@
                placeholder="ABCD-EFGH-JKMN" aria-label="Pairing code">
         <button class="btn primary" type="submit">Connect</button>
       </form>
+      </details>
       <button id="pair-skip" class="link-btn" type="button">Use on this device only for now</button>
     </section>
+
+    <!-- On the PC: phones that were found, and the firewall question -->
+    <section id="nearby-card" class="card pair-card" aria-live="polite" hidden></section>
 
     <section class="hero" id="hero">
       <p class="hello" id="hello">Hello</p>
@@ -50,6 +60,7 @@
       <div class="hero-actions">
         <button id="read-day" class="btn ghost small" type="button"></button>
       </div>
+      <p class="devices" id="devices" hidden></p>
     </section>
 
     <nav class="tabs" role="tablist" aria-label="Views">
@@ -135,9 +146,8 @@
           <div id="qr" class="qr" aria-label="QR code for phone setup"></div>
           <ol class="steps">
             <li>Connect your phone to the <b>same Wi-Fi</b> as this PC (or turn on your phone's hotspot and join it from this PC).</li>
-            <li>Scan this code with your phone camera.</li>
-            <li><b>Android:</b> tap <b>Download the app</b>, install it, then <b>Open in the app</b>. It pairs by itself.<br>
-              <b>iPhone</b> (or Android without the app): follow the 3 short steps on the phone.</li>
+            <li><b>Android with the TaskBridge app:</b> just open it. Phone and PC find each other; press <b>Connect</b> on both.</li>
+            <li><b>No app yet, or an iPhone:</b> scan this code with the phone's camera and follow the steps there.</li>
           </ol>
         </div>
         <p class="muted small">Pairing code: <code id="s-key-show"></code> · Address

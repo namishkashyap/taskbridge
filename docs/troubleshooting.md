@@ -30,6 +30,19 @@ Start with the **sync pill** at the top of the app. Tap it: it syncs now and sho
 | iPhone home-screen app isn't paired | iPhone gives home-screen apps separate storage. Add it to the Home Screen from the page opened by **Open TaskBridge** (setup step 2), so the pairing is carried over. Or enter the code in the app's Settings. |
 | Tasks missing on one device | Settings → Sync → **Download everything again**. |
 
+## Phone and PC don't find each other
+
+Check these in order:
+
+1. **Both have version 1.2.0 or newer** (Settings, at the bottom). Older versions don't look for each other.
+2. **TaskBridge runs on the PC.** You see its icon near the clock (maybe behind the **^** arrow).
+3. **The firewall lets the phone in.** If the PC's page shows a firewall card, press its button and click **Yes** when Windows asks. The phone says so too: "Found …, but Windows blocks the connection".
+4. **Same network.** Not the guest Wi-Fi, and no VPN on the phone or the PC. Mobile data alone doesn't work.
+5. **The Wi-Fi lets devices talk to each other.** Guest, office, hotel and some mesh networks don't ("AP isolation", "client isolation"). Switch that off in the router, or turn on the phone's **hotspot** and connect the PC to it.
+6. **Another antivirus or firewall** (Norton, McAfee, Kaspersky ...) has its own list of allowed programs: allow `pythonw.exe` from the TaskBridge folder.
+
+A network cable on the PC and Wi-Fi on the phone is fine if both go to the same router.
+
 ## PC
 
 | Problem | Fix |
@@ -37,13 +50,13 @@ Start with the **sync pill** at the top of the app. Tap it: it syncs now and sho
 | "Windows protected your PC" when running the installer | The installer isn't code-signed. Click **More info → Run anyway**. |
 | Installer: "Another copy of TaskBridge is still running" | You used the zip version before and it's still running. Close it (its `Uninstall TaskBridge.bat`, or end **pythonw.exe** in Task Manager), then click **Retry**. Your tasks aren't lost: the TaskBridge page on the PC and your phone send them to the new version when they connect. |
 | Installer: "Error opening file for writing" | TaskBridge was still closing. Click **Retry**. |
-| Phone can't connect after installing | Did you tick **Let my phone connect over Wi-Fi** and accept the Windows prompt? Run the installer again to add it. Check your Wi-Fi is set to **Private** in Windows. |
+| Phone can't connect after installing | See [Phone and PC don't find each other](#phone-and-pc-dont-find-each-other). The installers of 1.1.0 and 1.1.1 didn't add the firewall rule: install 1.2.0 or newer. |
 | Doesn't open when I sign in | Check the Startup folder (Win+R → `shell:startup`) has **TaskBridge**. Setting *When I sign in / unlock my PC* must not be **Never**. With **First time each day** it opens only once a day. |
 | Doesn't open on unlock / wake | Check Task Scheduler → **TaskBridge (show tasks on unlock)**. If it's missing, Windows refused to create it: the installer's details say "Could not add the unlock/wake task". Run the installer again; for the zip version, run `Install on Windows.bat` again (or as administrator). |
 | "Windows protected your PC" (zip version) | Click **More info → Run anyway**, or before unzipping: right-click the zip → Properties → **Unblock**. |
 | Python not found (source checkout) | Install Python 3 from python.org with **Add python.exe to PATH**, or use the Windows download, which includes Python. |
-| Firewall blocks the phone | Allow Python on **Private** networks; set your home Wi-Fi to *Private* in Windows network settings. |
-| Port 8765 or 8766 already in use | Another program uses it. Change `httpPort` / `httpsPort` in `config.json` in the [data folder](configuration.md#the-data-folder) and restart; scan the QR code again on the phone. |
+| Firewall blocks the phone | Press the firewall button on TaskBridge's page on the PC, or run the installer again with **Let my phone connect over Wi-Fi** ticked. |
+| Port 8765, 8766 or 8767 already in use | Another program uses it. Change `httpPort` / `httpsPort` (or `discoveryPort`, but then the app can't find the PC by asking and only tries addresses) in `config.json` in the [data folder](configuration.md#the-data-folder) and restart; scan the QR code again on the phone. |
 | Opens in a browser tab, not a window | The app window needs Chrome or Edge installed. Also check `appWindow` is `true` in `config.json`. |
 | macOS: doesn't start at login | Keep the folder out of Desktop/Documents/Downloads (macOS privacy protection), re-run the installer. |
 

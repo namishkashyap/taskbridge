@@ -50,7 +50,7 @@ VIAddVersionKey "LegalCopyright" "MIT License"
 !define MUI_WELCOMEPAGE_TITLE "Welcome to TaskBridge ${VERSION}"
 !define MUI_WELCOMEPAGE_TEXT "TaskBridge keeps your tasks on this PC and your phone in sync over your own Wi-Fi or network cable. No account, no cloud.$\r$\n$\r$\nIt opens your tasks when you sign in or open the lid, and your phone can show them every morning.$\r$\n$\r$\nNo administrator rights are needed. Click Next to continue."
 !define MUI_FINISHPAGE_TITLE "TaskBridge is installed"
-!define MUI_FINISHPAGE_TEXT "To connect your phone: open TaskBridge, go to Settings → Connect your phone and scan the QR code with the phone's camera. On Android you can install the TaskBridge app from there."
+!define MUI_FINISHPAGE_TEXT "To connect your Android phone: open the TaskBridge app on the phone while it is on the same Wi-Fi. This PC and the phone find each other; press Connect on both."
 !define MUI_FINISHPAGE_RUN "$INSTDIR\TaskBridge.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "Open TaskBridge now"
 
@@ -204,10 +204,14 @@ SectionEnd
 
 Section "Let my phone connect over Wi-Fi" SecFirewall
   ${If} ${Silent}
-    DetailPrint "Silent install: skipped the firewall rule (Windows will ask the first time a phone connects)."
+    DetailPrint "Silent install: skipped the firewall rule (TaskBridge offers to add it when you open it)."
   ${Else}
-    DetailPrint "Adding a Windows Firewall rule for private networks (Windows asks for permission)..."
-    ExecShellWait "runas" "$SYSDIR\cmd.exe" '/c "$SYSDIR\netsh.exe" advfirewall firewall delete rule name="${FW_RULE}" >nul 2>&1 & "$SYSDIR\netsh.exe" advfirewall firewall add rule name="${FW_RULE}" description="Lets your phone sync with TaskBridge on your home network" dir=in action=allow program="$INSTDIR\python\pythonw.exe" profile=private enable=yes >nul' SW_HIDE
+    DetailPrint "Adding a Windows Firewall rule so your phone can reach this PC (Windows asks for permission)..."
+    ; Keep this the same as firewall_params() in hub/winui.py (a unit test compares them). The outer quotes matter:
+    ; cmd /c drops the first and the last quote of the line.
+    StrCpy $1 '"$SYSDIR\netsh.exe" advfirewall firewall'
+    StrCpy $2 '$1 add rule name="${FW_RULE}" dir=in action=allow program="$INSTDIR\python\pythonw.exe" enable=yes'
+    ExecShellWait "runas" "$SYSDIR\cmd.exe" '/c "$1 delete rule name="${FW_RULE}" & $1 delete rule name=all dir=in program="$INSTDIR\python\pythonw.exe" & $2 profile=private,domain && $2 profile=public remoteip=localsubnet"' SW_HIDE
   ${EndIf}
 SectionEnd
 
@@ -216,7 +220,7 @@ SectionEnd
   !insertmacro MUI_DESCRIPTION_TEXT ${SecStartup} "Starts TaskBridge in the background when you sign in to Windows."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecUnlock} "Opens your tasks when you unlock the PC or open the lid (adds a Task Scheduler entry)."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecDesktop} "A TaskBridge icon on your desktop."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecFirewall} "Adds a Windows Firewall rule for home (private) networks so your phone can reach this PC. Windows asks for permission once."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecFirewall} "Adds a Windows Firewall rule so devices on the same network can reach TaskBridge on this PC. Windows asks for permission once."
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
 ; ------------------------------------------------------------------ uninstall

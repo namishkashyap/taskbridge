@@ -3,6 +3,28 @@
 All notable changes to TaskBridge are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.2.0 - 2026-12-28
+
+The phone and the PC find each other by themselves.
+
+### Added
+- **Automatic connection (Android app and PC).** On the same Wi-Fi, the app shows your PC and the PC shows your phone, with a Windows notification ("... is available"). Press **Connect** on both, in any order. No QR code, address or pairing code. Both screens show the same 4-digit number, so you know it's your own device.
+- **Reconnects by itself** when the PC gets a new address: the app looks for the PC it knows and continues.
+- **Background sync** on the phone about every 15 minutes while it's on Wi-Fi (also Wi-Fi without internet), so the widget and the morning brief are up to date without opening the app. Before you connect, the same check tells you once a day when a PC with TaskBridge is available.
+- **TaskBridge icon in the Windows notification area**: open or quit TaskBridge.
+- The PC shows which phones are connected, and offers a **button to fix the Windows firewall** when it keeps the phone out.
+- Config setting `discoveryPort` (UDP 8767).
+
+### Fixed
+- **The Windows installer never added its firewall rule.** The command was quoted wrongly, so Windows rejected it, and the installer didn't notice. Phones could then only connect if Windows happened to let Python through. This affected 1.1.0 and 1.1.1.
+- The rule was also meant for networks marked *Private* only, while Windows marks most Wi-Fi networks *Public*. It now covers private networks, and on public ones only devices in the same local network.
+
+- **Android app closed right after a change:** Android saves the page's storage a little late, so the app could forget its connection or the newest task. The app now keeps its own copy and restores from it.
+
+### Changed
+- Changes made on the phone show up on the PC's page within about 3 seconds, and the other way round within about 8 (before: up to 30).
+- Connecting by QR code or by typing the code still works, under **Connect by hand instead**.
+
 ## 1.1.1 - 2026-12-22
 
 Fixes from testing the Android app on a real Android system (Android 9 in an emulator, paired with a real hub).

@@ -34,6 +34,8 @@ TASKBRIDGE_DATA=/tmp/tb-dev python3 hub/server.py
 
 ```
 hub/server.py                 hub (sync API, static files, HTTPS + certificate authority, auto-open, brief)
+hub/nearby.py                 finding phones (UDP) and pairing by pressing Connect on both
+hub/winui.py                  Windows: icon near the clock, notifications, firewall check and rule
 web/
   index.html, style.css       app shell and styles (light/dark)
   app.js                      state, rendering, sync engine, voice input, settings
@@ -49,6 +51,10 @@ android/
     MainActivity.java         WebView, serves assets/web, pairing links, voice, read-aloud, back button
     Bridge.java               window.TaskBridgeAndroid (called by web/app.js)
     Net.java                  HTTPS with the pinned CA, pairing, home-network address check
+    Finder.java               looks for PCs on the Wi-Fi (plain Java, tested against a real hub)
+    PairSession.java          one "Connect on both" conversation with a PC (plain Java)
+    Nearby.java               looks for PCs while the app is open; finds a known PC again
+    SyncJob.java              background sync, "a PC is available" notification
     Assets.java               serves the bundled web/ files with a strict CSP
     Store.java                settings + task snapshot
     Brief.java                today's summary, merge, next brief time (plain Java, unit-tested)
@@ -70,6 +76,8 @@ tests/
   parser.test.js              parser cases (Node, no dependencies)
   test_hub.py                 hub unit/integration tests (unittest, no dependencies)
   android/BriefTest.java      Android app logic on a normal JVM
+  android/NearbyTest.java     the app's discovery and pairing code (run by nearby_live.py)
+  nearby_live.py              starts a real hub and runs NearbyTest against it
   e2e/sync.e2e.js             PC + phone browsers syncing through a real hub (Playwright)
   e2e/android-bridge.e2e.js   the Android app's page, with a stand-in for the Java bridge, against a real hub
 docs/                         documentation
@@ -84,6 +92,7 @@ node tests/parser.test.js
 python3 -m unittest discover -s tests -v
 
 python3 scripts/build/build_android.py --test   # Android app logic (downloads org.json once, SHA-256 pinned)
+python3 tests/nearby_live.py                    # the app's discovery and pairing code against a real hub
 
 npm install                                # once: installs Playwright
 npx playwright install chromium            # once, if no Chromium is installed
@@ -93,10 +102,11 @@ npm run test:e2e                           # both end-to-end tests
 | Suite | Covers |
 |---|---|
 | `parser.test.js` | 40 phrases: dates, times, parts of day, priority, "starting now", filler removal, false positives ("Movie night", "Log in") |
-| `test_hub.py` | Auth and ping, last-writer-wins, incremental pull, deterministic tie-break, epoch change, input cleaning, `/api/pairinfo` local-only + DNS-rebinding check, static files and path traversal, manifest pairing, config validation, rate limiting, brief text, backup restore, shutdown (key + this PC only), Android pairing link, APK download, installed-copy data folder, chunked bodies, clean 401 for refused requests |
+| `test_hub.py` | Auth and ping, last-writer-wins, incremental pull, deterministic tie-break, epoch change, input cleaning, `/api/pairinfo` local-only + DNS-rebinding check, static files and path traversal, manifest pairing, config validation, rate limiting, brief text, backup restore, shutdown (key + this PC only), Android pairing link, APK download, installed-copy data folder, chunked bodies, clean 401 for refused requests, connecting without a code (either side first, declined, device in between, limits), discovery reply, PC-only routes, firewall rules (and that the installer uses the same command) |
 | `android/BriefTest.java` | Brief counts, order and text; merge (newest wins, device tie-break); next brief time incl. the 3-hour catch-up; home-network address check |
+| `nearby_live.py` | The real `Finder.java` and `PairSession.java` against a real hub over UDP and TLS: found by asking and by address, same number on both, no code before both agreed, declined, wrong certificate, blocked PC |
 | `e2e/sync.e2e.js` | Starts a hub on free ports with a temporary data folder, then: PC auto-pairs; natural-language add; wrong code is refused and sees nothing; phone pairs via link; phone → PC; done on PC → phone; phone offline queue and catch-up; hub's final state |
-| `e2e/android-bridge.e2e.js` | Loads the bundled page at `https://appassets.androidplatform.net/` with the app's CSP and a Node stand-in for the Java bridge that pins the CA like `Net.java`: offline use before pairing; wrong code refused; typed pairing; voice; widget snapshot and brief time; read-aloud, notification toggle, back button; PC → app on resume; pairing link incl. a wrong fingerprint; no network requests or CSP errors from the page |
+| `e2e/android-bridge.e2e.js` | Loads the bundled page at `https://appassets.androidplatform.net/` with the app's CSP and a Node stand-in for the Java bridge that pins the CA like `Net.java`: offline use before pairing; wrong code refused; typed pairing; voice; widget snapshot and brief time; read-aloud, notification toggle, back button; PC → app on resume; pairing link incl. a wrong fingerprint; phone and PC finding each other, Connect on both; new PC address; no network requests or CSP errors from the page |
 
 Set `PYTHON` to run the end-to-end tests against another Python, for example the bundled Windows one under Wine.
 
@@ -106,13 +116,15 @@ Manual checks still worth doing before a release: the Windows installer on a rea
 
 ### Testing the APK without a phone
 
-Version 1.1.1 was tested on Android-x86 9.0 (from SourceForge) under QEMU, which needs no KVM, only patience (first boot about 10 minutes):
+Versions 1.1.1 and 1.2.0 were tested on Android-x86 9.0 (from SourceForge) under QEMU, which needs no KVM, only patience (first boot about 10 minutes):
 
 1. Make an ext4 disk image holding `system.sfs`, `ramdisk.img` and an empty `data/` folder from the ISO (`mkfs.ext4 -d`), so the phone's data survives restarts.
 2. Boot with `-kernel kernel -initrd initrd.img -append "root=/dev/ram0 SRC= DATA= androidboot.selinux=permissive console=ttyS0 HWACCEL=0 DPI=320"`, `-device virtio-vga,xres=720,yres=1280` for a phone-shaped screen, and `-netdev user,net=192.168.76.0/24,host=192.168.76.2,hostfwd=tcp:127.0.0.1:5555-:5555`. The serial console is a root shell.
 3. Let the hub see `192.168.76.2` as its address (e.g. an `/etc/hosts` entry for the host name), so its certificate covers the address the emulated phone uses; QEMU forwards that address to the host.
 4. Turn on Wi-Fi in Android (it appears as "VirtWifi"), set `service.adb.tcp.port` to 5555, and `adb connect 127.0.0.1:5555`.
 5. userdebug builds expose every WebView to DevTools: `adb forward tcp:9223 localabstract:webview_devtools_remote_<pid>` lets you read the app's page and its errors.
+
+QEMU's user network answers the app's broadcast from `127.0.0.1`, which Android drops, so there the app finds the PC by trying addresses. To test the broadcast path, forward a UDP port to the phone (`hostfwd_add udp:127.0.0.1:18767-:8767` in the QEMU monitor) and pass the hub's message on from a private address of the host.
 
 ## Building a release
 

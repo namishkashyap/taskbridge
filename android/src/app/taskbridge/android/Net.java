@@ -27,6 +27,7 @@ import org.json.JSONObject;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.net.Network;
 import android.net.Uri;
 
 /**
@@ -38,6 +39,10 @@ import android.net.Uri;
 final class Net {
     static final int DEFAULT_HTTP = 8765;
     static final int DEFAULT_HTTPS = 8766;
+
+    /** The Wi-Fi, when there is one (set by Nearby.useWifi): home addresses are reached through it, not mobile data. */
+    static volatile Network network;
+    static volatile Finder.Via via;
 
     private static String cachedPem;
     private static SSLSocketFactory cachedFactory;
@@ -123,6 +128,12 @@ final class Net {
         return f;
     }
 
+    private static HttpURLConnection open(URL u) throws IOException {
+        Network n = network;
+        boolean local = "127.0.0.1".equals(u.getHost()) || "localhost".equals(u.getHost());
+        return (HttpURLConnection) (n == null || local ? u.openConnection(Proxy.NO_PROXY) : n.openConnection(u, Proxy.NO_PROXY));
+    }
+
     /** One HTTP(S) request to the PC. pemOverride: trust this CA instead of the stored one (while pairing). */
     static JSONObject request(Context c, String method, String url, JSONObject headers, String body,
                               int timeoutMs, String pemOverride) {
@@ -134,7 +145,7 @@ final class Net {
             if (!isHomeNetworkHost(u.getHost())) {
                 return fail("blocked", "TaskBridge only connects to a PC on your home network (an address like 192.168.x.x).");
             }
-            conn = (HttpURLConnection) u.openConnection(Proxy.NO_PROXY);
+            conn = open(u);
             if (conn instanceof HttpsURLConnection) {
                 String pem = pemOverride != null ? pemOverride : Store.prefs(c).getString(Store.CA_PEM, "");
                 if (pem.isEmpty()) {
@@ -181,8 +192,8 @@ final class Net {
         }
     }
 
-    private static byte[] download(String url, int timeoutMs) throws IOException {
-        HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection(Proxy.NO_PROXY);
+    static byte[] download(String url, int timeoutMs) throws IOException {
+        HttpURLConnection conn = open(new URL(url));
         try {
             conn.setConnectTimeout(timeoutMs);
             conn.setReadTimeout(timeoutMs);
@@ -238,6 +249,11 @@ final class Net {
         } catch (Exception e) {
             return fail("network", "That address answered, but it isn't TaskBridge.");
         }
+        return save(c, pem, fp, server, key, name);
+    }
+
+    /** Remember the PC. Returns {ok, server, key, name} for the page. */
+    static JSONObject save(Context c, String pem, String fp, String server, String key, String name) {
         SharedPreferences.Editor ed = Store.prefs(c).edit();
         ed.putString(Store.CA_PEM, pem).putString(Store.CA_FP, fp).putString(Store.SERVER, server).putString(Store.KEY, key);
         ed.apply();
@@ -289,8 +305,8 @@ final class Net {
         }
     }
 
-    /** All tasks from the hub (for a fresh morning brief), or null. */
-    static JSONArray pullAll(Context c) {
+    /** Sends this phone's tasks (the PC keeps the newer version of each) and returns all of the PC's, or null. */
+    static JSONArray syncAll(Context c, JSONArray mine) {
         SharedPreferences p = Store.prefs(c);
         String server = p.getString(Store.SERVER, "");
         String key = p.getString(Store.KEY, "");
@@ -300,9 +316,10 @@ final class Net {
             h.put("X-TaskBridge-Key", key);
             h.put("Content-Type", "application/json");
             JSONObject body = new JSONObject();
-            body.put("deviceId", "android-brief");
+            body.put("deviceId", Nearby.deviceId(c));
+            body.put("deviceName", Nearby.deviceName(c));
             body.put("since", 0);
-            body.put("changes", new JSONArray());
+            body.put("changes", mine);
             JSONObject r = request(c, "POST", server + "/api/sync", h, body.toString(), 5000, null);
             if (r.optInt("status") != 200) return null;
             return new JSONObject(r.optString("body")).optJSONArray("tasks");

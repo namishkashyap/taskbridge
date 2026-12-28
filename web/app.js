@@ -78,6 +78,7 @@
     tasks = new Map(read('tb.tasks', []).filter((t) => t && t.id).map((t) => [t.id, t]));
     dirty = new Set(read('tb.dirty', []));
   }
+  function saveMeta() { try { localStorage.setItem('tb.meta', JSON.stringify(meta)); } catch (e) { /* full: persist() reports it */ } }
   function persist() {
     try {
       localStorage.setItem('tb.tasks', JSON.stringify(Array.from(tasks.values())));
@@ -94,7 +95,7 @@
   function snapshotSoon() {
     clearTimeout(snapTimer);
     snapTimer = setTimeout(() => {
-      try { NATIVE.saveSnapshot(JSON.stringify(active()), meta.server || '', meta.key || ''); } catch (e) { /* old app */ }
+      try { NATIVE.saveSnapshot(JSON.stringify(Array.from(tasks.values()).filter((t) => !t.deleted || dirty.has(t.id))), meta.server || '', meta.key || ''); } catch (e) { /* old app */ }
     }, 600);
   }
 
@@ -338,16 +339,147 @@
     return 'Connecting to your PC…';
   }
 
+  // ---------------------------------------------------------------- finding each other (phone <-> PC)
+  // Android app: PCs found on this Wi-Fi (Nearby.java looks for them while this page asks it to).
+  let pcs = [];
+  let otherPcs = false;      // the paired PC is gone, but another (or a reinstalled) one answers
+  let nearbyOn = false;
+  let blockedPc = '';        // found, but its firewall doesn't let this phone in
+  const num = (n) => `<span class="match-no">${esc(n)}</span>`;
+  const NEAR_PHONE = {
+    found: () => 'Getting ready…',
+    available: (p) => `Is this your PC? Its screen shows the number ${num(p.number)} too.`,
+    waiting: (p) => `Now press <b>Connect</b> on the PC. It shows the number ${num(p.number)}.`,
+    approved: (p) => `The PC is ready. Its screen shows the number ${num(p.number)}.`,
+    declined: () => 'Somebody pressed “Not now” on the PC.',
+    blocked: () => 'Found, but Windows Firewall on it keeps this phone out. On the PC, open TaskBridge and press “Let my phone in”.',
+  };
+  function renderPcs() {
+    $('#pair-auto-msg').textContent = pcs.length
+      ? (pcs.length === 1 ? 'Found your PC on this Wi-Fi.' : 'Found these PCs on this Wi-Fi.')
+      : 'Looking for your PC… Keep TaskBridge running on it, and join the same Wi-Fi with this phone.';
+    $('#pc-list').innerHTML = pcs.map((p) => {
+      const button = p.want ? '' : { available: 'Connect', approved: 'Connect', declined: 'Try again' }[p.state] || '';
+      return `<li class="near"><p class="who"><b>${esc(p.name)}</b><span>${(NEAR_PHONE[p.state] || NEAR_PHONE.found)(p)}</span></p>`
+        + (button ? `<button class="btn primary" type="button" data-pc="${esc(p.id)}">${button}</button>` : '') + '</li>';
+    }).join('');
+  }
+  $('#pc-list').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pc]');
+    if (!b) return;
+    b.disabled = true;
+    NATIVE.nearbyConnect(b.dataset.pc);
+  });
+  nativeEvents.nearby = (r) => {
+    pcs = r.pcs || [];
+    renderPcs();
+    if (blockedPc && pcs.some((p) => p.name === blockedPc && p.state !== 'blocked')) { blockedPc = ''; sync(); } // the firewall lets us in now
+  };
+  function lookForPcs(on) {
+    if (!NATIVE || !NATIVE.nearby || on === nearbyOn) return;
+    nearbyOn = on;
+    pcs = [];
+    renderPcs();
+    NATIVE.nearby(on);
+  }
+
+  // The paired PC doesn't answer. Often it only got a new address from the router: look for it.
+  let lastRefind = 0;
+  async function refind() {
+    if (!NATIVE || !NATIVE.refind || Date.now() - lastRefind < 20000) return;
+    lastRefind = Date.now();
+    const r = await nativeCall('refind');
+    blockedPc = r.found && r.blocked ? r.name : '';
+    otherPcs = !r.found && r.others > 0;
+    if (r.server && syncState !== 'ok') {
+      meta.server = r.server;
+      persist();
+      sync();
+    }
+    render();
+  }
+
+  // PC: phones that were found, who is connected, and whether the firewall lets phones in.
+  let near = { phones: [], devices: [], firewall: 'unknown' };
+  let nearShown = '';
+  let fwBusy = false;
+  const NEAR_PC = {
+    available: (p) => `This phone is on your Wi-Fi. Its screen shows the number ${num(p.code)}.`,
+    waiting: (p) => `This phone wants to connect. Its screen shows the number ${num(p.code)}.`,
+    approved: (p) => `Now tap <b>Connect</b> on the phone. It shows the number ${num(p.code)}.`,
+    connected: () => 'Connected. Your tasks now stay in sync on both.',
+  };
+  async function pollNearby() {
+    if (!isLocalPC || meta.server || document.hidden) return;
+    try {
+      const r = await fetchT('/api/nearby', {}, 3000);
+      if (!r.ok) return;
+      near = await r.json();
+      renderNearby();
+    } catch (e) { // TaskBridge isn't running on this PC: nobody can connect now
+      near = Object.assign({}, near, { phones: [], devices: near.devices.map((d) => Object.assign({}, d, { online: false })) });
+      renderNearby();
+    }
+  }
+  function renderNearby() {
+    const shut = near.firewall === 'missing' || near.firewall === 'blocked';
+    const rows = near.phones.map((p) => `<li class="near"><p class="who"><b>${esc(p.name)}</b><span>${NEAR_PC[p.state](p)}</span></p>`
+      + (p.state === 'available' || p.state === 'waiting'
+        ? `<button class="btn primary" type="button" data-yes="${esc(p.id)}">Connect</button><button class="btn" type="button" data-no="${esc(p.id)}">Not now</button>` : '')
+      + '</li>');
+    if (shut) {
+      rows.push(`<li class="near"><p class="who"><b>Windows is keeping your phone out</b><span>Windows Firewall needs one permission before your phone can reach this PC. Only devices on the same network get in.</span></p>
+        <button class="btn primary" type="button" data-fw ${fwBusy ? 'disabled' : ''}>Let my phone in</button></li>`);
+    }
+    const html = rows.length ? `<ul class="near-list">${rows.join('')}</ul>` : '';
+    if (html !== nearShown) {
+      nearShown = html;
+      $('#nearby-card').innerHTML = html;
+      $('#nearby-card').hidden = !html;
+    }
+    const when = (s) => { const d = new Date(s * 1000); return (P.ymd(d) === todayStr() ? 'at ' : 'on ' + P.formatDay(P.ymd(d)) + ' at ')
+      + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
+    const el = $('#devices');
+    el.hidden = false;
+    el.innerHTML = near.devices.length
+      ? near.devices.slice(0, 3).map((d) => `<span class="dot ${d.online ? 'ok' : ''}"></span>${esc(d.name)} · ${d.online ? 'connected' : 'last synced ' + esc(when(d.lastSeen))}`).join('<br>')
+      : 'No phone connected yet. Open the TaskBridge app on your phone (same Wi-Fi) and it shows up here.';
+  }
+  $('#nearby-card').addEventListener('click', async (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const post = (url, body, ms) => fetchT(url, { method: 'POST', body: JSON.stringify(body),
+      headers: { 'Content-Type': 'application/json', 'X-TaskBridge-Key': meta.key } }, ms);
+    b.disabled = true;
+    try {
+      if ('fw' in b.dataset) {
+        fwBusy = true;
+        const r = await (await post('/api/firewall', {}, 60000)).json();
+        toast(r.firewall === 'ok' ? 'Done. Your phone can reach this PC now.' : 'Windows did not add the permission. Press the button again and choose Yes.', 8000);
+      } else {
+        await post('/api/nearby/answer', { id: b.dataset.yes || b.dataset.no, accept: 'yes' in b.dataset }, 5000);
+      }
+    } catch (err) { toast('TaskBridge on this PC did not answer. Try again.'); }
+    fwBusy = false;
+    nearShown = '';
+    pollNearby();
+  });
+
   function renderPairCard() {
     const card = $('#pair-card');
-    const need = !isLocalPC && (syncState === 'badkey' || (!meta.key && !meta.pairDismissed));
+    const need = !isLocalPC && (syncState === 'badkey' || (!meta.key && !meta.pairDismissed) || ((otherPcs || blockedPc) && syncState === 'offline'));
     card.hidden = !need;
+    const auto = !!(NATIVE && NATIVE.nearby);
+    $('#pair-auto').hidden = !auto;
+    const manual = $('#pair-manual');
+    if (auto && manual.classList.contains('only')) { manual.classList.remove('only'); manual.open = false; }
+    lookForPcs(need && auto);
     $('#pair-host').hidden = !NATIVE;
     if (need) {
       $('#pair-msg').textContent = syncState === 'badkey'
         ? 'Your PC did not accept the saved pairing code (maybe it was changed). Enter the code shown on your PC.'
         : NATIVE
-          ? 'On your PC, open TaskBridge → Settings → Connect your phone and scan the QR code with this phone\'s camera, then tap "Open in the app". Or type the PC address and pairing code here.'
+          ? 'Type the PC address and pairing code from TaskBridge → Settings → Connect your phone on the PC. Or scan the QR code there with this phone\'s camera.'
           : 'Enter the pairing code shown on your PC (TaskBridge → Settings → Connect phone).';
       if (NATIVE && meta.server && !$('#pair-host').value) {
         try { $('#pair-host').value = new URL(meta.server).hostname; } catch (e) { /* ignore */ }
@@ -472,7 +604,8 @@
       const r = await fetchT(base() + '/api/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-TaskBridge-Key': meta.key },
-        body: JSON.stringify({ deviceId: meta.deviceId, epoch: meta.epoch, since: meta.lastSeq, changes }),
+        // The PC shows which phones are connected. (Its own page doesn't count as one.)
+        body: JSON.stringify({ deviceId: meta.deviceId, deviceName: isLocalPC ? undefined : meta.deviceName, epoch: meta.epoch, since: meta.lastSeq, changes }),
       }, 8000);
       if (r.status === 401) {
         if (await autoPairLocal()) syncAgain = true;
@@ -497,7 +630,9 @@
       syncState = 'ok';
       lastError = '';
       failStreak = 0;
-      persist();
+      blockedPc = '';
+      otherPcs = false;
+      if (changed || sent.size || epochChanged) persist(); else saveMeta();
       if (changed) render();
       if (NATIVE && Date.now() - nativeCfgAt > 3600e3) {
         nativeCfgAt = Date.now();
@@ -506,7 +641,9 @@
     } catch (e) {
       syncState = 'offline';
       retrySoon();
-      lastError = e.userMessage || (e.name === 'AbortError' ? 'Your PC did not answer in time' : (/error \(/.test(e.message) ? e.message : "Can't reach your PC"));
+      if (e.message === 'untrusted') otherPcs = true; // e.g. TaskBridge was installed anew on the PC
+      refind();
+      lastError = blockedPc ? `Windows Firewall on ${blockedPc} keeps this phone out. Open TaskBridge on the PC and press “Let my phone in”.` : e.userMessage || (e.name === 'AbortError' ? 'Your PC did not answer in time' : (/error \(/.test(e.message) ? e.message : "Can't reach your PC"));
     } finally {
       syncing = false;
       renderPill();
@@ -813,11 +950,12 @@
   setDlg.addEventListener('click', (e) => { if (e.target === setDlg) setDlg.close(); });
   editDlg.addEventListener('click', (e) => { if (e.target === editDlg) editDlg.close(''); });
 
-  $('#s-name').addEventListener('change', (e) => { meta.deviceName = e.target.value.trim() || guessDeviceName(); persist(); });
+  $('#s-name').addEventListener('change', (e) => { meta.deviceName = e.target.value.trim() || nativeInfo.deviceName || guessDeviceName(); persist(); tellDevice(); });
   $('#s-lang').addEventListener('change', (e) => { meta.voiceLang = e.target.value; persist(); });
   $('#s-key').addEventListener('change', (e) => {
     const k = normKey(e.target.value);
     meta.key = k ? prettyKey(k) : '';
+    if (!k && NATIVE && NATIVE.forget) NATIVE.forget();
     meta.pairDismissed = false;
     persist();
     updateManifestLink();
@@ -870,10 +1008,26 @@
     meta.server = r.server;
     meta.key = prettyKey(r.key);
     meta.pairDismissed = false;
+    meta.lastSeq = 0;       // maybe a different PC than before: exchange everything
+    otherPcs = false;
+    tellDevice();
     persist();
     syncState = 'syncing';
     render();
     sync().then(() => { if (syncState === 'ok') toast('Connected to ' + (r.name || 'your PC') + ' ✓'); });
+  }
+  // Android writes the page's storage a little late. After a quick close the app may know more than the page:
+  // that it is connected, the PC's new address (found in the background), newer tasks.
+  function recover(saved) {
+    if (!saved) return;
+    if (saved.key && saved.server) {
+      if (!meta.key) { meta.key = prettyKey(saved.key); meta.lastSeq = 0; meta.pairDismissed = false; }
+      if (normKey(meta.key) === normKey(saved.key)) meta.server = saved.server;
+    }
+    (saved.tasks || []).forEach((t) => {
+      const mine = tasks.get(t.id);
+      if (t.id && (!mine || newer(t, mine))) { tasks.set(t.id, t); dirty.add(t.id); }
+    });
   }
   nativeEvents.paired = (r) => { if (r.ok) applyPairing(r); else toast(r.message || "Couldn't pair with your PC.", 10000); };
   nativeEvents.resume = () => { nativeCfgAt = 0; render(); sync(); }; // also re-read the brief time from the PC
@@ -899,14 +1053,17 @@
     render();
     sync().then(() => { if (syncState === 'ok') toast('Connected to your PC ✓'); });
   });
-  $('#pair-skip').addEventListener('click', () => { meta.pairDismissed = true; persist(); renderPairCard(); });
+  $('#pair-skip').addEventListener('click', () => { meta.pairDismissed = true; otherPcs = false; persist(); tellDevice(); renderPairCard(); });
+  function tellDevice() { if (NATIVE && NATIVE.setDevice) NATIVE.setDevice(meta.deviceId, meta.deviceName, !!meta.pairDismissed && !meta.key); }
 
   $('#sync-pill').addEventListener('click', () => {
     if (syncState === 'unpaired' || syncState === 'badkey') {
       if (isLocalPC) { openSettings(); return; }
       meta.pairDismissed = false;
+      tellDevice();
       renderPairCard();
-      $('#pair-input').focus();
+      $('#pair-card').scrollIntoView({ block: 'center' });
+      if (!NATIVE) $('#pair-input').focus();
       return;
     }
     sync().then(() => toast(syncDetail(), 7000));
@@ -937,8 +1094,6 @@
   $('#mic').innerHTML = ICON.mic;
   $('#add').innerHTML = ICON.add;
   $('#read-day').innerHTML = ICON.speaker + '<span>Read my day</span>';
-  persist();
-  render();
 
   if (!NATIVE && 'serviceWorker' in navigator && window.isSecureContext) {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
@@ -946,9 +1101,14 @@
   if (NATIVE) {
     document.documentElement.classList.add('in-app');
     try { nativeInfo = JSON.parse(NATIVE.hello() || '{}'); } catch (e) { nativeInfo = {}; }
+    if (nativeInfo.deviceName && meta.deviceName === 'Android phone') meta.deviceName = nativeInfo.deviceName;
+    recover(nativeInfo.saved);
+    tellDevice();
     if (nativeInfo.pending) setTimeout(() => nativeEvents.paired(nativeInfo.pending), 0);
     if (nativeInfo.add) setTimeout(() => input.focus(), 300);
   }
+  persist();
+  render();
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
   (async () => {
@@ -956,7 +1116,10 @@
     sync();
   })();
 
-  setInterval(() => { if (!document.hidden) sync(); }, 30000);
+  // The PC's own page checks its hub every 3 s, a phone every 8 s (only while it is on screen).
+  setInterval(() => { if (!document.hidden && syncState !== 'offline') sync(); }, isLocalPC ? 3000 : 8000);
+  setInterval(() => { if (!document.hidden && syncState === 'offline') sync(); }, isLocalPC ? 5000 : 30000);
+  if (isLocalPC) { pollNearby(); setInterval(pollNearby, 2000); }
   setInterval(() => { renderHero(); renderPill(); }, 60000);
   window.addEventListener('online', () => sync());
   window.addEventListener('focus', () => sync());

@@ -77,7 +77,7 @@ async function main() {
   }));
 
   const hub = spawn(PY, [path.join(ROOT, 'hub', 'server.py'), '--no-open'], {
-    env: Object.assign({}, process.env, { TASKBRIDGE_DATA: data }),
+    env: Object.assign({}, process.env, { TASKBRIDGE_DATA: data, DISPLAY: '' }),
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let hubLog = '';

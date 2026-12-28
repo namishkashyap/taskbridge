@@ -23,7 +23,7 @@
 | **Opens by itself** | Starts when you sign in to your PC and shows today's list when you unlock it or open the lid (once a day, every time, or never). |
 | **Today view** | What's due today, what's **in progress since this morning**, what's overdue, what's pending, and the next 7 days. |
 | **Voice input** | Tap the mic and say "Call the bank tomorrow at 11 a.m., urgent". Date, time and priority are filled in for you. |
-| **Android app** | Install it from your PC's setup page: pairs by QR code, a **home-screen widget** with today's tasks, the **morning brief as a notification** at 10 AM (time set on the PC), the phone's own voice input and read-aloud. |
+| **Android app** | **Finds your PC by itself**: press Connect on both and you're done. A **home-screen widget** with today's tasks, the **morning brief as a notification** at 10 AM (time set on the PC), the phone's own voice input and read-aloud. |
 | **Morning brief** | Optional 10 AM summary: a notification from the Android app, or pushed via the free ntfy app (iPhone too), plus reminders for timed tasks. "Read my day" reads it out loud. |
 | **Private by design** | A pairing code protects your tasks; HTTPS for the phone uses a certificate authority that only works for home-network addresses, and the Android app pins it. |
 | **Easy to install** | A normal Windows installer (no admin rights, brings its own Python) and an Android APK. The hub itself is a single Python file using only the standard library. |
@@ -32,9 +32,9 @@
 
 **Windows:** download and run **`TaskBridge-Setup-<version>.exe`**. (Unsigned: if Windows says "Windows protected your PC", click **More info → Run anyway**.)
 
-**Android:** on the PC open TaskBridge → **Settings** → **Connect your phone** and scan the QR code. Tap **Download the app**, install it, then tap **Open in the app**. (Or install `TaskBridge-<version>.apk` directly.)
+**Android:** install `TaskBridge-<version>.apk` and open it on the same Wi-Fi as the PC. The phone and the PC find each other: press **Connect** on both. That's all. (To download the app from your PC: TaskBridge → **Settings** → **Connect your phone** → scan the QR code.)
 
-**iPhone:** scan the same QR code and follow the three steps on the page (it ends up as a Home Screen app).
+**iPhone:** on the PC, open **Settings** → **Connect your phone**, scan the QR code and follow the three steps on the page (it ends up as a Home Screen app).
 
 **macOS / Linux:** install Python 3.8+, unzip `TaskBridge-<version>.zip`, then run:
 
@@ -111,7 +111,7 @@ npm install && npm run test:e2e              # PC + phone browsers, and the Andr
 
 ## Status
 
-Version **1.1.1**. Tested automatically: unit tests on Linux, Windows and macOS in CI; end-to-end tests in Chromium (PC, phone browser, and the Android app's page with its bridge); the Windows installer and the hub on the bundled Windows Python under Wine (install, update while running, start, stop, uninstall). The Android app was tested by hand on Android 9 (Android-x86 in an emulator) against a real hub: download from the setup page, install, pairing link, sync both ways, voice input, widget, morning notification, restart, and app update. Not yet tested on a real phone or a real Windows PC; see [CHANGELOG.md](CHANGELOG.md).
+Version **1.2.0**. Tested automatically: unit tests on Linux, Windows and macOS in CI; end-to-end tests in Chromium (PC, phone browser, and the Android app's page with its bridge); the Windows installer and the hub on the bundled Windows Python under Wine (install, update while running, start, stop, uninstall). The Android app was tested by hand on Android 9 (Android-x86 in an emulator) against a real hub: download from the setup page, install, pairing link, sync both ways, voice input, widget, morning notification, restart, and app update. Not yet tested on a real phone or a real Windows PC; see [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

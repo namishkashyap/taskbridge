@@ -48,7 +48,10 @@ import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "1.1.1"
+import nearby
+import winui
+
+VERSION = "1.2.0"
 HUB_DIR = os.path.dirname(os.path.abspath(__file__))
 APP_DIR = os.path.dirname(HUB_DIR)          # project root: hub/, web/, data/, python/
 WEB_DIR = os.path.join(APP_DIR, "web")
@@ -137,6 +140,7 @@ def norm_key(k):
 DEFAULT_CONFIG = {
     "httpPort": 8765,
     "httpsPort": 8766,
+    "discoveryPort": nearby.PORT,   # UDP; phones find this PC through it (0 = off)
     "openOnSignIn": "daily",        # daily | always | never
     "appWindow": True,              # open as an app window (Chrome/Edge) instead of a tab
     "digestEnabled": True,
@@ -962,6 +966,81 @@ LIMITER = Limiter()
 HTTPS_SERVER = None
 
 
+# ---------------------------------------------------------------------------
+# Phones: finding, pairing, and who is connected (see nearby.py)
+# ---------------------------------------------------------------------------
+
+TRAY = None
+DISCOVERY = None
+LAN_SEEN = threading.Event()    # set once any other device has reached this PC: the firewall lets phones in
+DEVICES_LOCK = threading.Lock()
+DEVICES = {}                    # device id -> {"name", "lastSeen"}
+
+
+def ca_fp():
+    return CERTS.ca_fingerprint() if CERTS and HTTPS_SERVER else ""
+
+
+def hub_card():
+    """What this PC tells anyone on the network who asks. Nothing secret."""
+    fp = ca_fp()
+    return {"id": nearby.hub_id(fp), "name": host_label(), "http": CFG["httpPort"], "https": CFG["httpsPort"],
+            "fp": fp, "v": VERSION}
+
+
+def device_seen(did, name):
+    """A phone synced. Remembered so the PC can show who is connected."""
+    if not isinstance(did, str) or not did or not isinstance(name, str):
+        return
+    now = int(time.time())
+    with DEVICES_LOCK:
+        old = DEVICES.get(did)
+        DEVICES[did] = {"name": nearby.clean_name(name), "lastSeen": now}
+        if old and old["name"] == DEVICES[did]["name"] and now - old.get("saved", 0) < 300:
+            DEVICES[did]["saved"] = old.get("saved", 0)
+            return
+        DEVICES[did]["saved"] = now
+        for k in sorted(DEVICES, key=lambda k: -DEVICES[k]["lastSeen"])[20:]:
+            del DEVICES[k]
+        keep = {k: {"name": v["name"], "lastSeen": v["lastSeen"]} for k, v in DEVICES.items()}
+    update_state(lambda st: st.__setitem__("devices", keep))
+
+
+def device_list():
+    now = time.time()
+    with DEVICES_LOCK:
+        out = [{"id": k, "name": v["name"], "lastSeen": v["lastSeen"], "online": now - v["lastSeen"] < 30}
+               for k, v in DEVICES.items() if now - v["lastSeen"] < 60 * 86400]
+    return sorted(out, key=lambda d: -d["lastSeen"])
+
+
+def phone_event(event, phone):
+    """Tell the person at the PC, with a Windows notification they can click."""
+    name = phone["name"]
+    logging.info("Phone %s: %s", event, name)
+
+    def connect():
+        p = PAIRINGS.answer(phone["id"], True)
+        if p is None:
+            TRAY.notify("%s is no longer nearby" % name, "Open TaskBridge on the phone and try again.", open_dashboard)
+        elif p["state"] != "connected" and event == "available":
+            TRAY.notify("Now tap Connect on %s" % name, "The phone shows the same number: %s" % p["code"])
+
+    if event == "connected":
+        shown = TRAY and TRAY.notify("%s is connected" % name, "Your tasks now stay in sync on both.", open_dashboard)
+    elif event == "available":
+        shown = TRAY and TRAY.notify("%s is available" % name,
+                                     "Click here to connect it. The phone shows the number %s." % phone["code"], connect)
+    else:
+        shown = TRAY and TRAY.notify("%s wants to connect" % name,
+                                     "Click here to connect. The phone shows the number %s." % phone["code"], connect)
+        if not shown:
+            open_dashboard()    # no notifications on this system: show the question in the app instead
+
+
+PAIRINGS = nearby.Pairings(ca_fp, lambda: CFG["syncKey"], phone_event)
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "TaskBridge/" + VERSION
     sys_version = ""
@@ -970,6 +1049,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, fmt, *args):
         pass
+
+    def setup(self):
+        super().setup()
+        if not self.client_address[0].startswith("127."):
+            LAN_SEEN.set()
 
     # -- helpers --
     def _send(self, code, body=b"", ctype="application/json; charset=utf-8", headers=None):
@@ -1055,7 +1139,7 @@ class Handler(BaseHTTPRequestHandler):
         path = urllib.parse.unquote(parts.path)
         query = urllib.parse.parse_qs(parts.query)
         if path == "/api/ping":
-            return self._json(200, {"app": "taskbridge", "version": VERSION, "name": host_label(),
+            return self._json(200, {"app": "taskbridge", "version": VERSION, "name": host_label(), "hub": hub_card(),
                                     "paired": bool(self.headers.get("X-TaskBridge-Key")) and self._authed()})
         if path == "/api/config":
             if not self._authed():
@@ -1065,6 +1149,11 @@ class Handler(BaseHTTPRequestHandler):
             if not self._is_local_request():
                 return self._json(403, {"error": "only from this PC"}, cors=False)
             return self._json(200, pair_info(), cors=False)
+        if path == "/api/nearby":
+            if not self._is_local_request():
+                return self._json(403, {"error": "only from this PC"}, cors=False)
+            fw = "ok" if LAN_SEEN.is_set() else winui.firewall_state()
+            return self._json(200, {"phones": PAIRINGS.phones(), "devices": device_list(), "firewall": fw}, cors=False)
         if path.startswith("/api/"):
             return self._json(404, {"error": "not found"})
         if path == "/ca.crt":
@@ -1090,18 +1179,22 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(413, {"error": "body too large or malformed"})
         if not path.startswith("/api/"):
             return self._send(404, b"not found", "text/plain")
-        if not self._authed():
+        pairing = path.startswith("/api/pair/")     # a phone that has no pairing code yet
+        if not pairing and not self._authed():
             return self._json(401, {"error": "bad-key"})
         try:
             body = json.loads(raw.decode("utf-8") or "{}")
         except (ValueError, UnicodeDecodeError):
             return self._json(400, {"error": "bad json"})
+        if pairing:
+            return self._pair(path, body if isinstance(body, dict) else {})
         if path == "/api/sync":
             if not isinstance(body, dict):
                 return self._json(400, {"error": "bad request"})
             since = body.get("since") if isinstance(body.get("since"), int) else 0
             res = STORE.sync(body.get("changes") or [], max(0, since), str(body.get("epoch") or ""))
             res["serverTime"] = int(time.time() * 1000)
+            device_seen(body.get("deviceId"), body.get("deviceName"))
             return self._json(200, res)
         if path == "/api/config":
             changed = {}
@@ -1120,11 +1213,40 @@ class Handler(BaseHTTPRequestHandler):
             logging.info("Stop requested")
             threading.Timer(0.3, STOP.set).start()
             return self._json(200, {"ok": True}, cors=False)
+        if path == "/api/nearby/answer":
+            if not self._is_local_request():
+                return self._json(403, {"error": "only from this PC"}, cors=False)
+            p = PAIRINGS.answer(body.get("id"), body.get("accept") is True) if isinstance(body, dict) else None
+            return self._json(200 if p else 404, p or {"error": "gone"}, cors=False)
+        if path == "/api/firewall":
+            if not self._is_local_request():
+                return self._json(403, {"error": "only from this PC"}, cors=False)
+            winui.allow_through_firewall()
+            if DISCOVERY:
+                DISCOVERY.announce_now()
+            return self._json(200, {"firewall": winui.firewall_state()}, cors=False)
         if path == "/api/test-brief":
             ok, info = send_ntfy("TaskBridge test - your tasks for today",
                                  brief_text(STORE.snapshot(), dt.date.today().isoformat()), "sunrise")
             return self._json(200, {"ok": ok, "info": info})
         return self._json(404, {"error": "not found"})
+
+    def _pair(self, path, body):
+        # The pairing code is handed out here, so never over plain http, and only to the home network.
+        if not isinstance(self.connection, ssl.SSLSocket):
+            return self._json(403, {"error": "https only"}, cors=False)
+        ip = self.client_address[0]
+        if not (_is_private_v4(ip) or ip.startswith("127.")):
+            return self._json(403, {"error": "home network only"}, cors=False)
+        if path == "/api/pair/request":
+            r = PAIRINGS.request(body.get("device"), body.get("name"), body.get("commit"), ip)
+            return self._json(200 if r else 429, r or {"error": "refused"}, cors=False)
+        if path == "/api/pair/reveal":
+            ok = PAIRINGS.reveal(body.get("id"), body.get("secret"), body.get("nonce"))
+            return self._json(200 if ok else 403, {"ok": ok}, cors=False)
+        if path == "/api/pair/poll":
+            return self._json(200, PAIRINGS.poll(body.get("id"), body.get("secret"), body.get("want") is True), cors=False)
+        return self._json(404, {"error": "not found"}, cors=False)
 
     # -- pages --
     def _static(self, path):
@@ -1293,19 +1415,22 @@ def stop_hub(port, timeout=15):
 
 
 def background_loop():
-    last_net = 0
+    known = None
     while True:
         try:
-            if time.time() - last_net > 60:
-                last_net = time.time()
-                if CERTS and HTTPS_SERVER and CERTS.ensure(local_ips()):
+            ips = local_ips()
+            if ips != known:    # started, woke up, or joined another network: be reachable there at once
+                known = ips
+                if CERTS and HTTPS_SERVER and CERTS.ensure(ips):
                     HTTPS_SERVER.ssl_ctx = CERTS.context()
-                    logging.info("Network changed - HTTPS certificate updated for %s", ", ".join(local_ips()))
+                    logging.info("Network changed - HTTPS certificate updated for %s", ", ".join(ips))
+                if DISCOVERY:
+                    DISCOVERY.announce_now()
             maybe_digest()
             maybe_remind()
         except Exception:
             logging.exception("background task failed")
-        time.sleep(20)
+        time.sleep(10)
 
 
 def setup_logging():
@@ -1326,10 +1451,11 @@ def print_banner():
         say("  Phone app (HTTPS): https://%s:%d/" % (info["addresses"][0]["ip"], info["httpsPort"]))
     if not info["addresses"]:
         say("  (No Wi-Fi/LAN address found - connect to a network to sync your phone.)")
-    say("  Pairing code:      %s" % info["key"])
+    say("  Pairing code:      %s  (only needed to connect by hand)" % info["key"])
     say("  Data folder:       %s" % DATA_DIR)
     say("  -------------------------------------------------------------")
-    say("  Easiest: open the app on this PC -> Settings -> Connect phone -> scan the QR code.")
+    say("  Android phone: open the TaskBridge app on the same Wi-Fi. It finds this PC by itself.")
+    say("  iPhone: open the app on this PC -> Settings -> Connect phone -> scan the QR code.")
     say("  Keep this running (the installer can start it automatically at sign-in).")
     say("")
 
@@ -1355,7 +1481,7 @@ def spawn_background_hub():
 
 
 def main():
-    global DATA_DIR, STORE, CERTS, HTTPS_SERVER
+    global DATA_DIR, STORE, CERTS, HTTPS_SERVER, TRAY, DISCOVERY
     ap = argparse.ArgumentParser(description="TaskBridge hub")
     ap.add_argument("--open", action="store_true", help="open the dashboard now")
     ap.add_argument("--no-open", action="store_true", help="never open the dashboard from this run")
@@ -1444,6 +1570,20 @@ def main():
         logging.exception("HTTPS disabled")
         say("Note: secure (HTTPS) mode for the phone is off: %s" % e)
 
+    DEVICES.update({k: v for k, v in (read_json(state_path(), {}).get("devices") or {}).items()
+                    if isinstance(v, dict) and isinstance(v.get("lastSeen"), int) and isinstance(v.get("name"), str)})
+    if os.name == "nt":
+        tray = winui.Tray(os.path.join(WEB_DIR, "icons", "taskbridge.ico"), "TaskBridge", [
+            ("Open TaskBridge", open_dashboard), ("Quit TaskBridge", STOP.set)])
+        TRAY = tray if tray.start() else None
+    if HTTPS_SERVER and CFG.get("discoveryPort"):
+        try:
+            d = nearby.Discovery(CFG["discoveryPort"], hub_card, local_ips)
+            d.start()
+            DISCOVERY = d
+        except OSError as e:
+            logging.warning("Phones can't find this PC by themselves (UDP port %s: %s)", CFG["discoveryPort"], e)
+
     threading.Thread(target=background_loop, daemon=True, name="background").start()
     logging.info("Hub started on %d/%s, data in %s", port, CFG["httpsPort"], DATA_DIR)
     print_banner()
@@ -1459,6 +1599,9 @@ def main():
         say("TaskBridge stopped.")
     except KeyboardInterrupt:
         say("Stopping TaskBridge.")
+    if TRAY:
+        TRAY.close()        # otherwise a dead icon stays next to the clock until the mouse touches it
+        time.sleep(0.3)
     logging.info("Hub stopped")
 
 

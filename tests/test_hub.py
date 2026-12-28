@@ -2,13 +2,17 @@
 import http.client
 import json
 import os
+import re
+import socket
 import sys
 import tempfile
 import threading
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "hub"))
+import nearby as N  # noqa: E402
 import server as S  # noqa: E402
+import winui as W  # noqa: E402
 
 
 def task(tid, title, updated, device="dev-a", **kw):
@@ -275,6 +279,144 @@ class HubTest(unittest.TestCase):
         self.assertIn("Call bank at 11:00", text)
         self.assertNotIn("Gone", text)
         self.assertNotIn("Finished", text)
+
+
+FP = "ab" * 32
+NONCE = "0123456789abcdef" * 2
+PHONE = "phone-0001"
+
+
+class PairingTest(unittest.TestCase):
+    """Pairing without typing a code: both sides press Connect, in any order."""
+
+    def setUp(self):
+        self.events = []
+        self.p = N.Pairings(lambda: FP, lambda: "KEY", lambda e, ph: self.events.append((e, ph["name"], ph["code"])))
+
+    def hello(self, device=PHONE, fp=FP, ip="192.168.1.9", name="Pixel 8"):
+        r = self.p.request(device, name, N.commitment(NONCE, fp, device), ip)
+        return r, bool(r) and self.p.reveal(r["id"], r["secret"], NONCE)
+
+    def poll(self, r, want):
+        return self.p.poll(r["id"], r["secret"], want)
+
+    def test_phone_first_then_pc(self):
+        r, ok = self.hello()
+        self.assertTrue(ok)
+        number = N.match_number(FP, NONCE, r["nonce"], PHONE)
+        self.assertRegex(number, r"^\d{4}$")
+        self.assertEqual(self.poll(r, False), {"state": "available"})
+        self.assertEqual(self.poll(r, True), {"state": "waiting"})
+        self.assertEqual(self.p.phones()[0]["code"], number, "both screens show the same number")
+        self.p.answer(r["id"], True)
+        self.assertEqual(self.poll(r, True), {"state": "connected", "key": "KEY"})
+        self.assertEqual([e[0] for e in self.events], ["available", "waiting", "connected"])
+
+    def test_pc_first_then_phone(self):
+        r, _ = self.hello()
+        self.p.answer(r["id"], True)
+        self.assertEqual(self.poll(r, False), {"state": "approved"}, "no key before the phone's owner agrees")
+        self.assertEqual(self.poll(r, True)["key"], "KEY")
+        self.assertEqual([e[0] for e in self.events], ["available", "connected"])
+
+    def test_no_key_without_both(self):
+        r, _ = self.hello()
+        self.p.answer(r["id"], False)
+        self.assertEqual(self.poll(r, True), {"state": "declined"})
+        self.assertEqual(self.p.poll(r["id"], "wrong", True), {"state": "gone"})
+        self.assertEqual(self.p.phones(), [])
+        n = len(self.events)
+        self.hello()
+        self.assertEqual(len(self.events), n, "after Not now the phone doesn't notify again by itself")
+
+    def test_somebody_in_between(self):
+        # The phone saw another certificate than ours: its commitment doesn't fit.
+        r, ok = self.hello(fp="cd" * 32)
+        self.assertFalse(ok)
+        self.assertEqual(self.poll(r, True), {"state": "gone"})
+        self.assertNotEqual(N.match_number(FP, NONCE, "00" * 16, PHONE), N.match_number("cd" * 32, NONCE, "00" * 16, PHONE))
+        self.assertEqual(self.events, [])
+
+    def test_limits_and_cleanup(self):
+        self.assertIsNone(self.p.request("x", "n", "ab" * 32, "192.168.1.9"))
+        self.assertIsNone(self.p.request(PHONE, "n", "zz", "192.168.1.9"))
+        got = [self.hello("phone-%04d" % i, ip="192.168.1.%d" % i)[1] for i in range(12)]
+        self.assertEqual(sum(got), N.MAX_PENDING)
+        for v in self.p.items.values():
+            v["polled"] -= N.POLL_TIMEOUT + 1
+        self.assertEqual(self.p.phones(), [], "a phone that went away disappears")
+        many = [self.p.request(PHONE, "n", "ab" * 32, "192.168.1.77") for _ in range(25)]
+        self.assertIsNone(many[-1], "one address can't flood the PC")
+        self.assertEqual(N.clean_name("  Pixel\n\x00 8 " + "x" * 99), ("Pixel 8 " + "x" * 99)[:40])
+
+    def test_discovery_answers_and_hides_secrets(self):
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        d = N.Discovery(port, lambda: {"id": N.hub_id(FP), "name": "pc", "fp": FP}, lambda: [])
+        d.start()
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as c:
+                c.settimeout(3)
+                for junk in (b"junk", b"[]", b'{"tb":1,"t":"hub"}'):
+                    c.sendto(junk, ("127.0.0.1", port))
+                c.sendto(b'{"tb":1,"t":"who"}', ("127.0.0.1", port))
+                self.assertEqual(json.loads(c.recv(2048)), {"id": FP[:16], "name": "pc", "fp": FP, "tb": 1, "t": "hub"})
+        finally:
+            d.close()
+
+
+class PairHttpTest(HubTest):
+    """The same over the hub's own HTTP(S) servers. (Also re-runs HubTest's checks against this instance.)"""
+
+    def test_pairing_needs_https_and_nearby_is_local(self):
+        for path in ("/api/pair/request", "/api/pair/reveal", "/api/pair/poll"):
+            st, body, _ = self.req("POST", path, {})
+            self.assertEqual((st, body["error"]), (403, "https only"))
+        self.assertEqual(self.req("GET", "/api/nearby", host="192.168.1.5:8765")[0], 403)
+        self.assertEqual(self.req("POST", "/api/nearby/answer", {"id": "x", "accept": True})[0], 401)
+        self.assertEqual(self.req("POST", "/api/nearby/answer", {"id": "x", "accept": True}, key=self.key,
+                                  host="evil.example")[0], 403)
+        self.assertEqual(self.req("POST", "/api/firewall", {}, key=self.key, host="192.168.1.5")[0], 403)
+        self.assertNotIn(self.key, json.dumps(self.req("GET", "/api/ping")[1]))
+
+    def test_connected_phones_are_listed(self):
+        self.req("POST", "/api/sync", {"deviceId": "pc-page"}, key=self.key)
+        self.req("POST", "/api/sync", {"deviceId": "ph1", "deviceName": "Pixel 8"}, key=self.key)
+        st, body, _ = self.req("GET", "/api/nearby", host="localhost:1")
+        self.assertEqual([(d["name"], d["online"]) for d in body["devices"]], [("Pixel 8", True)])
+        self.assertEqual(S.read_json(S.state_path(), {})["devices"]["ph1"]["name"], "Pixel 8")
+
+
+class FirewallTest(unittest.TestCase):
+    EXE = r"C:\Users\Me\AppData\Local\Programs\TaskBridge\python\pythonw.exe"
+
+    def rule(self, action="Allow", extra="", app=None, active="TRUE"):
+        return "v2.31|Action=%s|Active=%s|Dir=In|%sApp=%s|Name=TaskBridge|" % (action, active, extra, app or self.EXE)
+
+    def test_rules(self):
+        j = lambda *r: W.judge_rules(r, self.EXE)
+        self.assertEqual(j(), "missing")
+        self.assertEqual(j(self.rule(extra="Profile=Private|")), "missing", "home Wi-Fi is often marked Public by Windows")
+        self.assertEqual(j(self.rule(extra="Profile=Domain|Profile=Private|"), self.rule(extra="Profile=Public|RA4=LocalSubnet|")), "ok")
+        self.assertEqual(j(self.rule()), "ok")
+        self.assertEqual(j(self.rule(app=self.EXE.upper())), "ok")
+        self.assertEqual(j(self.rule(extra="Protocol=17|")), "missing", "UDP only is not enough")
+        self.assertEqual(j(self.rule(), self.rule("Block", "Protocol=6|Profile=Public|")), "blocked")
+        self.assertEqual(j(self.rule(active="FALSE")), "missing")
+        self.assertEqual(j(self.rule(app=r"C:\other.exe")), "missing")
+
+    def test_installer_uses_the_same_command(self):
+        root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "packaging", "windows", "installer.nsi")
+        nsi = open(root, encoding="utf-8").read()
+        var = {k: re.search(r"StrCpy \$%s '(.*)'\n" % k, nsi[nsi.index('Section "Let my phone'):]).group(1) for k in "12"}
+        cmd = re.search(r"""ExecShellWait "runas" "\$SYSDIR\\cmd.exe" '(.*)' SW_HIDE""", nsi).group(1)
+        for _ in range(2):
+            cmd = cmd.replace("$2", var["2"]).replace("$1", var["1"])
+        cmd = cmd.replace("${FW_RULE}", "TaskBridge").replace("$SYSDIR", r"C:\Windows\System32").replace("$INSTDIR", self.EXE[:-len(r"\python\pythonw.exe")])
+        squeeze = lambda t: re.sub(r"\s+", " ", t)
+        self.assertEqual(squeeze(cmd), squeeze(W.firewall_params(self.EXE, r"C:\Windows\System32\netsh.exe")))
+        self.assertLess(len(cmd) + 80, 1024, "NSIS cuts strings at 1023 characters")
 
 
 if __name__ == "__main__":

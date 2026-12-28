@@ -16,6 +16,7 @@ final class Alarms {
     static final String ACTION_BRIEF = "app.taskbridge.android.BRIEF";
     static final String ACTION_MIDNIGHT = "app.taskbridge.android.MIDNIGHT";
     static final String CHANNEL = "brief";
+    static final String CHANNEL_CONNECT = "connect";
     private static final int IMMUTABLE = 0x04000000; // PendingIntent.FLAG_IMMUTABLE
 
     private Alarms() {
@@ -79,15 +80,15 @@ final class Alarms {
 
     /** Notification.Builder with a channel on Android 8+ (made through reflection: built against API 23). */
     @SuppressWarnings("deprecation")
-    private static Notification.Builder builder(Context c, NotificationManager nm) {
+    private static Notification.Builder builder(Context c, NotificationManager nm, String id, int title, int text) {
         if (Build.VERSION.SDK_INT >= 26) {
             try {
                 Class<?> ch = Class.forName("android.app.NotificationChannel");
                 Object channel = ch.getConstructor(String.class, CharSequence.class, int.class)
-                        .newInstance(CHANNEL, c.getString(R.string.channel_brief), 3 /* IMPORTANCE_DEFAULT */);
-                ch.getMethod("setDescription", String.class).invoke(channel, c.getString(R.string.channel_brief_desc));
+                        .newInstance(id, c.getString(title), 3 /* IMPORTANCE_DEFAULT */);
+                ch.getMethod("setDescription", String.class).invoke(channel, c.getString(text));
                 NotificationManager.class.getMethod("createNotificationChannel", ch).invoke(nm, channel);
-                return Notification.Builder.class.getConstructor(Context.class, String.class).newInstance(c, CHANNEL);
+                return Notification.Builder.class.getConstructor(Context.class, String.class).newInstance(c, id);
             } catch (Exception ignored) {
                 // fall back below
             }
@@ -101,7 +102,7 @@ final class Alarms {
         Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent pi = PendingIntent.getActivity(c, 1, open, PendingIntent.FLAG_UPDATE_CURRENT | IMMUTABLE);
         String body = b.lines.isEmpty() ? b.summary() : b.summary() + "\n" + b.text(10);
-        Notification n = builder(c, nm)
+        Notification n = builder(c, nm, CHANNEL, R.string.channel_brief, R.string.channel_brief_desc)
                 .setSmallIcon(R.drawable.ic_stat)
                 .setColor(0xFF2F4BCB)
                 .setContentTitle(b.isEmpty() ? "Good morning · nothing due today" : "Good morning · your tasks for today")
@@ -112,5 +113,20 @@ final class Alarms {
                 .setShowWhen(true)
                 .build();
         nm.notify(1, n);
+    }
+
+    /** "DESKTOP-1 is available": a PC with TaskBridge is on this Wi-Fi. */
+    static void showFound(Context c, String pc) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        nm.notify(2, builder(c, nm, CHANNEL_CONNECT, R.string.channel_connect, R.string.channel_connect_desc)
+                .setSmallIcon(R.drawable.ic_stat)
+                .setColor(0xFF2F4BCB)
+                .setContentTitle(pc + " is available")
+                .setContentText("Tap to connect this phone to your PC.")
+                .setContentIntent(PendingIntent.getActivity(c, 2, open, PendingIntent.FLAG_UPDATE_CURRENT | IMMUTABLE))
+                .setAutoCancel(true)
+                .build());
     }
 }

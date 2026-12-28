@@ -31,11 +31,9 @@ Setting up TaskBridge takes about five minutes: install it on your PC, then conn
 | Start TaskBridge when I sign in | A shortcut in your Startup folder that starts TaskBridge in the background |
 | Show my tasks when I unlock or wake the PC | A Task Scheduler entry "TaskBridge (show tasks on unlock)" |
 | Desktop shortcut | **TaskBridge** on your desktop |
-| Let my phone connect over Wi-Fi | A Windows Firewall rule for **private** (home) networks, so your phone can reach the PC. Windows asks for permission once. |
+| Let my phone connect over Wi-Fi | A Windows Firewall rule, so your phone can reach the PC. Windows asks for permission once: click **Yes**. |
 
 4. Leave **Open TaskBridge now** ticked on the last page and click **Finish**.
-
-Make sure your home Wi-Fi is set to **Private** (Settings → Network & internet → Wi-Fi → your network → Private), otherwise Windows blocks the phone.
 
 Your tasks and settings are kept in `%APPDATA%\TaskBridge`. Updating means running a newer installer; your tasks stay.
 
@@ -69,24 +67,25 @@ This adds `~/.config/autostart/taskbridge.desktop` (start at login) and an app-m
 
 Do this once per phone. The phone and the PC must be on the **same network**. No Wi-Fi? Turn on the phone's **hotspot** and connect the PC to it.
 
-On the PC, open TaskBridge → **Settings** (top-right) → **Connect your phone**, and scan the **QR code** with the phone's camera. The setup page opens on the phone.
-
 ### Android: the TaskBridge app
 
-1. Tap **Download the app**. When the download finishes, tap it to install.
-   - Android asks to allow installs from your browser: tap **Settings** → switch on **Allow from this source** → go back → **Install**.
-   - If **Play Protect** warns about an unknown app, tap **More details → Install anyway**. The app comes from your own PC, not the Play Store, so Google doesn't know it.
-2. Back on the setup page, tap **Open in the app**. The app opens already connected to your PC (the pill at the top says **Synced**).
-3. Allow **notifications** when asked, for the morning brief.
-4. Optional: long-press the home screen → **Widgets** → **TaskBridge · Today** for today's tasks on your home screen.
+1. Install the app, in one of two ways:
+   - Copy `TaskBridge-<version>.apk` to the phone and tap it, or
+   - on the PC open TaskBridge → **Settings** (top-right) → **Connect your phone**, scan the **QR code** with the phone's camera and tap **Download the app**.
+   - Android asks to allow installs from that app: tap **Settings** → switch on **Allow from this source** → go back → **Install**.
+   - If **Play Protect** warns about an unknown app, tap **More details → Install anyway**. The app comes from you, not the Play Store, so Google doesn't know it.
+2. **Open the app.** It finds your PC by itself, and the PC shows a notification that your phone is available.
+3. Press **Connect** on both, in any order. (On the PC, clicking the notification counts as Connect.) Both screens show the same 4-digit number; if they differ, it isn't your device, so choose **Not now**.
+4. Allow **notifications** when asked, for the morning brief.
+5. Optional: long-press the home screen → **Widgets** → **TaskBridge · Today** for today's tasks on your home screen.
 
-Nothing else to install: the app checks your PC's identity itself (it remembers your PC's certificate from the QR code), so no certificate has to be installed on the phone.
+You do this once. After that they connect by themselves whenever they're on the same network, also when the PC's address changes.
 
-**No QR code?** Open the app, enter the PC's address (shown under Settings → Connect your phone on the PC, like `192.168.1.20`) and the pairing code, and tap **Connect**.
+**Phone doesn't find the PC?** See [troubleshooting](troubleshooting.md#phone-and-pc-dont-find-each-other). You can always connect by hand: scan the QR code and tap **Open in the app**, or tap **Connect by hand instead** in the app and type the PC's address and pairing code.
 
 ### iPhone (and Android without the app)
 
-The setup page shows three steps:
+On the PC, open TaskBridge → **Settings** (top-right) → **Connect your phone**, and scan the **QR code** with the phone's camera. The setup page shows three steps:
 
 **Step 1: Trust your PC.** Download the certificate and install it.
 
