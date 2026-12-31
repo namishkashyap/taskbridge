@@ -45,11 +45,12 @@ Every add, finish and delete shows a toast with **Undo**.
 
 ## Adding tasks by voice
 
-Tap the **mic** button and speak. The task is added when you stop talking.
+Tap the **mic** button and speak. In a browser the task is added when you stop talking; the Android app shows it to you first.
 
 | Option | Notes |
 |---|---|
-| In-app mic | Uses the browser's speech recognition. In Chrome this needs internet (Google's speech service). Safari uses Apple's. Needs the secure `https://` address on the phone. In the **Android app** the mic opens the phone's own voice input (Google's, or your phone maker's), which can work offline if offline speech is downloaded. |
+| In-app mic | Uses the browser's speech recognition. In Chrome this needs internet (Google's speech service). Safari uses Apple's. Needs the secure `https://` address on the phone. |
+| Android app | Understands English, Spanish, Italian and Portuguese by itself, without internet. Pause for a moment (or press **Done**), check the text, day and time, then press **Add task**. In a longer note the first sentence becomes the task and the rest its notes. For other languages the mic opens the phone's own voice typing. |
 | Keyboard mic | The microphone key on Gboard or the iPhone keyboard works in the task box, often offline. Also works in basic mode. |
 | Language | Settings → **Voice language**: English (US/UK/India), Hindi, Punjabi, Urdu, Bengali, Tamil, Telugu and more. Dates and times are understood in English. |
 
@@ -155,7 +156,7 @@ The Android app is the same TaskBridge app, packed with your PC's files so it op
 | **Pairing by QR code** | Scan the QR code on the PC, then tap **Open in the app** on the setup page. The app checks your PC's certificate against the one in the QR code and only ever trusts that one, so you don't install any certificate. Without the QR code: enter the PC's address and the pairing code on the start screen. |
 | **Morning brief notification** | At the brief time set on the PC (default 10:00), on the minute, the phone shows *"Good morning · your tasks for today"* with what's due, in progress and overdue. If the phone is on your Wi-Fi it first gets the latest tasks from the PC; otherwise it uses what it last synced. If the phone was off at the brief time it shows the brief when it's turned on, up to 3 hours late. Switch it off for this phone in Settings → This device → **Morning brief as a notification on this phone**. Turning off the brief on the PC turns it off everywhere. |
 | **Home-screen widget** | Long-press the home screen → Widgets → **TaskBridge · Today**. Shows today's summary and tasks (in progress, overdue, due today); tap it to open the app, tap **+** to add a task. It updates whenever the app syncs, every 30 minutes and just after midnight. |
-| **Voice** | The mic uses the phone's own speech recognition (a voice prompt pops up). **Read my day** uses the phone's text-to-speech voice; if the phone has none, TaskBridge says so (install **Speech Services by Google** from the Play Store). |
+| **Voice** | See [Adding tasks by voice](#adding-tasks-by-voice). The microphone on the widget, or **Say a task** when you hold the app's icon, starts listening at once. **Read my day** uses the phone's text-to-speech voice; if the phone has none, TaskBridge says so (install **Speech Services by Google** from the Play Store). |
 | **Back button** | Closes an open dialog first; otherwise leaves the app. |
 | **Export** | Settings → Export tasks opens the share sheet (save to Files, Drive, email…). |
 

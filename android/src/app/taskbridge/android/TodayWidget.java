@@ -45,6 +45,8 @@ public final class TodayWidget extends AppWidgetProvider {
         v.setOnClickPendingIntent(R.id.w_root, PendingIntent.getActivity(c, 20, open, PendingIntent.FLAG_UPDATE_CURRENT | IMMUTABLE));
         Intent add = new Intent(c, MainActivity.class).setAction(ACTION_ADD).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         v.setOnClickPendingIntent(R.id.w_add, PendingIntent.getActivity(c, 21, add, PendingIntent.FLAG_UPDATE_CURRENT | IMMUTABLE));
+        Intent say = new Intent(c, MainActivity.class).setAction(MainActivity.ACTION_SAY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        v.setOnClickPendingIntent(R.id.w_say, PendingIntent.getActivity(c, 22, say, PendingIntent.FLAG_UPDATE_CURRENT | IMMUTABLE));
         return v;
     }
 }

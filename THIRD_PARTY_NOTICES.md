@@ -11,6 +11,19 @@ TaskBridge includes or redistributes the following third-party software.
 
 The word "QR Code" is a registered trademark of DENSO WAVE INCORPORATED.
 
+## TinyASR (Android app only)
+
+- Files: `assets/web/voice/` in the APK (`asr.wasm`, `asr-relaxed.wasm`, `model.bin`; not in this repository, downloaded by `scripts/build/build_android.py`)
+- Speech recognition engine and the model for English, Spanish, Italian and Portuguese, from <https://github.com/dkaraush/tinyasr>, commit `c2e03f26442ab2e4b9e14c3919a85eede2f86d84`
+- License: Apache License 2.0, full text in `assets/web/voice/LICENSE.txt` in the APK
+- Changes: files renamed; contents not modified
+
+## Silero VAD (Android app only)
+
+- File: `assets/web/voice/vad.bin` in the APK, as shipped with TinyASR. It notices when somebody speaks.
+- Copyright (c) 2020-present Silero Team, <https://github.com/snakers4/silero-vad>
+- License: MIT
+
 ## Python (Windows installer and Windows zip only)
 
 - Folder: `python/` in `TaskBridge-Setup-<version>.exe` and `TaskBridge-<version>-Windows.zip` (not in this repository)

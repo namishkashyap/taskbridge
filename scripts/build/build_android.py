@@ -7,8 +7,9 @@ Build the TaskBridge Android app (APK) without Gradle.
   python3 scripts/build/build_android.py --test    run the JVM tests of the app's logic (tests/android/)
 
 Tools (Ubuntu/Debian):  sudo apt-get install android-sdk-platform-23 aapt dalvik-exchange zipalign apksigner
-plus a JDK (javac, keytool). Pipeline: aapt (resources + manifest) -> javac (Java 8 bytecode against the
-API 23 android.jar) -> dx (dex) -> zipalign -> apksigner (v1 + v2 signatures).
+plus a JDK (javac, keytool). Or, on any system, an Android SDK with build-tools and a platform, and
+ANDROID_SDK_ROOT pointing at it. Pipeline: aapt (resources + manifest) -> javac (Java 8 bytecode against the
+android.jar) -> dx or d8 (dex) -> zipalign -> apksigner (v1 + v2 signatures).
 
 The app targets Android 14 (targetSdk 34) and runs on Android 6.0+ (minSdk 23). Newer APIs
 (notification channels) are reached through reflection, so the API 23 platform is enough to build.
@@ -34,7 +35,19 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 ANDROID = os.path.join(ROOT, "android")
 BUILD = os.path.join(ANDROID, "build")
 SIGNING = os.path.join(ANDROID, "signing")
-PLATFORM_JAR = os.environ.get("ANDROID_JAR", "/usr/lib/android-sdk/platforms/android-23/android.jar")
+SDK = os.environ.get("ANDROID_SDK_ROOT") or os.environ.get("ANDROID_HOME") or ""
+
+
+def newest(*parts):
+    """The newest version folder inside the SDK, e.g. build-tools/36.0.0."""
+    top = os.path.join(SDK, *parts)
+    names = [n for n in os.listdir(top) if re.search(r"\d", n)] if SDK and os.path.isdir(top) else []
+    return os.path.join(top, max(names, key=lambda n: [int(x) for x in re.findall(r"\d+", n)])) if names else ""
+
+
+BUILD_TOOLS = newest("build-tools")
+PLATFORM_JAR = os.environ.get("ANDROID_JAR") or (os.path.join(newest("platforms"), "android.jar") if newest("platforms")
+                                                else "/usr/lib/android-sdk/platforms/android-23/android.jar")
 MIN_SDK = 23
 TARGET_SDK = 34
 TOOLS = {"aapt": "aapt", "dx": "dalvik-exchange", "zipalign": "zipalign", "apksigner": "apksigner",
@@ -54,7 +67,8 @@ def run(cmd, cwd=None):
 
 
 def tool(name):
-    path = shutil.which(TOOLS[name])
+    path = shutil.which("d8" if name == "dx" else TOOLS[name], path=BUILD_TOOLS) if BUILD_TOOLS else None
+    path = path or shutil.which(TOOLS[name])
     if not path:
         sys.exit("Missing tool: %s. See the top of this script for what to install." % TOOLS[name])
     return path
@@ -103,6 +117,35 @@ def org_json():
         with open(jar, "wb") as f:
             f.write(data)
     return jar
+
+
+# TinyASR: the voice model inside the app (English, Spanish, Italian, Portuguese). Its files keep other names in the
+# app, because aapt unpacks *.gz. Always this exact version: a file that differs is refused.
+VOICE_URL = "https://raw.githubusercontent.com/dkaraush/tinyasr/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/"
+VOICE = {
+    "asr.wasm": ("web/tinyasr.wasm", "feaf674f85b66ff80243397f3c10f103d5eef92ffae277490601ea45af2eb0e7"),
+    "asr-relaxed.wasm": ("web/tinyasr-relaxed.wasm", "02f5b68c069a71596817992adfdfeb1657e979b39fdb9463c48ecbef7acf1e1d"),
+    "vad.bin": ("models/silero_vad.onnx.gz", "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"),
+    "model.bin": ("models/en-es-it-pt.tzf.gz", "7f2dcfcf16abd076769291aff538afa48ae08697c1ec69b90c7b9896f28b2e20"),
+    "LICENSE.txt": ("LICENSE", "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"),
+}
+
+
+def voice(dst):
+    """Put the voice model into the app; download what is not in android/voice/ yet."""
+    here = os.path.join(ANDROID, "voice")
+    os.makedirs(here, exist_ok=True)
+    for name, (path, sha) in VOICE.items():
+        f = os.path.join(here, name)
+        if not os.path.isfile(f):
+            print("Downloading", VOICE_URL + path)
+            with urllib.request.urlopen(VOICE_URL + path, timeout=300) as r, open(f + ".part", "wb") as o:
+                shutil.copyfileobj(r, o)
+            os.replace(f + ".part", f)
+        with open(f, "rb") as i:
+            if hashlib.sha256(i.read()).hexdigest() != sha:
+                sys.exit("%s does not match the expected SHA-256; delete it and build again" % f)
+    shutil.copytree(here, dst, ignore=lambda d, names: [n for n in names if n not in VOICE])
 
 
 def compile_tests(out):
@@ -158,6 +201,8 @@ def main():
     dst_web = os.path.join(assets, "web")
     shutil.copytree(src_web, dst_web, ignore=lambda d, names: [n for n in names if n in WEB_SKIP and d == src_web])
 
+    voice(os.path.join(dst_web, "voice"))
+
     # 2. resources + manifest -> R.java and the base APK
     unsigned = os.path.join(BUILD, "unsigned.apk")
     run([tool("aapt"), "package", "-f", "-m", "-J", gen, "-M", os.path.join(ANDROID, "AndroidManifest.xml"),
@@ -170,7 +215,11 @@ def main():
                for d, _, fs in os.walk(top) for f in fs if f.endswith(".java")]
     run([tool("javac"), "-source", "8", "-target", "8", "-bootclasspath", PLATFORM_JAR, "-encoding", "UTF-8",
          "-Xlint:all,-options,-deprecation", "-Werror", "-d", classes] + sorted(sources))
-    run([tool("dx"), "--dex", "--min-sdk-version=%d" % MIN_SDK, "--output=" + os.path.join(BUILD, "classes.dex"), classes])
+    if BUILD_TOOLS:
+        compiled = [os.path.join(d, f) for d, _, fs in os.walk(classes) for f in fs if f.endswith(".class")]
+        run([tool("dx"), "--release", "--min-api", str(MIN_SDK), "--lib", PLATFORM_JAR, "--output", BUILD] + sorted(compiled))
+    else:
+        run([tool("dx"), "--dex", "--min-sdk-version=%d" % MIN_SDK, "--output=" + os.path.join(BUILD, "classes.dex"), classes])
     with zipfile.ZipFile(unsigned, "a", zipfile.ZIP_DEFLATED) as z:
         z.write(os.path.join(BUILD, "classes.dex"), "classes.dex")
 

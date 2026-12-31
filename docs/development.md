@@ -39,6 +39,9 @@ hub/winui.py                  Windows: icon near the clock, notifications, firew
 web/
   index.html, style.css       app shell and styles (light/dark)
   app.js                      state, rendering, sync engine, voice input, settings
+  voice.js                    voice notes in the Android app: microphone, when to stop, text to task
+  voice-worker.js             runs the voice model (TinyASR, WebAssembly) away from the page
+  voice-audio.js              the microphone's sound as 16 kHz mono
   parser.js                   natural-language task parser (browser + Node)
   sw.js                       service worker (offline cache)
   phone.html, phone.js        phone setup page
@@ -69,11 +72,12 @@ scripts/
   windows/uninstall.ps1
   macos/install.sh            LaunchAgent
   linux/install.sh            XDG autostart + menu entry
-  build/build_android.py      builds and signs the APK (and runs its JVM tests with --test)
+  build/build_android.py      builds and signs the APK, fetches the voice model once into android/voice/ (and runs its JVM tests with --test)
   build/build_windows.py      builds TaskBridge.exe and the installer
   build/build_release.py      builds the download zips into dist/
 tests/
   parser.test.js              parser cases (Node, no dependencies)
+  voice.test.js               spoken notes to tasks (Node, no dependencies)
   test_hub.py                 hub unit/integration tests (unittest, no dependencies)
   android/BriefTest.java      Android app logic on a normal JVM
   android/NearbyTest.java     the app's discovery and pairing code (run by nearby_live.py)
@@ -129,6 +133,7 @@ QEMU's user network answers the app's broadcast from `127.0.0.1`, which Android 
 ## Building a release
 
 ```bash
+# On Windows, set ANDROID_SDK_ROOT to an Android SDK with build-tools and a platform
 python3 scripts/build/build_android.py              # 1. the APK (first: makes the signing key)
 python3 scripts/build/build_windows.py              # 2. the Windows installer (includes the APK)
 python3 scripts/build/build_release.py              # 3. the zips (include the APK)

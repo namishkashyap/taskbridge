@@ -84,6 +84,17 @@ final class Bridge {
         ed.putString(Store.DEVICE_NAME, name == null ? "" : name).putBoolean(Store.ALONE, aloneByChoice).apply();
     }
 
+    /** May the page listen? Asks for the microphone the first time. */
+    @JavascriptInterface
+    public void mic(final String id) {
+        activity.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                activity.askMic(id);
+            }
+        });
+    }
+
     @JavascriptInterface
     public void voice(final String id, final String lang) {
         activity.runOnUiThread(new Runnable() {

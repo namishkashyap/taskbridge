@@ -95,7 +95,7 @@ The hub stores `data/tasks.json` as `{ "epoch", "seq", "tasks": { id: task + "_s
 │         │ window.TaskBridgeAndroid (Bridge.java)            ▲ window.__tbNative.done/event    │
 │         ▼                                                   │                                 │
 │  Net.java  HTTPS to the hub, trusting only the pinned CA ───┼──► hub :8766 (home network only)│
-│  Voice: RecognizerIntent      Read aloud: TextToSpeech      │                                 │
+│  Voice: TinyASR in the page   Read aloud: TextToSpeech      │                                 │
 │  Store.java  tasks snapshot + settings ──► TodayWidget (home screen)                          │
 │  Alarms / BriefReceiver  morning brief at the PC's brief time ──► notification                │
 └───────────────────────────────────────────────────────────────────────────────────────────────┘

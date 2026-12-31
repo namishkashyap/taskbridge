@@ -27,6 +27,8 @@ desktop.ini
 
 # Android app build output and the signing key (keep android/signing/ private and backed up)
 android/build/
+# The voice model (35 MB), fetched by scripts/build/build_android.py
+android/voice/
 android/signing/
 *.jks
 *.keystore

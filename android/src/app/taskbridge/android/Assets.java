@@ -37,6 +37,15 @@ final class Assets {
         return "application/octet-stream";
     }
 
+    static boolean has(Context c, String file) {
+        try {
+            c.getAssets().open("web/" + file).close();
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
     static WebResourceResponse serve(Context c, String path) {
         String rel = path == null || path.equals("/") || path.isEmpty() ? "index.html" : path.replaceFirst("^/+", "");
         Map<String, String> headers = new HashMap<String, String>();

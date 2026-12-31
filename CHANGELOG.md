@@ -3,6 +3,22 @@
 All notable changes to TaskBridge are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.4.0 - 2026-12-31
+
+Voice notes that stay on the phone (Android app). The PC does not need this version.
+
+### Added
+- **Voice notes without internet.** The app writes down what you say by itself, with [TinyASR](https://github.com/dkaraush/tinyasr), and shows the words while you speak. It understands English, Spanish, Italian and Portuguese; other languages still use the phone's own voice typing. The sound never leaves the phone and is not kept.
+- **Check before it's added.** You see the text, the day and the time, and can correct it, speak again or close it.
+- **Longer notes.** The first sentence becomes the task and the rest its notes. A day or time said later in the note counts too.
+- **Say a task from the home screen**: the microphone on the widget, or hold the app's icon and choose **Say a task**.
+- The app now asks for the **microphone**, the first time you use it.
+
+### Changed
+- The Android app is now called **Task String**, like on the PC. It updates the app TaskBridge and keeps its tasks and connection.
+- The app grew from 0.7 MB to 35 MB, nearly all of it the voice model.
+- `build_android.py` also works with an Android SDK on Windows (`ANDROID_SDK_ROOT`, d8), and downloads the voice model once, checked by its SHA-256.
+
 ## 1.3.0 - 2026-12-31
 
 ### Changed

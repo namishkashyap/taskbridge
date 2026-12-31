@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hold the app's icon: say a task at once (Android 7.1+) -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="say" android:enabled="true" android:icon="@drawable/ic_mic"
+        android:shortcutShortLabel="@string/say_task">
+        <intent android:action="app.taskbridge.android.SAY"
+            android:targetPackage="app.taskbridge.android"
+            android:targetClass="app.taskbridge.android.MainActivity" />
+    </shortcut>
+</shortcuts>

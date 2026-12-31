@@ -8,6 +8,10 @@
     <!-- Finding the PC on the Wi-Fi (Nearby.java) -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <!-- Voice notes: heard and written down on the phone itself (web/voice.js) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- The morning brief at the exact minute (see Alarms.setOnTime). USE_EXACT_ALARM: Android 13+,
@@ -43,6 +47,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
             <!-- taskbridge://pair?host=...&port=...&http=...&key=...&fp=...  (from the PC's setup page) -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

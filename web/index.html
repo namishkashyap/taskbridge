@@ -83,6 +83,29 @@
     </div>
   </form>
 
+  <!-- Say a task (Android app) -->
+  <dialog id="voice-dialog" class="sheet" aria-labelledby="v-title">
+    <div class="sheet-inner">
+      <header class="sheet-head">
+        <h2 id="v-title">Listening</h2>
+        <button id="v-close" class="icon-btn close" type="button" aria-label="Close without saving"></button>
+      </header>
+      <p id="v-hint" class="muted">Say it the way you would tell a person: “Call the bank tomorrow at 11 am”.</p>
+      <p id="v-live" class="v-live" aria-live="polite" hidden></p>
+      <label class="field" id="v-edit" hidden>
+        <span>What I heard</span>
+        <textarea id="v-text" rows="3" maxlength="5000"></textarea>
+      </label>
+      <div id="v-preview" class="preview"></div>
+      <div id="v-meter" class="v-meter" aria-hidden="true"></div>
+      <footer class="sheet-foot">
+        <button id="v-again" class="btn ghost" type="button" hidden>Speak again</button>
+        <span class="spacer"></span>
+        <button id="v-ok" class="btn primary" type="button">Done</button>
+      </footer>
+    </div>
+  </dialog>
+
   <!-- Edit a task -->
   <dialog id="edit-dialog" class="sheet">
     <form method="dialog" id="edit-form">
@@ -234,6 +257,7 @@
 
   <script src="/parser.js"></script>
   <script src="/vendor/qrcode.js"></script>
+  <script src="/voice.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

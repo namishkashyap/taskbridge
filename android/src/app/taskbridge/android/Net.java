@@ -143,7 +143,7 @@ final class Net {
             String scheme = u.getProtocol();
             if (!"http".equals(scheme) && !"https".equals(scheme)) return fail("blocked", "Only http and https are allowed.");
             if (!isHomeNetworkHost(u.getHost())) {
-                return fail("blocked", "TaskBridge only connects to a PC on your home network (an address like 192.168.x.x).");
+                return fail("blocked", "Task String only connects to a PC on your home network (an address like 192.168.x.x).");
             }
             conn = open(u);
             if (conn instanceof HttpsURLConnection) {
@@ -230,7 +230,7 @@ final class Net {
             }
             fp = got;
         } catch (Exception e) {
-            return fail("network", "Can't reach your PC at " + host + ". Is TaskBridge running there, and is this phone on the same Wi-Fi?");
+            return fail("network", "Can't reach your PC at " + host + ". Is Task String running there, and is this phone on the same Wi-Fi?");
         }
         String server = "https://" + host + ":" + httpsPort;
         JSONObject h = new JSONObject();
@@ -247,7 +247,7 @@ final class Net {
             }
             if (name == null || name.isEmpty()) name = ping.optString("name");
         } catch (Exception e) {
-            return fail("network", "That address answered, but it isn't TaskBridge.");
+            return fail("network", "That address answered, but it isn't Task String.");
         }
         return save(c, pem, fp, server, key, name);
     }

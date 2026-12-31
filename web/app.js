@@ -681,10 +681,9 @@
   if (window.matchMedia('(max-width: 560px)').matches) input.placeholder = 'Type a task or tap the mic…';
   const PLACEHOLDER = input.placeholder;
 
-  function updatePreview() {
-    const v = input.value.trim();
-    if (!v) { preview.innerHTML = ''; preview.classList.remove('on'); return; }
-    const p = P.parseTask(v, new Date());
+  function updatePreview() { const v = input.value.trim(); showPreview(preview, v ? P.parseTask(v, new Date()) : null); }
+  function showPreview(preview, p) {
+    if (!p) { preview.innerHTML = ''; preview.classList.remove('on'); return; }
     const chips = [];
     if (p.due || p.time) chips.push(`<span class="chip today">${esc(whenText(p))}</span>`);
     if (p.priority === 'high') chips.push('<span class="chip high">High priority</span>');
@@ -693,9 +692,9 @@
     preview.classList.toggle('on', chips.length > 0);
   }
 
-  function addFromText(text) {
-    const p = P.parseTask(text, new Date());
-    const t = createTask({ title: p.title, due: p.due, time: p.time, priority: p.priority, status: p.status });
+  function addFromText(text) { addTask(P.parseTask(text, new Date())); }
+  function addTask(p) {
+    const t = createTask({ title: p.title.slice(0, 500), notes: p.notes || '', due: p.due, time: p.time, priority: p.priority, status: p.status });
     input.value = '';
     updatePreview();
     if (meta.view === 'done') { meta.view = 'today'; persist(); render(); }
@@ -733,7 +732,75 @@
       'language-not-supported': 'That voice language is not available here. Change it in Settings.',
     })[code] || ('Voice input stopped (' + code + ').');
   }
+  // Voice notes: the app hears them itself, without internet (voice.js). Other languages, and phones that are too
+  // old for it, use the phone's own voice typing.
+  const vDlg = $('#voice-dialog');
+  let ear = null, asking = false;
+  $('#v-meter').innerHTML = '<i></i>'.repeat(25);
+  const bars = [...$('#v-meter').children];
+  const levels = bars.map(() => 0);
+  const heardTask = () => VoiceNote.toTask($('#v-text').value, P.parseTask, new Date());
+  function voiceStage(stage) { // listening, reading, heard
+    vDlg.dataset.stage = stage;
+    $('#v-title').textContent = stage === 'listening' ? 'Listening' : stage === 'reading' ? 'One moment' : 'New task';
+    $('#v-live').hidden = stage === 'heard' || !$('#v-live').textContent;
+    $('#v-hint').hidden = stage !== 'listening' || !$('#v-live').hidden;
+    $('#v-meter').hidden = stage !== 'listening';
+    $('#v-meter').style.display = stage === 'listening' ? '' : 'none';
+    $('#v-edit').hidden = $('#v-again').hidden = stage !== 'heard';
+    $('#v-ok').textContent = stage === 'heard' ? 'Add task' : 'Done';
+    $('#v-ok').disabled = stage === 'reading';
+    if (stage !== 'heard') showPreview($('#v-preview'), null);
+  }
+  async function hearNote() {
+    if (ear || asking) return;
+    asking = true;
+    const mic = await nativeCall('mic');
+    asking = false;
+    if (!mic.ok) { toast(mic.message || voiceHelp('not-allowed'), 9000); return; }
+    const live = $('#v-live');
+    live.textContent = '';
+    voiceStage('listening');
+    if (!vDlg.open) vDlg.showModal();
+    $('#v-ok').focus();
+    ear = VoiceNote.listen(meta.voiceLang, {
+      text(all, sure) {
+        live.textContent = sure;
+        const rest = document.createElement('span');
+        rest.textContent = all.slice(sure.length);
+        live.append(rest);
+        if (vDlg.dataset.stage === 'listening') voiceStage('listening');
+      },
+      level(v) { levels.push(v); levels.shift(); bars.forEach((b, i) => { b.style.transform = `scaleY(${Math.max(0.08, levels[i])})`; }); },
+      behind() { $('#v-hint').textContent = 'Keep talking. The words appear when you are done.'; $('#v-hint').hidden = false; },
+      done(text) {
+        ear = null;
+        $('#v-text').value = text;
+        voiceStage('heard');
+        showPreview($('#v-preview'), heardTask());
+      },
+      fail(code, why) {
+        ear = null;
+        vDlg.close();
+        toast(code === 'engine' || code === 'mic' ? `Voice did not start${why ? ' (' + why + ')' : ''}. Try again, or use the microphone key on your keyboard.` : voiceHelp(code), 8000);
+      },
+    });
+  }
+  $('#v-ok').addEventListener('click', () => {
+    if (vDlg.dataset.stage === 'listening') { if (ear) { voiceStage('reading'); ear.finish(); } return; }
+    if (vDlg.dataset.stage !== 'heard' || !$('#v-text').value.trim()) return;
+    const task = heardTask();
+    vDlg.close();
+    addTask(task);
+  });
+  $('#v-again').addEventListener('click', hearNote);
+  $('#v-close').addEventListener('click', () => vDlg.close());
+  $('#v-text').addEventListener('input', () => showPreview($('#v-preview'), $('#v-text').value.trim() ? heardTask() : null));
+  vDlg.addEventListener('close', () => { if (ear) { ear.cancel(); ear = null; } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && ear && vDlg.dataset.stage === 'listening') { voiceStage('reading'); ear.finish(); } });
+
   async function nativeVoice() {
+    if (nativeInfo.voice && VoiceNote.can(meta.voiceLang)) { hearNote(); return; }
     if (listening) return;
     listening = true;
     renderMic();
@@ -954,7 +1021,7 @@
     $('#n-brief-row').hidden = !NATIVE;
     if (NATIVE) $('#n-brief').checked = nativeInfo.localBrief !== false;
     $('#s-voice-note').textContent = NATIVE
-      ? "Voice uses your phone's speech recognition. Dates and times are understood in English."
+      ? (nativeInfo.voice ? 'English, Spanish, Italian and Portuguese are understood on this phone itself, without internet. Other languages use your phone’s own voice typing. ' : "Voice uses your phone's speech recognition. ") + 'Dates and times are understood in English.'
       : !SR
       ? 'This browser has no built-in voice input. Use the microphone key on your keyboard instead.'
       : !window.isSecureContext
@@ -1054,6 +1121,7 @@
   }
   nativeEvents.paired = (r) => { if (r.ok) applyPairing(r); else toast(r.message || "Couldn't pair with your PC.", 10000); };
   nativeEvents.resume = () => { nativeCfgAt = 0; render(); sync(); }; // also re-read the brief time from the PC
+  nativeEvents.voice = () => { if (!document.querySelector('dialog[open]')) nativeVoice(); };
   nativeEvents.add = () => { if (!document.querySelector('dialog[open]')) input.focus(); };
 
   $('#pair-form').addEventListener('submit', async (e) => {
@@ -1128,6 +1196,7 @@
     recover(nativeInfo.saved);
     tellDevice();
     if (nativeInfo.pending) setTimeout(() => nativeEvents.paired(nativeInfo.pending), 0);
+    if (nativeInfo.say) setTimeout(nativeVoice, 300);
     if (nativeInfo.add) setTimeout(() => input.focus(), 300);
   }
   persist();

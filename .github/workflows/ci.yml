@@ -28,7 +28,7 @@ jobs:
         with:
           node-version: 22
       - name: Parser tests
-        run: node tests/parser.test.js
+        run: node tests/parser.test.js && node tests/voice.test.js
       - name: Hub tests
         run: python -m unittest discover -s tests -v
 

@@ -18,6 +18,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.speech.RecognizerIntent;
 import android.speech.tts.TextToSpeech;
+import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -31,6 +32,9 @@ import android.widget.Toast;
 public final class MainActivity extends Activity {
     private static final int REQ_VOICE = 1;
     private static final int REQ_NOTIFY = 2;
+    private static final int REQ_MIC = 3;
+    static final String ACTION_SAY = "app.taskbridge.android.SAY";
+    private static final String MIC = "android.permission.RECORD_AUDIO";
     private static final String NOTIFY = "android.permission.POST_NOTIFICATIONS";
 
     Nearby nearby;
@@ -40,7 +44,9 @@ public final class MainActivity extends Activity {
     private boolean pageReady;
     private JSONObject pendingPair;
     private boolean pendingAdd;
+    private boolean pendingSay;
     private String voiceId;
+    private String micId;
     private TextToSpeech tts;
     private boolean ttsReady;
     private String[] ttsQueued;
@@ -74,7 +80,8 @@ public final class MainActivity extends Activity {
         s.setSupportMultipleWindows(false);
         s.setSupportZoom(false);
         web.addJavascriptInterface(new Bridge(this), "TaskBridgeAndroid");
-        web.setWebChromeClient(new WebChromeClient());
+        s.setMediaPlaybackRequiresUserGesture(false); // a voice note can start from the home screen
+        web.setWebChromeClient(new Chrome());
         web.setWebViewClient(new Client());
         handleIntent(getIntent());
         web.loadUrl(Assets.START_URL);
@@ -82,6 +89,18 @@ public final class MainActivity extends Activity {
         Alarms.schedule(this);
         SyncJob.schedule(this);
         TodayWidget.updateAll(this);
+    }
+
+    /** The page may use the microphone (once Android allows the app to), and nothing else. */
+    private final class Chrome extends WebChromeClient {
+        @Override
+        public void onPermissionRequest(final PermissionRequest request) {
+            boolean ours = Assets.HOST.equals(request.getOrigin().getHost());
+            boolean onlySound = request.getResources().length == 1
+                    && PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(request.getResources()[0]);
+            if (ours && onlySound && checkSelfPermission(MIC) == PackageManager.PERMISSION_GRANTED) request.grant(request.getResources());
+            else request.deny();
+        }
     }
 
     private final class Client extends WebViewClient {
@@ -128,6 +147,8 @@ public final class MainActivity extends Activity {
             }, "pair").start();
         } else if (TodayWidget.ACTION_ADD.equals(intent.getAction())) {
             deliver("add", new JSONObject());
+        } else if (ACTION_SAY.equals(intent.getAction())) {
+            deliver("voice", new JSONObject());
         }
     }
 
@@ -137,6 +158,7 @@ public final class MainActivity extends Activity {
             if (!pageReady) {
                 if ("paired".equals(name)) pendingPair = data;
                 if ("add".equals(name)) pendingAdd = true;
+                if ("voice".equals(name)) pendingSay = true;
                 return;
             }
         }
@@ -160,10 +182,13 @@ public final class MainActivity extends Activity {
             o.put("saved", saved);
             if (pendingPair != null) o.put("pending", pendingPair);
             if (pendingAdd) o.put("add", true);
+            if (pendingSay) o.put("say", true);
+            o.put("voice", Assets.has(this, "voice/model.bin"));
         } catch (Exception ignored) {
         }
         pendingPair = null;
         pendingAdd = false;
+        pendingSay = false;
         return o.toString();
     }
 
@@ -262,6 +287,34 @@ public final class MainActivity extends Activity {
     }
 
     // ------------------------------------------------------------------ voice input
+
+    void askMic(String id) {
+        if (checkSelfPermission(MIC) == PackageManager.PERMISSION_GRANTED) {
+            micAnswer(id, true);
+            return;
+        }
+        if (micId != null) micAnswer(micId, false);
+        micId = id;
+        requestPermissions(new String[] {MIC}, REQ_MIC);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] what, int[] given) {
+        super.onRequestPermissionsResult(code, what, given);
+        if (code != REQ_MIC || micId == null) return;
+        String id = micId;
+        micId = null;
+        micAnswer(id, checkSelfPermission(MIC) == PackageManager.PERMISSION_GRANTED);
+    }
+
+    private void micAnswer(String id, boolean allowed) {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("ok", allowed);
+        } catch (Exception ignored) {
+        }
+        reply(id, allowed ? o : Net.fail("not-allowed", "Task String may not use the microphone. Allow it in the phone's Settings, under Apps, Task String, Permissions."));
+    }
 
     @SuppressWarnings("deprecation")
     void startVoice(String id, String lang) {

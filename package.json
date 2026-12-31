@@ -1,12 +1,13 @@
 {
   "name": "taskbridge",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "description": "One task list on your PC and phone, synced over your own Wi-Fi or LAN. No cloud, no account.",
   "license": "MIT",
   "scripts": {
-    "test": "node tests/parser.test.js && python3 -m unittest discover -s tests",
+    "test": "node tests/parser.test.js && node tests/voice.test.js && python3 -m unittest discover -s tests",
     "test:parser": "node tests/parser.test.js",
+    "test:voice": "node tests/voice.test.js",
     "test:hub": "python3 -m unittest discover -s tests -v",
     "test:e2e": "node tests/e2e/sync.e2e.js && node tests/e2e/android-bridge.e2e.js",
     "test:e2e:sync": "node tests/e2e/sync.e2e.js",
