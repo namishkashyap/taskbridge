@@ -1,5 +1,5 @@
 /*
- * TaskBridge app - the same code runs on your PC and your phone.
+ * Task String app - the same code runs on your PC and your phone.
  * Offline-first: every device keeps its own copy (localStorage) and syncs with
  * the hub on your PC whenever it can reach it over Wi-Fi / LAN.
  */
@@ -25,6 +25,29 @@
     close: svg('<path d="M6 6l12 12"/><path d="M18 6L6 18"/>'),
     empty: svg('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>'),
   };
+
+  // ---------------------------------------------------------------- colours of the wall
+  // String Wall opens this page with its own colours (#wall=...). They stay until the next time it does.
+  (function wearWall() {
+    const names = ['--bg', '--card', '--text', '--muted', '--line', '--accent', '--accent-ink', '--accent-soft'];
+    try {
+      const sent = new URLSearchParams(location.hash.slice(1)).get('wall');
+      if (sent !== null) {
+        localStorage.setItem('tb.wall', sent);
+        history.replaceState(null, '', location.pathname + location.search);
+      }
+      const c = (localStorage.getItem('tb.wall') || '').split(',');
+      if (c.length !== names.length || !c.every((x) => /^[0-9a-f]{6}$/i.test(x))) return;
+      const root = document.documentElement;
+      names.forEach((n, i) => root.style.setProperty(n, '#' + c[i]));
+      root.style.setProperty('--today', '#' + c[5]);
+      root.style.setProperty('--bar', '#' + c[0] + 'E0'); root.style.setProperty('--bar-strong', '#' + c[0] + 'EB');
+      root.style.setProperty('--check-ring', '#' + c[3]); root.style.setProperty('--accent-faint', '#' + c[5] + '66');
+      const [r, g, b] = [0, 2, 4].map((i) => parseInt(c[1].slice(i, i + 2), 16));
+      root.dataset.wall = r * 0.3 + g * 0.59 + b * 0.11 < 128 ? 'dark' : 'light';
+      document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { m.content = '#' + c[0]; });
+    } catch (e) { /* no storage: the usual colours */ }
+  })();
 
   // ---------------------------------------------------------------- state
   const isLocalPC = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
@@ -352,12 +375,12 @@
     waiting: (p) => `Now press <b>Connect</b> on the PC. It shows the number ${num(p.number)}.`,
     approved: (p) => `The PC is ready. Its screen shows the number ${num(p.number)}.`,
     declined: () => 'Somebody pressed “Not now” on the PC.',
-    blocked: () => 'Found, but Windows Firewall on it keeps this phone out. On the PC, open TaskBridge and press “Let my phone in”.',
+    blocked: () => 'Found, but Windows Firewall on it keeps this phone out. On the PC, open Task String and press “Let my phone in”.',
   };
   function renderPcs() {
     $('#pair-auto-msg').textContent = pcs.length
       ? (pcs.length === 1 ? 'Found your PC on this Wi-Fi.' : 'Found these PCs on this Wi-Fi.')
-      : 'Looking for your PC… Keep TaskBridge running on it, and join the same Wi-Fi with this phone.';
+      : 'Looking for your PC… Keep Task String running on it, and join the same Wi-Fi with this phone.';
     $('#pc-list').innerHTML = pcs.map((p) => {
       const button = p.want ? '' : { available: 'Connect', approved: 'Connect', declined: 'Try again' }[p.state] || '';
       return `<li class="near"><p class="who"><b>${esc(p.name)}</b><span>${(NEAR_PHONE[p.state] || NEAR_PHONE.found)(p)}</span></p>`
@@ -416,7 +439,7 @@
       if (!r.ok) return;
       near = await r.json();
       renderNearby();
-    } catch (e) { // TaskBridge isn't running on this PC: nobody can connect now
+    } catch (e) { // Task String isn't running on this PC: nobody can connect now
       near = Object.assign({}, near, { phones: [], devices: near.devices.map((d) => Object.assign({}, d, { online: false })) });
       renderNearby();
     }
@@ -459,7 +482,7 @@
       } else {
         await post('/api/nearby/answer', { id: b.dataset.yes || b.dataset.no, accept: 'yes' in b.dataset }, 5000);
       }
-    } catch (err) { toast('TaskBridge on this PC did not answer. Try again.'); }
+    } catch (err) { toast('Task String on this PC did not answer. Try again.'); }
     fwBusy = false;
     nearShown = '';
     pollNearby();
@@ -479,8 +502,8 @@
       $('#pair-msg').textContent = syncState === 'badkey'
         ? 'Your PC did not accept the saved pairing code (maybe it was changed). Enter the code shown on your PC.'
         : NATIVE
-          ? 'Type the PC address and pairing code from TaskBridge → Settings → Connect your phone on the PC. Or scan the QR code there with this phone\'s camera.'
-          : 'Enter the pairing code shown on your PC (TaskBridge → Settings → Connect phone).';
+          ? 'Type the PC address and pairing code from Task String → Settings → Connect your phone on the PC. Or scan the QR code there with this phone\'s camera.'
+          : 'Enter the pairing code shown on your PC (Task String → Settings → Connect phone).';
       if (NATIVE && meta.server && !$('#pair-host').value) {
         try { $('#pair-host').value = new URL(meta.server).hostname; } catch (e) { /* ignore */ }
       }
@@ -641,9 +664,9 @@
     } catch (e) {
       syncState = 'offline';
       retrySoon();
-      if (e.message === 'untrusted') otherPcs = true; // e.g. TaskBridge was installed anew on the PC
+      if (e.message === 'untrusted') otherPcs = true; // e.g. Task String was installed anew on the PC
       refind();
-      lastError = blockedPc ? `Windows Firewall on ${blockedPc} keeps this phone out. Open TaskBridge on the PC and press “Let my phone in”.` : e.userMessage || (e.name === 'AbortError' ? 'Your PC did not answer in time' : (/error \(/.test(e.message) ? e.message : "Can't reach your PC"));
+      lastError = blockedPc ? `Windows Firewall on ${blockedPc} keeps this phone out. Open Task String on the PC and press “Let my phone in”.` : e.userMessage || (e.name === 'AbortError' ? 'Your PC did not answer in time' : (/error \(/.test(e.message) ? e.message : "Can't reach your PC"));
     } finally {
       syncing = false;
       renderPill();
@@ -860,7 +883,7 @@
     if (!isLocalPC) return;
     await autoPairLocal();
     if (!pairInfo) {
-      $('#qr').innerHTML = '<p class="muted small">Start the TaskBridge hub on this PC to connect a phone.</p>';
+      $('#qr').innerHTML = '<p class="muted small">Start the Task String hub on this PC to connect a phone.</p>';
       return;
     }
     $('#s-key-show').textContent = pairInfo.key;

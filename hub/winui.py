@@ -1,5 +1,5 @@
 """
-Windows only: the firewall rule that lets phones in, and the TaskBridge icon next to the clock with its
+Windows only: the firewall rule that lets phones in, and the Task String icon next to the clock with its
 notifications. Everything here is optional - the hub works without it. Plain ctypes, no packages.
 """
 
@@ -286,7 +286,7 @@ class Tray:
         self._proc = proc_t(proc)   # keep a reference: Windows calls it
         wc = WndClass(proc=self._proc, inst=inst, name="TaskBridgeTray")
         u.RegisterClassW(ctypes.byref(wc))
-        hwnd = u.CreateWindowExW(0, "TaskBridgeTray", "TaskBridge", 0, 0, 0, 0, 0, None, None, inst, None)
+        hwnd = u.CreateWindowExW(0, "TaskBridgeTray", "Task String", 0, 0, 0, 0, 0, None, None, inst, None)
         if not hwnd:
             raise OSError("CreateWindowEx failed: %d" % ctypes.get_last_error())
         self.hwnd = hwnd

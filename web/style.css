@@ -1,4 +1,4 @@
-/* TaskBridge - one stylesheet for PC and phone, light + dark */
+/* Task String - one stylesheet for PC and phone, light + dark */
 :root {
   --bg: #F5F6FA;
   --card: #FFFFFF;
@@ -376,3 +376,8 @@ code { font: 600 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; 
   .topbar { background: var(--bar); }
   .composer { background: var(--bar-strong); }
 }
+
+/* Opened from String Wall: the page wears the colours of the wall (see wearWall in app.js). */
+:root[data-wall="light"] { color-scheme: light; --doing: #0B8A5F; --doing-soft: #E3F6EE; --overdue: #C9302C; --overdue-soft: #FDECEB; --high: #B4237A; --high-soft: #FBE9F3; --warn: #B26A00; --doing-faint: rgba(11, 138, 95, .4); }
+:root[data-wall="dark"] { color-scheme: dark; --doing: #4FD1A1; --doing-soft: #13302A; --overdue: #FF7A73; --overdue-soft: #3A1B1B; --high: #F38BC6; --high-soft: #3A1830; --warn: #F2B04B; --doing-faint: rgba(79, 209, 161, .4); }
+:root[data-wall] .hero.morning { background: var(--card); }

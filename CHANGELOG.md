@@ -3,6 +3,14 @@
 All notable changes to TaskBridge are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.3.0 - 2026-12-31
+
+### Changed
+- **New name on the PC: Task String.** It is now the phone side of String Wall: tasks written on the wall are here, and the other way round. The Android app keeps the name TaskBridge until its next build, and everything a paired phone relies on (addresses, headers, certificates, data folder) is unchanged, so nothing has to be connected again.
+
+### Added
+- **The colours of the wall.** Opened from String Wall, the page takes over the wall's theme.
+
 ## 1.2.0 - 2026-12-28
 
 The phone and the PC find each other by themselves.

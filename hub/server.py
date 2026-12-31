@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-TaskBridge hub - runs on your PC.
+Task String hub - runs on your PC.
 
-* Serves the TaskBridge app to this PC  (http://localhost:8765)
+* Serves the Task String app to this PC  (http://localhost:8765)
   and to your phone over Wi-Fi / LAN    (https://<this-pc-ip>:8766).
 * Keeps the master copy of your tasks in data/tasks.json and syncs every device.
   (data/ sits in the project folder, next to hub/ and web/.)
@@ -51,7 +51,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import nearby
 import winui
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 HUB_DIR = os.path.dirname(os.path.abspath(__file__))
 APP_DIR = os.path.dirname(HUB_DIR)          # project root: hub/, web/, data/, python/
 WEB_DIR = os.path.join(APP_DIR, "web")
@@ -329,7 +329,7 @@ def restore_backup(src, dest):
     """
     data = read_json(src, None)
     if not isinstance(data, dict) or not isinstance(data.get("tasks"), dict):
-        raise ValueError("Could not read a TaskBridge tasks file from %s" % src)
+        raise ValueError("Could not read a Task String tasks file from %s" % src)
     tasks = {}
     for tid, raw in data["tasks"].items():
         t = clean_task(raw)
@@ -1226,7 +1226,7 @@ class Handler(BaseHTTPRequestHandler):
                 DISCOVERY.announce_now()
             return self._json(200, {"firewall": winui.firewall_state()}, cors=False)
         if path == "/api/test-brief":
-            ok, info = send_ntfy("TaskBridge test - your tasks for today",
+            ok, info = send_ntfy("Task String test - your tasks for today",
                                  brief_text(STORE.snapshot(), dt.date.today().isoformat()), "sunrise")
             return self._json(200, {"ok": ok, "info": info})
         return self._json(404, {"error": "not found"})
@@ -1281,7 +1281,7 @@ class Handler(BaseHTTPRequestHandler):
     def _apk(self):
         p = apk_path()
         if not p:
-            return self._send(404, b"The Android app is not included with this copy of TaskBridge", "text/plain")
+            return self._send(404, b"The Android app is not included with this copy of Task String", "text/plain")
         with open(p, "rb") as f:
             data = f.read()
         return self._send(200, data, MIME[".apk"], {
@@ -1289,8 +1289,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def _manifest(self, query):
         m = {
-            "name": "TaskBridge",
-            "short_name": "TaskBridge",
+            "name": "Task String",
+            "short_name": "Task String",
             "description": "Your tasks on PC and phone, synced over your own Wi-Fi.",
             "id": "/",
             "start_url": "/",
@@ -1395,22 +1395,22 @@ def stop_hub(port, timeout=15):
     except urllib.error.HTTPError as e:
         if e.code in (401, 403, 404):
             # Another copy (e.g. the zip download) with its own data folder and pairing code.
-            say("A different copy of TaskBridge is running on port %d (it has another data folder), "
+            say("A different copy of Task String is running on port %d (it has another data folder), "
                 "so it can't be stopped from here. Close it in Task Manager (pythonw.exe) or with its own "
                 "uninstaller." % port)
             return STOP_OTHER_COPY
-        say("Could not ask TaskBridge to stop: %s" % e)
+        say("Could not ask Task String to stop: %s" % e)
         return STOP_FAILED
     except Exception as e:
-        say("Could not ask TaskBridge to stop: %s" % e)
+        say("Could not ask Task String to stop: %s" % e)
         return STOP_FAILED
     end = time.time() + timeout
     while time.time() < end:
         if not hub_running(port, timeout=0.5):
-            say("TaskBridge stopped.")
+            say("Task String stopped.")
             return STOP_OK
         time.sleep(0.3)
-    say("TaskBridge did not stop in time.")
+    say("Task String did not stop in time.")
     return STOP_FAILED
 
 
@@ -1442,7 +1442,7 @@ def setup_logging():
 def print_banner():
     info = pair_info()
     say("")
-    say("  TaskBridge hub is running  (v%s)" % VERSION)
+    say("  Task String hub is running  (v%s)" % VERSION)
     say("  -------------------------------------------------------------")
     say("  On this PC:        %s" % local_url())
     for a in info["addresses"][:3]:
@@ -1482,7 +1482,7 @@ def spawn_background_hub():
 
 def main():
     global DATA_DIR, STORE, CERTS, HTTPS_SERVER, TRAY, DISCOVERY
-    ap = argparse.ArgumentParser(description="TaskBridge hub")
+    ap = argparse.ArgumentParser(description="Task String hub")
     ap.add_argument("--open", action="store_true", help="open the dashboard now")
     ap.add_argument("--no-open", action="store_true", help="never open the dashboard from this run")
     ap.add_argument("--detach", action="store_true", help="run the hub in the background and exit")
@@ -1490,7 +1490,7 @@ def main():
     ap.add_argument("--new-key", action="store_true", help="create a new pairing code")
     ap.add_argument("--stop", action="store_true", help="stop the running hub")
     ap.add_argument("--restore", metavar="FILE", help="restore tasks from a backup file (stop the hub first)")
-    ap.add_argument("--version", action="version", version="TaskBridge " + VERSION)
+    ap.add_argument("--version", action="version", version="Task String " + VERSION)
     args = ap.parse_args()
 
     DATA_DIR = pick_data_dir()
@@ -1508,13 +1508,13 @@ def main():
 
     if args.stop:
         if not running:
-            say("TaskBridge is not running.")
+            say("Task String is not running.")
             return
         sys.exit(stop_hub(port))
 
     if args.restore:
         if running:
-            say("TaskBridge is running. Stop it first (Windows: Task Manager -> end 'pythonw.exe'; "
+            say("Task String is running. Stop it first (Windows: Task Manager -> end 'pythonw.exe'; "
                 "Mac/Linux: pkill -f hub/server.py), then try again.")
             sys.exit(1)
         try:
@@ -1522,7 +1522,7 @@ def main():
         except ValueError as e:
             say(str(e))
             sys.exit(1)
-        say("Restored %d tasks from %s. Start TaskBridge again; devices will merge in anything newer." % (n, args.restore))
+        say("Restored %d tasks from %s. Start Task String again; devices will merge in anything newer." % (n, args.restore))
         return
 
     if args.info:
@@ -1546,7 +1546,7 @@ def main():
         if not args.no_open:
             open_per_policy(force=args.open)
         if running and not args.detach:
-            say("TaskBridge is already running: %s" % local_url())
+            say("Task String is already running: %s" % local_url())
         return
 
     STORE = Store(os.path.join(DATA_DIR, "tasks.json"))
@@ -1573,8 +1573,8 @@ def main():
     DEVICES.update({k: v for k, v in (read_json(state_path(), {}).get("devices") or {}).items()
                     if isinstance(v, dict) and isinstance(v.get("lastSeen"), int) and isinstance(v.get("name"), str)})
     if os.name == "nt":
-        tray = winui.Tray(os.path.join(WEB_DIR, "icons", "taskbridge.ico"), "TaskBridge", [
-            ("Open TaskBridge", open_dashboard), ("Quit TaskBridge", STOP.set)])
+        tray = winui.Tray(os.path.join(WEB_DIR, "icons", "taskbridge.ico"), "Task String", [
+            ("Open Task String", open_dashboard), ("Quit Task String", STOP.set)])
         TRAY = tray if tray.start() else None
     if HTTPS_SERVER and CFG.get("discoveryPort"):
         try:
@@ -1596,9 +1596,9 @@ def main():
     try:
         while not STOP.wait(3600):
             pass
-        say("TaskBridge stopped.")
+        say("Task String stopped.")
     except KeyboardInterrupt:
-        say("Stopping TaskBridge.")
+        say("Stopping Task String.")
     if TRAY:
         TRAY.close()        # otherwise a dead icon stays next to the clock until the mouse touches it
         time.sleep(0.3)

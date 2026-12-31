@@ -1,5 +1,5 @@
 /*
- * TaskBridge - turns what you type or say into a task.
+ * Task String - turns what you type or say into a task.
  *   "Call bank tomorrow at 11am"        -> Call bank          due tomorrow 11:00
  *   "Remind me to pay rent on Monday"   -> Pay rent           due next Monday
  *   "Finish report by 5 p.m. urgent"    -> Finish report      today 17:00, high priority

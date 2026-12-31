@@ -228,7 +228,7 @@ class HubTest(unittest.TestCase):
     def test_static_and_traversal(self):
         st, body, r = self.req("GET", "/")
         self.assertEqual(st, 200)
-        self.assertIn(b"TaskBridge", body)
+        self.assertIn(b"Task String", body)
         self.assertIn("default-src 'self'", r.getheader("Content-Security-Policy"))
         for bad in ("/../hub/server.py", "/%2e%2e/hub/server.py", "/..%2fhub%2fserver.py", "/../data/config.json",
                     "/phone.html"):

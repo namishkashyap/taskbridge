@@ -16,6 +16,8 @@
 
 ## Features
 
+> On the PC this is now called **Task String** and works as one app with String Wall. The Android app and the technical names still say TaskBridge.
+
 | | |
 |---|---|
 | **Works on its own** | The PC and the phone each keep a full copy of your tasks and work with no connection. |

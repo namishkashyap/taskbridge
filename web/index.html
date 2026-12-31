@@ -6,13 +6,13 @@
   <meta name="theme-color" content="#F5F6FA" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0F1115" media="(prefers-color-scheme: dark)">
   <meta name="description" content="Your tasks on PC and phone, synced over your own Wi-Fi.">
-  <title>TaskBridge</title>
+  <title>Task String</title>
   <link rel="manifest" href="/manifest.webmanifest" id="manifest-link">
   <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="TaskBridge">
+  <meta name="apple-mobile-web-app-title" content="Task String">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="stylesheet" href="/style.css">
 </head>
@@ -20,7 +20,7 @@
   <header class="topbar">
     <div class="brand">
       <img src="/icons/icon.svg" alt="" width="28" height="28">
-      <span>TaskBridge</span>
+      <span>Task String</span>
     </div>
     <button id="sync-pill" class="pill" type="button" aria-live="polite">
       <span class="dot"></span><span class="pill-text">Starting…</span>
@@ -37,7 +37,7 @@
       </div>
       <details id="pair-manual" class="only" open>
       <summary>Connect by hand instead</summary>
-      <p id="pair-msg">Enter the pairing code shown on your PC (TaskBridge → Settings → Connect phone).</p>
+      <p id="pair-msg">Enter the pairing code shown on your PC (Task String → Settings → Connect phone).</p>
       <input id="pair-host" class="pair-host" hidden autocomplete="off" spellcheck="false" inputmode="url"
              placeholder="PC address, e.g. 192.168.1.20" aria-label="PC address">
       <form id="pair-form" class="row">
@@ -186,14 +186,14 @@
           <label class="field">
             <span>When I sign in / unlock my PC</span>
             <select id="c-openOnSignIn">
-              <option value="daily">Open TaskBridge the first time each day</option>
-              <option value="always">Open TaskBridge every time</option>
+              <option value="daily">Open Task String the first time each day</option>
+              <option value="always">Open Task String every time</option>
               <option value="never">Don't open it</option>
             </select>
           </label>
         </div>
         <label class="toggle"><input type="checkbox" id="c-digestEnabled"> Morning brief on</label>
-        <label class="toggle"><input type="checkbox" id="c-openDashboardAtDigest"> Also open TaskBridge on the PC at brief time</label>
+        <label class="toggle"><input type="checkbox" id="c-openDashboardAtDigest"> Also open Task String on the PC at brief time</label>
         <label class="field">
           <span>Phone notifications (optional, uses the free ntfy app)</span>
           <input id="c-ntfyUrl" type="url" placeholder="https://ntfy.sh/your-own-secret-topic-name" spellcheck="false">
@@ -225,7 +225,7 @@
         </div>
       </section>
 
-      <p class="muted small about">TaskBridge keeps everything on your own devices. Your PC holds the master copy;
+      <p class="muted small about">Task String keeps everything on your own devices. Your PC holds the master copy;
         each device keeps its own copy so it works offline, and they catch up when they're on the same network.</p>
     </div>
   </dialog>
