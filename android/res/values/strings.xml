@@ -6,6 +6,10 @@
     <string name="channel_brief_desc">Your tasks for today, once a day at the brief time set on your PC.</string>
     <string name="channel_connect">PC found</string>
     <string name="channel_connect_desc">Tells you when a PC with Task String is on the same Wi-Fi.</string>
+    <string name="channel_remind">Reminders</string>
+    <string name="channel_remind_desc">A task\'s time has come.</string>
+    <string name="done">Done</string>
+    <string name="later">In 10 minutes</string>
     <string name="voice_prompt">Say your task</string>
     <string name="say_task">Say a task</string>
     <string name="add_task">Add a task</string>

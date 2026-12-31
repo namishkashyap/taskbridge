@@ -93,12 +93,32 @@
     const parts = text.replace(/\b([ap])\.\s?m\./gi, '$1m.').split(/(?<=[.!?])\s+(?=\S)/);
     if (text.length <= 90 || parts.length < 2) return Object.assign(parse(text, when), { notes: '' });
     const first = parse(parts[0], when), rest = parts.slice(1).join(' '), all = parse(rest, when);
-    if (!first.due) { first.due = all.due; first.time = all.time; }
+    if (!first.due) { first.due = all.due; first.time = all.time; first.repeat = all.repeat; }
     if (all.priority === 'high') first.priority = 'high';
     return Object.assign(first, { notes: rest });
   }
 
-  const api = { can: can, listen: listen, toTask: toTask };
+  const LINK = /https?:\/\/[^\s<>"]+/g;
+  /** The text without its links. */
+  function words(text) { return text.replace(LINK, ' ').replace(/\s+/g, ' ').trim(); }
+
+  /** Something shared from another app, as a task. A page keeps its own name; in a message, days and times count. */
+  function fromShare(said, isPage, parse, when) {
+    const text = said.trim(), rest = words(text), links = text.match(LINK) || [];
+    const none = { due: null, time: null, repeat: null, priority: 'normal', status: 'todo' };
+    let t;
+    if (!rest) {
+      let host = 'this link';
+      try { host = new URL(links[0]).hostname.replace(/^www\./, ''); } catch (e) { /* not an address after all */ }
+      t = Object.assign(none, { title: 'Look at ' + host });
+    } else t = isPage ? Object.assign(none, { title: rest }) : toTask(rest, parse, when);
+    t.status = 'todo';
+    if (t.title.length > 100) t.title = t.title.slice(0, 98).replace(/\s+\S*$/, '') + '…';
+    t.notes = isPage ? links.join('\n') : t.title.endsWith('…') || t.notes || links.length ? text : '';
+    return t;
+  }
+
+  const api = { can: can, listen: listen, toTask: toTask, fromShare: fromShare, words: words };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.VoiceNote = api;
 })(typeof self !== 'undefined' ? self : this);

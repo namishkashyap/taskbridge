@@ -34,6 +34,8 @@ public final class MainActivity extends Activity {
     private static final int REQ_NOTIFY = 2;
     private static final int REQ_MIC = 3;
     static final String ACTION_SAY = "app.taskbridge.android.SAY";
+    static final String ACTION_TASK = "app.taskbridge.android.TASK";
+    private static volatile MainActivity live;
     private static final String MIC = "android.permission.RECORD_AUDIO";
     private static final String NOTIFY = "android.permission.POST_NOTIFICATIONS";
 
@@ -45,6 +47,8 @@ public final class MainActivity extends Activity {
     private JSONObject pendingPair;
     private boolean pendingAdd;
     private boolean pendingSay;
+    private JSONObject pendingShare;
+    private String pendingTask;
     private String voiceId;
     private String micId;
     private TextToSpeech tts;
@@ -83,7 +87,8 @@ public final class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false); // a voice note can start from the home screen
         web.setWebChromeClient(new Chrome());
         web.setWebViewClient(new Client());
-        handleIntent(getIntent());
+        live = this;
+        if (saved == null) handleIntent(getIntent()); // drawn anew: it was handled the first time
         web.loadUrl(Assets.START_URL);
         askNotificationPermission(false);
         Alarms.schedule(this);
@@ -125,7 +130,13 @@ public final class MainActivity extends Activity {
         }
     }
 
-    // ------------------------------------------------------------------ intents (pairing link, widget +)
+    /** Something changed outside the page, while it may be open. */
+    static void tellPage(String event) {
+        MainActivity a = live;
+        if (a != null) a.deliver(event, new JSONObject());
+    }
+
+    // ------------------------------------------------------------------ intents (pairing link, widget +, share, reminder)
 
     @Override
     protected void onNewIntent(Intent intent) {
@@ -149,7 +160,33 @@ public final class MainActivity extends Activity {
             deliver("add", new JSONObject());
         } else if (ACTION_SAY.equals(intent.getAction())) {
             deliver("voice", new JSONObject());
+        } else if ((intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) {
+            return; // opened from the recent apps: Android hands over the old text or task once more
+        } else if (Intent.ACTION_SEND.equals(intent.getAction())) {
+            String text = text(intent, Intent.EXTRA_TEXT);
+            String subject = text(intent, Intent.EXTRA_SUBJECT);
+            if (text.isEmpty() && subject.isEmpty()) return;
+            JSONObject o = new JSONObject();
+            try {
+                o.put("text", text).put("subject", subject);
+            } catch (Exception ignored) {
+            }
+            deliver("share", o);
+        } else if (ACTION_TASK.equals(intent.getAction())) {
+            JSONObject o = new JSONObject();
+            try {
+                o.put("id", intent.getStringExtra("id"));
+            } catch (Exception ignored) {
+            }
+            deliver("task", o);
         }
+    }
+
+    /** Text from another app: may be missing, styled or endless. */
+    private static String text(Intent intent, String key) {
+        CharSequence s = intent.getCharSequenceExtra(key);
+        if (s == null) return "";
+        return s.length() > 5000 ? s.subSequence(0, 5000).toString() : s.toString();
     }
 
     /** Send an event to the page, or keep it until the page has started. */
@@ -159,6 +196,8 @@ public final class MainActivity extends Activity {
                 if ("paired".equals(name)) pendingPair = data;
                 if ("add".equals(name)) pendingAdd = true;
                 if ("voice".equals(name)) pendingSay = true;
+                if ("share".equals(name)) pendingShare = data;
+                if ("task".equals(name)) pendingTask = data.optString("id");
                 return;
             }
         }
@@ -183,12 +222,17 @@ public final class MainActivity extends Activity {
             if (pendingPair != null) o.put("pending", pendingPair);
             if (pendingAdd) o.put("add", true);
             if (pendingSay) o.put("say", true);
+            if (pendingShare != null) o.put("share", pendingShare);
+            if (pendingTask != null) o.put("task", pendingTask);
+            o.put("remind", Store.prefs(this).getBoolean(Store.REMIND, true));
             o.put("voice", Assets.has(this, "voice/model.bin"));
         } catch (Exception ignored) {
         }
         pendingPair = null;
         pendingAdd = false;
         pendingSay = false;
+        pendingShare = null;
+        pendingTask = null;
         return o.toString();
     }
 
@@ -266,6 +310,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (live == this) live = null;
         if (tts != null) tts.shutdown();
         tts = null;
         if (web != null) {

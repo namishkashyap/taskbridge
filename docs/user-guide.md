@@ -66,6 +66,8 @@ Tap the **mic** button and speak. In a browser the task is added when you stop t
 | Write blog post starting now | Write blog post | today | starts **In progress** |
 | Renew passport in two weeks | Renew passport | in 14 days | |
 | Submit tax form on 15th December | Submit tax form | 15 Dec | |
+| Gym every Monday at 7am | Gym | next Monday 07:00 | repeats every Monday |
+| Pay rent on the 5th of every month | Pay rent | the next 5th | repeats every month |
 | Buy groceries | Buy groceries | no date | goes to *Pending* |
 
 Understood words:
@@ -73,6 +75,7 @@ Understood words:
 - **Days:** today, tonight, tomorrow, day after tomorrow, Monday…Sunday, next Friday, this weekend, next week, in 3 days, in two weeks.
 - **Dates:** 15th December, Dec 15, 15/12 (day first), 2027-01-05. A date that has passed this year means next year.
 - **Times:** at 3, at 3:30 pm, 9am, 11 a.m., noon, midnight, by 5 p.m., in the morning (09:00) / afternoon (14:00) / evening (18:00), tonight (20:00). A bare 1–6 means PM.
+- **Repeats:** every day, daily, every weekday, every Monday, every Tue and Sat, every 2 weeks, every month, on the 31st of every month, every year.
 - **Priority:** urgent, ASAP, important, high priority, top priority, `!!`.
 - **Status:** "starting now", "start now", "right now" → In progress, due today.
 - **Ignored filler at the start:** "remind me to", "add a task to", "new task", "I need to", "I have to", "please".
@@ -83,8 +86,13 @@ Understood words:
 |---|---|
 | Start working on a task | Tap **Start**. It moves to *In progress* and records the start time. **Pause** moves it back. |
 | Finish | Tap the circle on the left. Tap again to reopen. |
-| Edit title, notes, date, time, priority, status | Tap the task |
+| Edit title, notes, date, time, repeats, priority, status | Tap the task |
+| Open a link from the notes | Tap the task → **Open …** under the notes |
 | Delete | Tap the task → **Delete** (with Undo) |
+
+### Repeating tasks
+
+Choose *Repeats* when you edit a task, or say it ("every Monday"). When you finish the task, the next one appears by itself on its next day; days you missed are skipped. Reopen the finished one and the next goes away again. A task on the 31st comes on the last day of shorter months. To stop the series, delete the open task or set *Repeats* to **Never**.
 
 ## The sync pill
 
@@ -112,7 +120,7 @@ With the **Android app**, the brief shows as a notification on the phone at the 
 | Morning brief on | on | Send the brief once a day at the brief time. If the PC was asleep then, it is sent when the PC wakes, up to 3 hours late; after that it is skipped for the day. |
 | Also open TaskBridge on the PC at brief time | off | Opens the dashboard on the PC at brief time too |
 | Phone notifications (ntfy address) | empty | Where to push the brief and reminders |
-| Remind me when a task's time comes | on | A notification at the time of each timed task due today (sent up to 30 minutes late if the PC was asleep). Needs ntfy. |
+| Remind me when a task's time comes | on | A notification at the time of each timed task due today (sent up to 30 minutes late if the PC was asleep). Needs ntfy; the Android app has its own reminders, so you don't need both. |
 
 The brief looks like this:
 
@@ -155,6 +163,8 @@ The Android app is the same TaskBridge app, packed with your PC's files so it op
 | **Background sync** | About every 15 minutes on Wi-Fi (Android decides the exact moment), so the widget and the morning brief are current. |
 | **Pairing by QR code** | Scan the QR code on the PC, then tap **Open in the app** on the setup page. The app checks your PC's certificate against the one in the QR code and only ever trusts that one, so you don't install any certificate. Without the QR code: enter the PC's address and the pairing code on the start screen. |
 | **Morning brief notification** | At the brief time set on the PC (default 10:00), on the minute, the phone shows *"Good morning · your tasks for today"* with what's due, in progress and overdue. If the phone is on your Wi-Fi it first gets the latest tasks from the PC; otherwise it uses what it last synced. If the phone was off at the brief time it shows the brief when it's turned on, up to 3 hours late. Switch it off for this phone in Settings → This device → **Morning brief as a notification on this phone**. Turning off the brief on the PC turns it off everywhere. |
+| **Reminders** | A task with a time shows a notification at that time, also without the PC or internet. **Done** finishes it; **In 10 minutes** reminds you again. If the phone was off, it is shown when it is turned on, up to 6 hours late. Switch it off in Settings → This device. |
+| **Share into the app** | In WhatsApp, Gmail, Chrome or any other app: **Share** → **Task String**. Check the task, then press **Add task**. "Can we meet tomorrow at 5pm?" becomes a task for tomorrow at 5 PM with the message in its notes; a page becomes a task with its link. |
 | **Home-screen widget** | Long-press the home screen → Widgets → **TaskBridge · Today**. Shows today's summary and tasks (in progress, overdue, due today); tap it to open the app, tap **+** to add a task. It updates whenever the app syncs, every 30 minutes and just after midnight. |
 | **Voice** | See [Adding tasks by voice](#adding-tasks-by-voice). The microphone on the widget, or **Say a task** when you hold the app's icon, starts listening at once. **Read my day** uses the phone's text-to-speech voice; if the phone has none, TaskBridge says so (install **Speech Services by Google** from the Play Store). |
 | **Back button** | Closes an open dialog first; otherwise leaves the app. |
@@ -162,7 +172,7 @@ The Android app is the same TaskBridge app, packed with your PC's files so it op
 
 The app talks only to your PC, and only on your home network (addresses like `192.168.x.x`, `10.x.x.x`, `172.16–31.x.x`, Tailscale's `100.64–127.x.x`, or `*.local`). It has no internet features of its own.
 
-Android 13 and newer ask whether TaskBridge may show notifications; allow it for the morning brief. Some phones (Xiaomi, Huawei, some Samsung modes) stop alarms of apps they consider unused. If the brief doesn't show up, set TaskBridge's battery usage to **Unrestricted**.
+Android 13 and newer ask whether TaskBridge may show notifications; allow it for the morning brief and reminders. Some phones (Xiaomi, Huawei, some Samsung modes) stop alarms of apps they consider unused. If the brief doesn't show up, set TaskBridge's battery usage to **Unrestricted**.
 
 ## Settings reference
 

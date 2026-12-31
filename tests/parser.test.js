@@ -46,6 +46,34 @@ const cases = [
   ['add a task to book train tickets for tomorrow', { title: 'Book train tickets', due: '2026-12-12' }],
   ['Buy milk.', { title: 'Buy milk' }],
   ['the day after tomorrow submit form', { title: 'Submit form', due: '2026-12-13' }],
+  // repeats
+  ['Gym every Monday', { title: 'Gym', due: '2026-12-14', time: null, repeat: '1w' }],
+  ['gym every monday at 7am', { title: 'Gym', due: '2026-12-14', time: '07:00', repeat: '1w' }],
+  ['Pay rent every month', { title: 'Pay rent', due: '2026-12-11', repeat: '1m11' }],
+  ['Pay rent every month on the 5th', { title: 'Pay rent', due: '2027-01-05', repeat: '1m5' }],
+  ['Pay rent on the 31st of every month', { title: 'Pay rent', due: '2026-12-31', repeat: '1m31' }],
+  ['every 5th of the month pay rent', { title: 'Pay rent', due: '2027-01-05', repeat: '1m5' }],
+  ['Take medicine every day at 8am', { title: 'Take medicine', due: '2026-12-12', time: '08:00', repeat: '1d' }],
+  ['Take medicine every day at 9am', { title: 'Take medicine', due: '2026-12-11', time: '09:00', repeat: '1d' }],
+  ['Walk every morning', { title: 'Walk', due: '2026-12-11', time: '09:00', repeat: '1d' }],
+  ['Water plants every other day', { title: 'Water plants', due: '2026-12-11', repeat: '2d' }],
+  ['Water plants daily', { title: 'Water plants', due: '2026-12-11', repeat: '1d' }],
+  ['Stand-up every weekday at 10', { title: 'Stand-up', due: '2026-12-11', time: '10:00', repeat: 'w12345' }],
+  ['Yoga every Tuesday and Thursday at 6pm', { title: 'Yoga', due: '2026-12-15', time: '18:00', repeat: 'w24' }],
+  ['Yoga every mon, wed and fri evening', { title: 'Yoga', due: '2026-12-11', time: '18:00', repeat: 'w135' }],
+  ['Take the bins out on Tuesdays', { title: 'Take the bins out', due: '2026-12-15', repeat: '1w' }],
+  ['Back up files every 2 weeks', { title: 'Back up files', due: '2026-12-11', repeat: '2w' }],
+  ['Back up files every two weeks starting Monday', { title: 'Back up files', due: '2026-12-14', repeat: '2w' }],
+  ['Wish Asha happy birthday every 5 March', { title: 'Wish Asha happy birthday', due: '2027-03-05', repeat: '1y5' }],
+  ['Clean the car every weekend', { title: 'Clean the car', due: '2026-12-12', repeat: 'w06' }],
+  // not repeats
+  ['Send the daily report', { title: 'Send the daily report', due: null, repeat: null }],
+  ['Read the weekly newsletter tomorrow', { title: 'Read the weekly newsletter', due: '2026-12-12', repeat: null }],
+  ['Thank everyone', { title: 'Thank everyone', repeat: null }],
+  ['Check every page of the brand book', { title: 'Check every page of the brand book', repeat: null }],
+  ['Buy everyday shoes', { title: 'Buy everyday shoes', repeat: null }],
+  ['Practise every day until Friday', { due: '2026-12-11', repeat: null }],
+  ['Call the bank every 2 hours', { repeat: null }],
 ];
 
 let fails = 0;
@@ -59,6 +87,14 @@ for (const [input, want] of cases) {
     console.log('  FAIL ' + input + '\n       want ' + JSON.stringify(want) + '\n       got  ' + JSON.stringify(got));
   }
 }
+
+// The next day of a repeating task: the same cases as the Android app and String Wall
+const { repeatAfter, repeatText } = require('../web/parser.js');
+const series = require('./repeat.json').cases;
+for (const [rep, due, after, next] of series) assert.strictEqual(repeatAfter(rep, due, after), next, [rep, due, after].join(' '));
+assert.deepStrictEqual([['1w', '2026-12-14'], ['w135'], ['w12345'], ['2w'], ['1m5'], ['1d'], [null]].map((x) => repeatText(...x)),
+  ['Every Monday', 'Every Mon, Wed and Fri', 'Every weekday', 'Every 2 weeks', 'Every month', 'Every day', '']);
+console.log(`All ${series.length} repeat cases passed`);
 
 // US-style dates
 assert.strictEqual(parseTask('Send invoice 12/20', NOW, { monthFirst: true }).due, '2026-12-20');

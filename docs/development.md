@@ -57,6 +57,8 @@ android/
     Finder.java               looks for PCs on the Wi-Fi (plain Java, tested against a real hub)
     PairSession.java          one "Connect on both" conversation with a PC (plain Java)
     Nearby.java               looks for PCs while the app is open; finds a known PC again
+    Reminders.java            which reminders are due and when (plain Java, tested)
+    Repeat.java               the next day of a repeating task (plain Java, same cases as parser.js)
     SyncJob.java              background sync, "a PC is available" notification
     Assets.java               serves the bundled web/ files with a strict CSP
     Store.java                settings + task snapshot

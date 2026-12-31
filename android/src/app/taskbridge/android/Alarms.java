@@ -1,6 +1,11 @@
 package app.taskbridge.android;
 
 import java.util.Calendar;
+import java.util.Date;
+import java.util.Iterator;
+
+import org.json.JSONException;
+import org.json.JSONObject;
 
 import android.app.AlarmManager;
 import android.app.Notification;
@@ -9,13 +14,19 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.net.Uri;
 import android.os.Build;
+import android.text.format.DateFormat;
 
-/** Morning-brief alarm, midnight widget refresh, and the notification itself. */
+/** The alarms (morning brief, reminders, midnight widget refresh) and the notifications. */
 final class Alarms {
     static final String ACTION_BRIEF = "app.taskbridge.android.BRIEF";
     static final String ACTION_MIDNIGHT = "app.taskbridge.android.MIDNIGHT";
+    static final String ACTION_REMIND = "app.taskbridge.android.REMIND";
+    static final String ACTION_DONE = "app.taskbridge.android.DONE";
+    static final String ACTION_LATER = "app.taskbridge.android.LATER";
     static final String CHANNEL = "brief";
+    static final String CHANNEL_REMIND = "remind";
     static final String CHANNEL_CONNECT = "connect";
     private static final int IMMUTABLE = 0x04000000; // PendingIntent.FLAG_IMMUTABLE
 
@@ -42,6 +53,7 @@ final class Alarms {
         } else {
             am.cancel(brief);
         }
+        remind(c);
         // Refresh the widget just after midnight, when "today" changes.
         Calendar mid = Calendar.getInstance();
         mid.add(Calendar.DAY_OF_MONTH, 1);
@@ -49,6 +61,16 @@ final class Alarms {
         mid.set(Calendar.MINUTE, 1);
         mid.set(Calendar.SECOND, 0);
         am.set(AlarmManager.RTC, mid.getTimeInMillis(), broadcast(c, ACTION_MIDNIGHT, 11));
+    }
+
+    /** Shows the reminders that are due and sets the alarm for the next one. */
+    static void remind(Context c) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        PendingIntent pi = broadcast(c, ACTION_REMIND, 12);
+        long next = showDue(c);
+        if (next > 0) setOnTime(am, next, pi);
+        else am.cancel(pi);
     }
 
     /**
@@ -80,12 +102,12 @@ final class Alarms {
 
     /** Notification.Builder with a channel on Android 8+ (made through reflection: built against API 23). */
     @SuppressWarnings("deprecation")
-    private static Notification.Builder builder(Context c, NotificationManager nm, String id, int title, int text) {
+    private static Notification.Builder builder(Context c, NotificationManager nm, String id, int title, int text, int importance) {
         if (Build.VERSION.SDK_INT >= 26) {
             try {
                 Class<?> ch = Class.forName("android.app.NotificationChannel");
                 Object channel = ch.getConstructor(String.class, CharSequence.class, int.class)
-                        .newInstance(id, c.getString(title), 3 /* IMPORTANCE_DEFAULT */);
+                        .newInstance(id, c.getString(title), importance);
                 ch.getMethod("setDescription", String.class).invoke(channel, c.getString(text));
                 NotificationManager.class.getMethod("createNotificationChannel", ch).invoke(nm, channel);
                 return Notification.Builder.class.getConstructor(Context.class, String.class).newInstance(c, id);
@@ -102,7 +124,7 @@ final class Alarms {
         Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent pi = PendingIntent.getActivity(c, 1, open, PendingIntent.FLAG_UPDATE_CURRENT | IMMUTABLE);
         String body = b.lines.isEmpty() ? b.summary() : b.summary() + "\n" + b.text(10);
-        Notification n = builder(c, nm, CHANNEL, R.string.channel_brief, R.string.channel_brief_desc)
+        Notification n = builder(c, nm, CHANNEL, R.string.channel_brief, R.string.channel_brief_desc, 3 /* IMPORTANCE_DEFAULT */)
                 .setSmallIcon(R.drawable.ic_stat)
                 .setColor(0xFF2F4BCB)
                 .setContentTitle(b.isEmpty() ? "Good morning · nothing due today" : "Good morning · your tasks for today")
@@ -115,12 +137,100 @@ final class Alarms {
         nm.notify(1, n);
     }
 
+    private static JSONObject read(SharedPreferences p, String key) {
+        try {
+            return new JSONObject(p.getString(key, "{}"));
+        } catch (JSONException e) {
+            return new JSONObject();
+        }
+    }
+
+    /** Shows what is due and returns when to wake up again (0: nothing planned). */
+    private static synchronized long showDue(Context c) {
+        SharedPreferences p = Store.prefs(c);
+        long now = System.currentTimeMillis();
+        if (!p.getBoolean(Store.REMIND, true)) {
+            JSONObject shown = read(p, Store.REMIND_SHOWN);
+            for (Iterator<String> it = shown.keys(); it.hasNext();) hideReminder(c, it.next());
+            p.edit().remove(Store.REMIND_SHOWN).remove(Store.REMIND_LATER).remove(Store.REMIND_SINCE).apply();
+            return 0;
+        }
+        long since = p.getLong(Store.REMIND_SINCE, 0);
+        if (since == 0) since = now;
+        try {
+            JSONObject shown = read(p, Store.REMIND_SHOWN);
+            JSONObject later = read(p, Store.REMIND_LATER);
+            Reminders.Plan plan = Reminders.plan(Store.loadTasks(c), shown, later, since, now, Store.today());
+            p.edit().putLong(Store.REMIND_SINCE, since).putString(Store.REMIND_SHOWN, shown.toString())
+                    .putString(Store.REMIND_LATER, later.toString()).commit();
+            for (String id : plan.hide) hideReminder(c, id);
+            for (JSONObject t : plan.show) showReminder(c, t);
+            return plan.next;
+        } catch (JSONException e) {
+            return 0;
+        }
+    }
+
+    /** "In 10 minutes" */
+    static synchronized void remindLater(Context c, String id) {
+        SharedPreferences p = Store.prefs(c);
+        try {
+            p.edit().putString(Store.REMIND_LATER, read(p, Store.REMIND_LATER).put(id, System.currentTimeMillis() + Reminders.SNOOZE).toString()).commit();
+        } catch (JSONException ignored) {
+        }
+        hideReminder(c, id);
+    }
+
+    /** An intent of its own for every task: the address is what tells them apart. */
+    private static Intent about(Context c, Class<?> to, String action, String id) {
+        return new Intent(c, to).setAction(action).setData(Uri.fromParts("task", id, null)).putExtra("id", id);
+    }
+
+    @SuppressWarnings("deprecation")
+    static void showReminder(Context c, JSONObject t) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        String id = Brief.str(t, "id");
+        String when = Brief.str(t, "time");
+        try {
+            when = DateFormat.getTimeFormat(c).format(new Date(Reminders.at(Store.today(), when)));
+        } catch (RuntimeException ignored) {
+            // as written
+        }
+        String notes = Brief.str(t, "notes").trim();
+        String body = notes.isEmpty() ? when : when + " \u00B7 " + notes;
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT | IMMUTABLE;
+        Intent open = about(c, MainActivity.class, MainActivity.ACTION_TASK, id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        nm.notify(id, 3, builder(c, nm, CHANNEL_REMIND, R.string.channel_remind, R.string.channel_remind_desc, 4 /* IMPORTANCE_HIGH */)
+                .setSmallIcon(R.drawable.ic_stat)
+                .setColor(0xFF2F4BCB)
+                .setContentTitle(Brief.str(t, "title"))
+                .setContentText(body)
+                .setStyle(new Notification.BigTextStyle().bigText(body))
+                .setCategory(Notification.CATEGORY_REMINDER)
+                .setPriority(Notification.PRIORITY_HIGH)
+                .setDefaults(Notification.DEFAULT_ALL)
+                .setContentIntent(PendingIntent.getActivity(c, 3, open, flags))
+                .addAction(new Notification.Action.Builder(null, c.getString(R.string.done),
+                        PendingIntent.getBroadcast(c, 13, about(c, BriefReceiver.class, ACTION_DONE, id), flags)).build())
+                .addAction(new Notification.Action.Builder(null, c.getString(R.string.later),
+                        PendingIntent.getBroadcast(c, 14, about(c, BriefReceiver.class, ACTION_LATER, id), flags)).build())
+                .setAutoCancel(true)
+                .setShowWhen(true)
+                .build());
+    }
+
+    static void hideReminder(Context c, String id) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) nm.cancel(id, 3);
+    }
+
     /** "DESKTOP-1 is available": a PC with TaskBridge is on this Wi-Fi. */
     static void showFound(Context c, String pc) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
         Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        nm.notify(2, builder(c, nm, CHANNEL_CONNECT, R.string.channel_connect, R.string.channel_connect_desc)
+        nm.notify(2, builder(c, nm, CHANNEL_CONNECT, R.string.channel_connect, R.string.channel_connect_desc, 3)
                 .setSmallIcon(R.drawable.ic_stat)
                 .setColor(0xFF2F4BCB)
                 .setContentTitle(pc + " is available")

@@ -25,7 +25,8 @@
 | **Opens by itself** | Starts when you sign in to your PC and shows today's list when you unlock it or open the lid (once a day, every time, or never). |
 | **Today view** | What's due today, what's **in progress since this morning**, what's overdue, what's pending, and the next 7 days. |
 | **Voice input** | Tap the mic and say "Call the bank tomorrow at 11 a.m., urgent". Date, time and priority are filled in for you. |
-| **Android app** | **Finds your PC by itself**: press Connect on both and you're done. A **home-screen widget** with today's tasks, the **morning brief as a notification** at 10 AM (time set on the PC), **voice notes that work without internet**, and read-aloud. |
+| **Android app** | **Finds your PC by itself**: press Connect on both and you're done. A **home-screen widget** with today's tasks, the **morning brief as a notification** at 10 AM (time set on the PC), **voice notes that work without internet**, **reminders** with *Done* and *In 10 minutes*, **share into the app** from WhatsApp, Gmail or Chrome, and read-aloud. |
+| **Repeating tasks** | "Gym every Monday", "pay rent on the 5th of every month". Finish one and the next appears, on every device. |
 | **Morning brief** | Optional 10 AM summary: a notification from the Android app, or pushed via the free ntfy app (iPhone too), plus reminders for timed tasks. "Read my day" reads it out loud. |
 | **Private by design** | A pairing code protects your tasks; HTTPS for the phone uses a certificate authority that only works for home-network addresses, and the Android app pins it. |
 | **Easy to install** | A normal Windows installer (no admin rights, brings its own Python) and an Android APK. The hub itself is a single Python file using only the standard library. |
@@ -114,7 +115,7 @@ npm install && npm run test:e2e              # PC + phone browsers, and the Andr
 
 ## Status
 
-Version **1.4.0**. Tested automatically: unit tests on Linux, Windows and macOS in CI; end-to-end tests in Chromium (PC, phone browser, and the Android app's page with its bridge); the Windows installer and the hub on the bundled Windows Python under Wine (install, update while running, start, stop, uninstall). The Android app was tested by hand on Android 9 (Android-x86 in an emulator) against a real hub: download from the setup page, install, pairing link, sync both ways, voice input, widget, morning notification, restart, and app update. Version 1.4.0 was tested by hand on a Pixel 7a (Android 17) with a Windows 11 PC: install, update, Connect on both, a spoken task to the PC, a change and a deletion back. The end-to-end tests were not run again for 1.4.0; see [CHANGELOG.md](CHANGELOG.md).
+Version **1.5.0**. Tested automatically: unit tests on Linux, Windows and macOS in CI; end-to-end tests in Chromium (PC, phone browser, and the Android app's page with its bridge); the Windows installer and the hub on the bundled Windows Python under Wine (install, update while running, start, stop, uninstall). The Android app was tested by hand on Android 9 (Android-x86 in an emulator) against a real hub: download from the setup page, install, pairing link, sync both ways, voice input, widget, morning notification, restart, and app update. Version 1.4.0 was tested by hand on a Pixel 7a (Android 17) with a Windows 11 PC: install, update, Connect on both, a spoken task to the PC, a change and a deletion back. The end-to-end tests were not run again for 1.4.0 and 1.5.0; the page of 1.5.0 was checked in Chrome with sample tasks. See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

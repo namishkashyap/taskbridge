@@ -135,15 +135,36 @@
     const next = Object.assign({}, prev || base, patch, { updatedAt: ts, device: meta.deviceId });
     tasks.set(next.id, next);
     dirty.add(next.id);
+    if (prev && next.repeat && next.due && !next.deleted) carryOn(prev, next, ts);
     persist();
     render();
     syncSoon();
     return next;
   }
 
+  // A finished repeating task brings the next one; taken back, that one goes again. Its id follows from the series and
+  // the day, so finishing the same task on two devices makes one new task and not two.
+  function carryOn(prev, t, ts) {
+    if ((prev.status === 'done') === (t.status === 'done')) return;
+    const due = P.repeatAfter(t.repeat, t.due, todayStr() > t.due ? todayStr() : t.due);
+    const has = (d) => tasks.get(t.id.split('~')[0] + '~' + d.replace(/-/g, ''));
+    const put = (x) => { tasks.set(x.id, x); dirty.add(x.id); };
+    if (t.status !== 'done') {
+      const gone = prev.doneAt ? P.ymd(new Date(prev.doneAt)) : todayStr();
+      const was = P.repeatAfter(t.repeat, t.due, gone > t.due ? gone : t.due), next = was && has(was);
+      if (next && next.status === 'todo' && !next.deleted) put(Object.assign({}, next, { deleted: true, updatedAt: Math.max(ts, next.updatedAt + 1), device: meta.deviceId }));
+      return;
+    }
+    if (!due) return;
+    const old = has(due);
+    if (old && !old.deleted) return;
+    put({ id: t.id.split('~')[0] + '~' + due.replace(/-/g, ''), title: t.title, notes: t.notes || '', due, time: t.time, priority: t.priority, repeat: t.repeat,
+      status: 'todo', startedAt: null, doneAt: null, createdAt: ts, updatedAt: Math.max(ts, old ? old.updatedAt + 1 : 0), deleted: false, device: meta.deviceId });
+  }
+
   function createTask(fields) {
     const t = Object.assign({
-      id: randomId(), title: '', notes: '', due: null, time: null, priority: 'normal', status: 'todo',
+      id: randomId(), title: '', notes: '', due: null, time: null, repeat: null, priority: 'normal', status: 'todo',
       startedAt: null, doneAt: null, createdAt: Math.round(now()), updatedAt: 0, deleted: false,
     }, fields);
     if (t.status === 'doing') t.startedAt = t.createdAt;
@@ -164,7 +185,7 @@
     const t = tasks.get(id);
     if (!t) return;
     save(t, { deleted: true });
-    if (!silent) toast(`Deleted “${t.title}”`, 6000, { label: 'Undo', fn: () => save(tasks.get(id), { deleted: false }) });
+    if (!silent) toast(`Deleted “${t.title}”${t.repeat && t.status !== 'done' ? '. It will not come back' : ''}`, 6000, { label: 'Undo', fn: () => save(tasks.get(id), { deleted: false }) });
   }
 
   // ---------------------------------------------------------------- views
@@ -230,6 +251,7 @@
     const chips = [];
     if (t.status === 'doing') chips.push(`<span class="chip doing">In progress · since ${esc(sinceText(t.startedAt))}</span>`);
     if (t.due || t.time) chips.push(`<span class="chip${overdue ? ' overdue' : ''}${t.due === td ? ' today' : ''}">${esc(whenText(t))}</span>`);
+    if (t.repeat && t.status !== 'done') chips.push(`<span class="chip">${esc(P.repeatText(t.repeat, t.due))}</span>`);
     if (t.priority === 'high') chips.push('<span class="chip high">High priority</span>');
     if (t.notes) chips.push('<span class="chip">Notes</span>');
     if (t.status === 'done' && t.doneAt) chips.push(`<span class="chip">Done ${esc(sinceText(t.doneAt))}</span>`);
@@ -682,24 +704,26 @@
   const PLACEHOLDER = input.placeholder;
 
   function updatePreview() { const v = input.value.trim(); showPreview(preview, v ? P.parseTask(v, new Date()) : null); }
-  function showPreview(preview, p) {
+  function showPreview(preview, p, always) {
     if (!p) { preview.innerHTML = ''; preview.classList.remove('on'); return; }
     const chips = [];
     if (p.due || p.time) chips.push(`<span class="chip today">${esc(whenText(p))}</span>`);
+    if (p.repeat) chips.push(`<span class="chip">${esc(P.repeatText(p.repeat, p.due))}</span>`);
     if (p.priority === 'high') chips.push('<span class="chip high">High priority</span>');
     if (p.status === 'doing') chips.push('<span class="chip doing">Starts now</span>');
-    preview.innerHTML = chips.length ? `<span class="pv-title">${esc(p.title)}</span>${chips.join('')}` : '';
-    preview.classList.toggle('on', chips.length > 0);
+    preview.innerHTML = chips.length || always ? `<span class="pv-title">${esc(p.title)}</span>${chips.join('')}` : '';
+    preview.classList.toggle('on', chips.length > 0 || !!always);
   }
 
   function addFromText(text) { addTask(P.parseTask(text, new Date())); }
   function addTask(p) {
-    const t = createTask({ title: p.title.slice(0, 500), notes: p.notes || '', due: p.due, time: p.time, priority: p.priority, status: p.status });
+    const t = createTask({ title: p.title.slice(0, 500), notes: (p.notes || '').slice(0, 5000), due: p.due, time: p.time, repeat: p.repeat || null, priority: p.priority, status: p.status });
     input.value = '';
     updatePreview();
     if (meta.view === 'done') { meta.view = 'today'; persist(); render(); }
     const when = whenText(t);
-    toast(`Added “${t.title}”${when ? ' · ' + when : ''}`, 5000, { label: 'Undo', fn: () => removeTask(t.id, true) });
+    const again = P.repeatText(t.repeat, t.due);
+    toast(`Added “${t.title}”${when ? ' · ' + when : ''}${again ? ' · ' + again : ''}`, 5000, { label: 'Undo', fn: () => removeTask(t.id, true) });
   }
 
   $('#composer').addEventListener('submit', (e) => {
@@ -739,7 +763,9 @@
   $('#v-meter').innerHTML = '<i></i>'.repeat(25);
   const bars = [...$('#v-meter').children];
   const levels = bars.map(() => 0);
-  const heardTask = () => VoiceNote.toTask($('#v-text').value, P.parseTask, new Date());
+  let shared = null; // what another app gave us, while the same sheet asks about it
+  const heardTask = () => (shared ? VoiceNote.fromShare($('#v-text').value, shared.link, P.parseTask, new Date())
+    : VoiceNote.toTask($('#v-text').value, P.parseTask, new Date()));
   function voiceStage(stage) { // listening, reading, heard
     vDlg.dataset.stage = stage;
     $('#v-title').textContent = stage === 'listening' ? 'Listening' : stage === 'reading' ? 'One moment' : 'New task';
@@ -747,7 +773,9 @@
     $('#v-hint').hidden = stage !== 'listening' || !$('#v-live').hidden;
     $('#v-meter').hidden = stage !== 'listening';
     $('#v-meter').style.display = stage === 'listening' ? '' : 'none';
-    $('#v-edit').hidden = $('#v-again').hidden = stage !== 'heard';
+    $('#v-edit').hidden = stage !== 'heard';
+    $('#v-again').hidden = stage !== 'heard' || !!shared;
+    $('#v-label').textContent = shared ? 'What was shared' : 'What I heard';
     $('#v-ok').textContent = stage === 'heard' ? 'Add task' : 'Done';
     $('#v-ok').disabled = stage === 'reading';
     if (stage !== 'heard') showPreview($('#v-preview'), null);
@@ -795,8 +823,23 @@
   });
   $('#v-again').addEventListener('click', hearNote);
   $('#v-close').addEventListener('click', () => vDlg.close());
-  $('#v-text').addEventListener('input', () => showPreview($('#v-preview'), $('#v-text').value.trim() ? heardTask() : null));
-  vDlg.addEventListener('close', () => { if (ear) { ear.cancel(); ear = null; } });
+  $('#v-text').addEventListener('input', () => showPreview($('#v-preview'), $('#v-text').value.trim() ? heardTask() : null, !!shared));
+  vDlg.addEventListener('close', () => { if (ear) { ear.cancel(); ear = null; } shared = null; });
+
+  // Something shared from another app: look at it first, then add it. One at a time, and never over an open window.
+  const shares = [];
+  function nextShare() {
+    if (!shares.length || document.querySelector('dialog[open]')) return;
+    const s = shares.shift(), text = String(s.text || '').trim(), about = String(s.subject || '').trim();
+    if (!text && !about) { nextShare(); return; }
+    shared = { link: !!text && !VoiceNote.words(text) };
+    $('#v-text').value = (about && !text.includes(about) ? about + '\n' + text : text).trim().slice(0, 5000);
+    voiceStage('heard');
+    showPreview($('#v-preview'), heardTask(), true);
+    vDlg.showModal();
+    $('#v-ok').focus();
+  }
+  $$('dialog').forEach((d) => d.addEventListener('close', () => setTimeout(nextShare, 0)));
   document.addEventListener('visibilitychange', () => { if (document.hidden && ear && vDlg.dataset.stage === 'listening') { voiceStage('reading'); ear.finish(); } });
 
   async function nativeVoice() {
@@ -898,11 +941,28 @@
     $('#e-notes').value = t.notes || '';
     $('#e-due').value = t.due || '';
     $('#e-time').value = t.time || '';
+    const rep = (t.repeat || '').replace(/^(\d+[my])\d+$/, '$1');
+    const usual = [['', 'Never'], ['1d', 'Every day'], ['w12345', 'Every weekday'], ['1w', 'Every week'], ['2w', 'Every 2 weeks'], ['1m', 'Every month'], ['1y', 'Every year']];
+    if (!usual.some(([v]) => v === rep)) usual.push([rep, P.repeatText(t.repeat, t.due)]);
+    $('#e-repeat').innerHTML = usual.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
+    $('#e-repeat').value = rep;
+    showLinks();
     setSeg('#e-priority', t.priority);
     setSeg('#e-status', t.status);
     editDlg.returnValue = '';
     editDlg.showModal();
   }
+  // Links in the notes can be opened from here.
+  function showLinks() {
+    const links = [...new Set($('#e-notes').value.match(/https?:\/\/[^\s<>"]+/g) || [])].slice(0, 3).map((u) => u.replace(/[).,;!?]+$/, ''));
+    $('#e-links').hidden = !links.length;
+    $('#e-links').innerHTML = links.map((u) => {
+      let host = u;
+      try { host = new URL(u).hostname.replace(/^www\./, ''); } catch (e) { /* shown as it is */ }
+      return `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">Open ${esc(host)}</a>`;
+    }).join('');
+  }
+  $('#e-notes').addEventListener('input', showLinks);
   editDlg.addEventListener('close', () => {
     const t = tasks.get(editingId);
     if (editDlg.returnValue !== 'save' || !t) return;
@@ -911,8 +971,13 @@
     const status = getSeg('#e-status') || t.status;
     const patch = {
       title, notes: $('#e-notes').value.trim(), due: $('#e-due').value || null, time: $('#e-time').value || null,
-      priority: getSeg('#e-priority') || 'normal', status,
+      priority: getSeg('#e-priority') || 'normal', status, repeat: $('#e-repeat').value || null,
     };
+    if (patch.repeat) {
+      if (!patch.due) patch.due = todayStr();
+      if (patch.repeat === (t.repeat || '').replace(/^(\d+[my])\d+$/, '$1') && patch.due === t.due) patch.repeat = t.repeat; // still on the 31st
+      else if (/[my]$/.test(patch.repeat)) patch.repeat += +patch.due.slice(8);
+    }
     if (status !== t.status) {
       if (status === 'doing') { patch.startedAt = Math.round(now()); patch.doneAt = null; }
       if (status === 'done') patch.doneAt = Math.round(now());
@@ -1019,6 +1084,8 @@
     $('#s-name').value = meta.deviceName;
     $('#s-lang').value = meta.voiceLang || '';
     $('#n-brief-row').hidden = !NATIVE;
+    $('#n-remind-row').hidden = !NATIVE || !NATIVE.setRemind;
+    if (NATIVE) $('#n-remind').checked = nativeInfo.remind !== false;
     if (NATIVE) $('#n-brief').checked = nativeInfo.localBrief !== false;
     $('#s-voice-note').textContent = NATIVE
       ? (nativeInfo.voice ? 'English, Spanish, Italian and Portuguese are understood on this phone itself, without internet. Other languages use your phone’s own voice typing. ' : "Voice uses your phone's speech recognition. ") + 'Dates and times are understood in English.'
@@ -1061,6 +1128,7 @@
   $('#s-sync-now').addEventListener('click', () => sync().then(fillSyncBlock));
   $('#s-resync').addEventListener('click', () => { meta.lastSeq = 0; persist(); sync().then(() => { fillSyncBlock(); toast('Downloaded everything from your PC.'); }); });
   $('#n-brief').addEventListener('change', (e) => { NATIVE.setLocalBrief(e.target.checked); nativeInfo.localBrief = e.target.checked; });
+  $('#n-remind').addEventListener('change', (e) => { NATIVE.setRemind(e.target.checked); nativeInfo.remind = e.target.checked; });
   $('#s-export').addEventListener('click', () => {
     if (NATIVE) { NATIVE.share('taskbridge-' + todayStr() + '.json', JSON.stringify(active(), null, 2)); return; }
     const blob = new Blob([JSON.stringify(active(), null, 2)], { type: 'application/json' });
@@ -1120,7 +1188,16 @@
     });
   }
   nativeEvents.paired = (r) => { if (r.ok) applyPairing(r); else toast(r.message || "Couldn't pair with your PC.", 10000); };
-  nativeEvents.resume = () => { nativeCfgAt = 0; render(); sync(); }; // also re-read the brief time from the PC
+  // "Done" on a reminder: the app has already saved it, take it over.
+  nativeEvents.changed = () => {
+    if (!NATIVE.changes) return;
+    try { recover({ tasks: JSON.parse(NATIVE.changes() || '[]') }); } catch (e) { return; }
+    persist();
+    render();
+  };
+  nativeEvents.share = (s) => { shares.push(s); nextShare(); };
+  nativeEvents.task = (r) => { if (!document.querySelector('dialog[open]')) openEdit(r.id); };
+  nativeEvents.resume = () => { nativeEvents.changed(); nativeCfgAt = 0; render(); sync(); }; // also re-read the brief time from the PC
   nativeEvents.voice = () => { if (!document.querySelector('dialog[open]')) nativeVoice(); };
   nativeEvents.add = () => { if (!document.querySelector('dialog[open]')) input.focus(); };
 
@@ -1198,6 +1275,8 @@
     if (nativeInfo.pending) setTimeout(() => nativeEvents.paired(nativeInfo.pending), 0);
     if (nativeInfo.say) setTimeout(nativeVoice, 300);
     if (nativeInfo.add) setTimeout(() => input.focus(), 300);
+    if (nativeInfo.share) setTimeout(() => nativeEvents.share(nativeInfo.share), 0);
+    if (nativeInfo.task) setTimeout(() => nativeEvents.task({ id: nativeInfo.task }), 0);
   }
   persist();
   render();

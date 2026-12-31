@@ -4,6 +4,7 @@
  *   "Remind me to pay rent on Monday"   -> Pay rent           due next Monday
  *   "Finish report by 5 p.m. urgent"    -> Finish report      today 17:00, high priority
  *   "Write blog post starting now"      -> Write blog post    in progress, today
+ *   "Gym every Monday at 7am"           -> Gym                next Monday 07:00, every week
  * Works in the browser (window.TaskParser) and in Node (require) for tests.
  */
 (function (root) {
@@ -51,6 +52,54 @@
     return pad(h) + ':' + pad(m);
   }
 
+  // ---- repeating tasks ----
+  // A task's `repeat` says when the next one comes: "2d" every 2 days, "1w" every week, "w135" on Monday, Wednesday
+  // and Friday (0 = Sunday), "1m31" every month on the 31st or its last day, "1y29" every year. The same rule is in
+  // android/.../Repeat.java and in String Wall; tests/repeat.json holds the cases all of them must agree on.
+  var REPEAT = /^(?:w([0-6]{1,7})|([1-9]\d?)([dwmy])(\d{1,2})?)$/;
+  function dayIn(y, m, day) { return new Date(y, m, Math.min(day, new Date(y, m + 1, 0).getDate())); }
+
+  /** The first day of the series after `after` (both 'YYYY-MM-DD'), or null when it does not repeat. */
+  function repeatAfter(repeat, due, after) {
+    var m = REPEAT.exec(repeat || '');
+    if (!m || !due) return null;
+    var from = fromYmd(due), i, d;
+    if (m[1]) {
+      d = fromYmd(after > due ? after : due);
+      for (i = 0; i < 7; i++) { d = addDays(d, 1); if (m[1].indexOf(String(d.getDay())) >= 0) return ymd(d); }
+    }
+    var n = +m[2];
+    if (m[3] === 'd' || m[3] === 'w') {
+      var step = m[3] === 'w' ? n * 7 : n;
+      var gone = Math.round((fromYmd(after) - from) / 86400000);
+      return ymd(addDays(from, step * (gone < 0 ? 1 : Math.floor(gone / step) + 1)));
+    }
+    // "On the 31st" is the 28th in February and the 31st again in March. A task moved to another day goes on from there.
+    var day = +m[4] || from.getDate(), months = m[3] === 'y' ? n * 12 : n;
+    if (ymd(dayIn(from.getFullYear(), from.getMonth(), day)) !== due) day = from.getDate();
+    for (i = 1; i < 2000; i++) {
+      d = ymd(dayIn(from.getFullYear(), from.getMonth() + months * i, day));
+      if (d > after && d > due) return d;
+    }
+    return null;
+  }
+
+  function repeatText(repeat, due) {
+    var m = REPEAT.exec(repeat || '');
+    if (!m) return '';
+    if (m[1]) {
+      var set = m[1].split('').sort().join('');
+      if (set === '12345') return 'Every weekday';
+      if (set === '06') return 'Every weekend';
+      var names = set.split('').map(function (x) { var w = WEEKDAYS[x]; return w.charAt(0).toUpperCase() + w.slice(1, 3); });
+      return 'Every ' + (names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' : '') + names[names.length - 1];
+    }
+    var n = +m[2], unit = { d: 'day', w: 'week', m: 'month', y: 'year' }[m[3]];
+    if (n > 1) return 'Every ' + n + ' ' + unit + 's';
+    if (unit === 'week' && due) { var name = WEEKDAYS[fromYmd(due).getDay()]; return 'Every ' + name.charAt(0).toUpperCase() + name.slice(1); }
+    return 'Every ' + unit;
+  }
+
   function parseTask(input, now, opts) {
     now = now || new Date();
     opts = opts || {};
@@ -60,7 +109,7 @@
     var text = ' ' + String(input || '').replace(/\s+/g, ' ').trim() + ' ';
     text = text.replace(/\b([ap])\.\s?m\.?(?=\s|$|[,;!?])/gi, '$1m'); // "5 p.m." -> "5 pm"
     var original = text.trim();
-    var due = null, time = null, part = null, priority = 'normal', status = 'todo';
+    var due = null, time = null, part = null, priority = 'normal', status = 'todo', repeat = null, repeatDay = 0;
 
     function take(re, fn) {
       var m = text.match(re);
@@ -76,6 +125,39 @@
     // Priority
     if (take(/\b(?:urgent(?:ly)?|asap|a\.s\.a\.p\.?|high priority|top priority|important)\b/i)) priority = 'high';
     if (take(/!{2,}|(?:^|\s)!(?=\s)/)) priority = 'high';
+
+    // ---- repeats: "every Monday and Thursday", "every 2 weeks", "daily", "on the 5th of every month" ----
+    // An end ("every day until Friday") is not something a task can have, so those words stay in the title.
+    if (!/\b(?:until|till)\b/i.test(text)) {
+      var DAY = '(?:' + WEEKDAYS.join('|') + '|sun|mon|tues|tue|wed|thurs|thur|thu|fri|sat)';
+      var UNIT = { day: 'd', week: 'w', month: 'm', year: 'y' };
+      var NTH = '(\\d{1,2})(?:st|nd|rd|th)';
+      var nth = function (s) { repeatDay = +s; return repeatDay >= 1 && repeatDay <= 31; };
+      take(new RegExp('\\b(?:on\\s+)?(?:the\\s+)?' + NTH + '\\s+(?:of\\s+)?(?:every|each)\\s+month\\b', 'i'), function (m) { if (!nth(m[1])) return false; repeat = '1m'; }) ||
+      take(new RegExp('\\b(?:every|each)\\s+' + NTH + '(?:\\s+of\\s+(?:the|each|every)\\s+month)?\\b(?!\\s+(?:of\\s+)?(?:' + MONTH_RE + ')\\b)', 'i'), function (m) { if (!nth(m[1])) return false; repeat = '1m'; }) ||
+      take(new RegExp('\\b(?:every|each)\\s+month\\s+on\\s+(?:the\\s+)?' + NTH + '\\b', 'i'), function (m) { if (!nth(m[1])) return false; repeat = '1m'; }) ||
+      take(/\b(?:every|each)\s+(?:weekday|week day|working day|workday)s?\b/i, function () { repeat = 'w12345'; }) ||
+      take(/\b(?:every|each)\s+weekend\b/i, function () { repeat = 'w06'; }) ||
+      take(new RegExp('\\b(?:every|each)\\s+(?:(other|second|\\d{1,2}|' + NUM_WORDS + ')\\s+)?(day|week|month|year)s?\\b', 'i'), function (m) {
+        var n = !m[1] ? 1 : /other|second/i.test(m[1]) ? 2 : toNum(m[1]);
+        if (!n) return false;
+        repeat = n + UNIT[m[2].toLowerCase()];
+      }) ||
+      take(/\beveryday\b(?=\s*$|\s+(?:at|by|around|from|in)\b|\s+\d)/i, function () { repeat = '1d'; }) ||
+      take(/\b(?:every|each)\s+(morning|afternoon|evening|night)\b/i, function (m) { repeat = '1d'; part = m[1].toLowerCase(); }) ||
+      take(new RegExp('\\b(?:(?:every|each)\\s+(' + DAY + 's?(?:(?:\\s*(?:,|&|and)\\s*)+' + DAY + 's?)*)|on\\s+((?:' + WEEKDAYS.join('|') + ')s(?:(?:\\s*(?:,|&|and)\\s*)+(?:' + WEEKDAYS.join('|') + ')s)*))(?:\\s+(morning|afternoon|evening|night))?\\b', 'i'), function (m) {
+        var set = (m[1] || m[2]).toLowerCase().match(/[a-z]+/g).filter(function (w) { return w !== 'and'; })
+          .map(function (w) { return WD_SHORT[w.slice(0, 3)]; }).filter(function (x, i, all) { return all.indexOf(x) === i; }).sort();
+        repeat = 'w' + set.join('');
+        part = m[3] ? m[3].toLowerCase() : part;
+      }) ||
+      // "Water the plants daily", but not "Send the daily report"
+      take(/\b(daily|weekly|monthly|yearly|annually)\b(?=\s*[.!]?\s*$|\s+(?:at|on|by|around|from|starting|in the)\b|\s+\d)/i, function (m) {
+        repeat = '1' + { d: 'd', w: 'w', m: 'm', y: 'y', a: 'y' }[m[1].charAt(0).toLowerCase()];
+      }) ||
+      take(new RegExp('\\b(?:every|each)\\s+(?=(?:\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?(?:' + MONTH_RE + ')|(?:' + MONTH_RE + ')\\.?\\s+\\d{1,2})\\b)', 'i'), function () { repeat = '1y'; });
+      if (repeat) text = text.replace(/\b(?:starting|beginning)\s+(?:from\s+|on\s+)?(?!now)/i, 'on ');
+    }
 
     // Start now
     if (take(/\b(?:start(?:ing|ed)?\s+(?:it\s+)?(?:right\s+)?now|right now)\b/i)) { status = 'doing'; due = ymd(today); }
@@ -175,12 +257,26 @@
     if (!time && part) time = DAYPART_TIME[part];
 
     var nowHM = pad(now.getHours()) + ':' + pad(now.getMinutes());
+    if (repeat) {
+      if (!gotDate) {
+        // The first one: today when today is one of its days and the time has not passed.
+        var gone = !!time && time <= nowHM, eve = ymd(gone ? today : addDays(today, -1));
+        if (repeatDay) {
+          var first = dayIn(today.getFullYear(), today.getMonth(), repeatDay);
+          if (ymd(first) <= eve) first = dayIn(today.getFullYear(), today.getMonth() + 1, repeatDay);
+          setDate(first);
+        } else if (repeat.charAt(0) === 'w') setDate(fromYmd(repeatAfter(repeat, eve, eve)));
+        else setDate(gone ? fromYmd(repeatAfter(repeat, ymd(today), ymd(today))) : today);
+      }
+      if (/^w\d$/.test(repeat)) repeat = '1w';                   // one day a week follows the task's date
+      if (/[my]$/.test(repeat)) repeat += repeatDay || +due.slice(8);
+    }
     if (time && !gotDate) {
       setDate(time > nowHM ? today : addDays(today, 1));
     }
 
     // ---- tidy the title ----
-    var title = text.replace(/\s+/g, ' ').trim();
+    var title = text.replace(/\s+/g, ' ').replace(/ ([?!,])(?= |$)/g, '$1').trim();
     var CONNECT = /^(?:to|and|then)\s+/i;
     var TRAIL = /\s+(?:on|at|by|for|due|before|until|and)$/i;
     for (var i = 0; i < 4; i++) {
@@ -189,7 +285,7 @@
     if (!title) title = original;
     title = title.charAt(0).toUpperCase() + title.slice(1);
 
-    return { title: title, due: due, time: time, priority: priority, status: status };
+    return { title: title, due: due, time: time, priority: priority, status: status, repeat: repeat };
   }
 
   // ---- display helpers shared with the app ----
@@ -215,7 +311,7 @@
     return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
   }
 
-  var api = { parseTask: parseTask, ymd: ymd, addDays: addDays, fromYmd: fromYmd, formatDay: formatDay, formatTime: formatTime };
+  var api = { parseTask: parseTask, ymd: ymd, addDays: addDays, fromYmd: fromYmd, formatDay: formatDay, formatTime: formatTime, repeatAfter: repeatAfter, repeatText: repeatText };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.TaskParser = api;
 })(typeof self !== 'undefined' ? self : this);

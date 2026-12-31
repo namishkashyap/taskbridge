@@ -217,6 +217,15 @@ class HubTest(unittest.TestCase):
         self.assertNotIn("evil", t4)
         self.assertFalse(any(t["id"] == "t5" for t in r["tasks"]), "task without updatedAt is rejected")
 
+    def test_repeat_is_kept_and_checked(self):
+        good = ["1d", "12w", "w135", "1m31", "1y29", "2m"]
+        bad = ["", "every day", "0d", "w7", "1m32", "1d5", "1w ", 5, None]
+        for value in good:
+            self.assertEqual(S.clean_task(task("r", "Rent", 1, repeat=value))["repeat"], value)
+        for value in bad:
+            self.assertIsNone(S.clean_task(task("r", "Rent", 1, repeat=value))["repeat"], value)
+        self.assertIsNone(S.clean_task(task("r", "Rent", 1))["repeat"])
+
     def test_pairinfo_only_for_this_pc(self):
         st, body, r = self.req("GET", "/api/pairinfo", host="localhost:8765")
         self.assertEqual(st, 200)

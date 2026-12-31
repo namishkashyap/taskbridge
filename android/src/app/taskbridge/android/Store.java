@@ -12,6 +12,7 @@ import java.util.Date;
 import java.util.Locale;
 
 import org.json.JSONArray;
+import org.json.JSONObject;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -33,6 +34,11 @@ final class Store {
     static final String DEVICE_NAME = "deviceName"; // set in the app's settings; empty = the phone's own name
     static final String ALONE = "alone";            // "Use on this phone only": don't offer PCs
     static final String TOLD_PC = "toldPc";         // "PC found" notification: day + PC, so it comes once a day
+    static final String REMIND = "remind";          // remind at a task's time on this phone
+    static final String REMIND_SINCE = "remindSince"; // when that was turned on
+    static final String REMIND_SHOWN = "remindShown"; // task id -> the moment it was reminded for
+    static final String REMIND_LATER = "remindLater"; // task id -> when to remind again
+    static final String CHANGES = "changes";        // tasks changed from a notification, until the page has them
     static final String ASKED_NOTIF = "askedNotif";
 
     private Store() {
@@ -84,6 +90,49 @@ final class Store {
         } catch (Exception e) {
             return new JSONArray();
         }
+    }
+
+    /** Adds newer versions of tasks, without losing what was saved meanwhile. */
+    static synchronized void mergeTasks(Context c, JSONArray more) {
+        saveTasks(c, Brief.merge(loadTasks(c), more).toString());
+    }
+
+    /** Tasks changed from a notification that the page has not taken over yet. */
+    static synchronized JSONArray changes(Context c) {
+        try {
+            return new JSONArray(prefs(c).getString(CHANGES, "[]"));
+        } catch (Exception e) {
+            return new JSONArray();
+        }
+    }
+
+    /** Changes made outside the page: kept with the tasks, and apart until the page has them. */
+    static synchronized void change(Context c, JSONArray changed) {
+        prefs(c).edit().putString(CHANGES, Brief.merge(changes(c), changed).toString()).commit();
+        mergeTasks(c, changed);
+    }
+
+    /** The page's tasks. A change it does not know yet is not lost. */
+    static synchronized void saveFromPage(Context c, String json) {
+        JSONArray mine = changes(c);
+        if (mine.length() == 0) {
+            saveTasks(c, json);
+            return;
+        }
+        JSONArray page;
+        try {
+            page = new JSONArray(json);
+        } catch (Exception e) {
+            return;
+        }
+        JSONArray left = new JSONArray();
+        for (int i = 0; i < mine.length(); i++) {
+            JSONObject t = mine.optJSONObject(i);
+            JSONObject theirs = t == null ? null : Repeat.find(page, Brief.str(t, "id"));
+            if (t != null && (theirs == null || Brief.newer(t, theirs))) left.put(t);
+        }
+        prefs(c).edit().putString(CHANGES, left.toString()).commit();
+        saveTasks(c, Brief.merge(page, left).toString());
     }
 
     static byte[] readAll(InputStream in) throws IOException {

@@ -65,7 +65,10 @@ public final class SyncJob extends JobService {
         if (Finder.lanAddresses().isEmpty()) return; // mobile data only: the PC can't be reached
         SharedPreferences p = Store.prefs(c);
         if (!p.getString(Store.KEY, "").isEmpty()) {
-            if (syncTasks(c)) TodayWidget.updateAll(c);
+            if (syncTasks(c)) {
+                TodayWidget.updateAll(c);
+                Alarms.remind(c);
+            }
             return;
         }
         if (p.getBoolean(Store.ALONE, false)) return;
@@ -91,7 +94,7 @@ public final class SyncJob extends JobService {
         JSONArray fresh = Net.syncAll(c, mine);
         if (fresh == null && Nearby.refind(c, false).has("server")) fresh = Net.syncAll(c, mine);
         if (fresh == null) return false;
-        Store.saveTasks(c, Brief.merge(Store.loadTasks(c), fresh).toString());
+        Store.mergeTasks(c, fresh);
         return true;
     }
 }

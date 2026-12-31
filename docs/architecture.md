@@ -47,6 +47,7 @@ One task:
   "due": "2026-12-16",
   "time": "11:00",
   "priority": "normal",
+  "repeat": null,
   "status": "todo",
   "startedAt": null,
   "doneAt": null,
@@ -63,6 +64,7 @@ One task:
 | `due`, `time` | Local date `YYYY-MM-DD` and time `HH:MM`, or `null` |
 | `priority` | `normal` or `high` |
 | `status` | `todo`, `doing` (in progress) or `done` |
+| `repeat` | `null`, or the rule: `2d` every 2 days, `1w` weekly, `w135` on Mon, Wed and Fri (0 is Sunday), `1m31` monthly on the 31st or the last day, `1y29` yearly. The device that finishes the task adds the next one, with the id `<first id>~<YYYYMMDD>`, so two devices make the same task. `tests/repeat.json` holds the shared test cases. |
 | `startedAt`, `doneAt` | Epoch milliseconds, set when started / finished |
 | `updatedAt` | Epoch milliseconds of the last change, in hub-adjusted time. Drives conflict resolution. |
 | `deleted` | Tombstone: deleted tasks are kept with `deleted: true` so the deletion syncs everywhere |

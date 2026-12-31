@@ -3,6 +3,19 @@
 All notable changes to TaskBridge are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.5.0 - 2027-01-01
+
+Reminders, repeating tasks and sharing. Update the PC first: an older PC part drops the repeat.
+
+### Added
+- **Reminders on the phone (Android app).** A task with a time rings at that time, without the PC, ntfy or internet. **Done** finishes it and **In 10 minutes** brings the reminder back, both without opening the app. Settings turns them off for this phone.
+- **Repeating tasks.** "Gym every Monday at 7am", "pay rent on the 5th of every month", or *Repeats* in the edit window. Finishing one brings the next by itself, on the phone, on the PC and on String Wall. Finished on two devices, it still brings only one.
+- **Share into Task String (Android app).** Share a message, link or page from another app. You see the task first; a day and time in the message are picked up, and the whole text or link goes into the notes.
+- Links in the notes can be opened from the edit window.
+
+### Changed
+- A task has one more field, `repeat` (see [architecture](docs/architecture.md)).
+
 ## 1.4.0 - 2026-12-31
 
 Voice notes that stay on the phone (Android app). The PC does not need this version.

@@ -14,7 +14,7 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- The morning brief at the exact minute (see Alarms.setOnTime). USE_EXACT_ALARM: Android 13+,
+    <!-- The morning brief and the reminders at the exact minute (see Alarms.setOnTime). USE_EXACT_ALARM: Android 13+,
          granted at install; SCHEDULE_EXACT_ALARM: Android 12, granted by default. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
@@ -48,6 +48,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+            <!-- Share in another app: the text or link becomes a task -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
             <!-- taskbridge://pair?host=...&port=...&http=...&key=...&fp=...  (from the PC's setup page) -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -57,7 +63,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Morning brief, midnight widget refresh, and re-scheduling after reboot / update / clock change -->
+        <!-- Morning brief, reminders and their buttons, midnight widget refresh, and re-scheduling after reboot / update / clock change -->
         <receiver android:name=".BriefReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

@@ -51,7 +51,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import nearby
 import winui
 
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 HUB_DIR = os.path.dirname(os.path.abspath(__file__))
 APP_DIR = os.path.dirname(HUB_DIR)          # project root: hub/, web/, data/, python/
 WEB_DIR = os.path.join(APP_DIR, "web")
@@ -210,6 +210,7 @@ def update_state(fn):
 
 DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 TIME_RE = re.compile(r"\d{2}:\d{2}")
+REPEAT_RE = re.compile(r"w[0-6]{1,7}|[1-9][0-9]?(?:[dw]|[my](?:[1-9]|[12][0-9]|3[01])?)")  # see web/parser.js
 
 
 def clean_task(t):
@@ -232,12 +233,14 @@ def clean_task(t):
         return None
     due = t.get("due")
     tm = t.get("time")
+    rep = t.get("repeat")
     return {
         "id": tid,
         "title": s(t.get("title"), 500),
         "notes": s(t.get("notes"), 5000),
         "due": due if isinstance(due, str) and DATE_RE.fullmatch(due) else None,
         "time": tm if isinstance(tm, str) and TIME_RE.fullmatch(tm) else None,
+        "repeat": rep if isinstance(rep, str) and REPEAT_RE.fullmatch(rep) else None,
         "priority": "high" if t.get("priority") == "high" else "normal",
         "status": t.get("status") if t.get("status") in ("todo", "doing", "done") else "todo",
         "startedAt": num(t.get("startedAt")),

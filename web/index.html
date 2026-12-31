@@ -93,7 +93,7 @@
       <p id="v-hint" class="muted">Say it the way you would tell a person: “Call the bank tomorrow at 11 am”.</p>
       <p id="v-live" class="v-live" aria-live="polite" hidden></p>
       <label class="field" id="v-edit" hidden>
-        <span>What I heard</span>
+        <span id="v-label">What I heard</span>
         <textarea id="v-text" rows="3" maxlength="5000"></textarea>
       </label>
       <div id="v-preview" class="preview"></div>
@@ -121,6 +121,7 @@
         <span>Notes</span>
         <textarea id="e-notes" rows="3" maxlength="5000" placeholder="Optional"></textarea>
       </label>
+      <p id="e-links" class="links" hidden></p>
       <div class="field-row">
         <label class="field">
           <span>Date</span>
@@ -131,6 +132,10 @@
           <input id="e-time" type="time">
         </label>
       </div>
+      <label class="field">
+        <span>Repeats</span>
+        <select id="e-repeat"></select>
+      </label>
       <div class="field">
         <span>Priority</span>
         <div class="seg" id="e-priority">
@@ -243,6 +248,8 @@
         <p class="muted small" id="s-voice-note"></p>
         <label class="toggle" id="n-brief-row" hidden><input type="checkbox" id="n-brief"> Morning brief as a
           notification on this phone (at the brief time above)</label>
+        <label class="toggle" id="n-remind-row" hidden><input type="checkbox" id="n-remind"> Remind me on this phone when
+          a task's time comes (works without the PC)</label>
         <div class="row">
           <button id="s-export" class="btn ghost" type="button">Export tasks (JSON)</button>
         </div>

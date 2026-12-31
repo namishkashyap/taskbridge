@@ -121,12 +121,13 @@ final class Bridge {
         pool.execute(new Runnable() {
             @Override
             public void run() {
-                Store.saveTasks(activity, tasksJson == null ? "[]" : tasksJson);
+                Store.saveFromPage(activity, tasksJson == null ? "[]" : tasksJson);
                 SharedPreferences.Editor ed = Store.prefs(activity).edit();
                 if (server != null && !server.isEmpty()) ed.putString(Store.SERVER, server);
                 if (key != null && !key.isEmpty()) ed.putString(Store.KEY, key);
                 ed.apply();
                 TodayWidget.updateAll(activity);
+                Alarms.remind(activity);
             }
         });
     }
@@ -157,6 +158,25 @@ final class Bridge {
                 activity.askNotificationPermission(true);
             }
         });
+    }
+
+    /** "Remind me on this phone when a task's time comes" in Settings. */
+    @JavascriptInterface
+    public void setRemind(boolean on) {
+        Store.prefs(activity).edit().putBoolean(Store.REMIND, on).commit();
+        Alarms.remind(activity);
+        if (on) activity.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                activity.askNotificationPermission(true);
+            }
+        });
+    }
+
+    /** Tasks changed from a notification that the page does not have yet. */
+    @JavascriptInterface
+    public String changes() {
+        return Store.changes(activity).toString();
     }
 
     @JavascriptInterface

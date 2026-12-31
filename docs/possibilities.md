@@ -75,7 +75,7 @@ Built with Flutter, React Native, or Kotlin + Swift.
 | **"Read my day" button** | The phone reads your day out loud | Nothing | ✅ built |
 | **Notification at 10:00 from the Android app** | "Good morning · your tasks for today" with the list; tapping it opens the app | The TaskBridge Android app | ✅ built (1.1.0) |
 | **Push notification at 10:00 via ntfy** | Same, for iPhone or while away from home | Free **ntfy** app on the phone, internet on the PC (or run your own ntfy server at home) | ✅ built (optional) |
-| **Reminder when a task's time comes** | "Call bank – 11:00" notification | Same as above | ✅ built (optional) |
+| **Reminder when a task's time comes** | "Call bank – 11:00" notification, with **Done** and **In 10 minutes** | The Android app (1.5.0), or ntfy as above | ✅ built |
 | **Phone automation opens the app at 10:00** | iPhone: Shortcuts → Automation → Time of Day → Open App. Android: Modes & Routines (Samsung), MacroDroid, or Tasker | Nothing extra | Works today (set up on the phone) |
 | **Home-screen widget** | Always visible, no tap | The TaskBridge Android app | ✅ built for Android (1.1.0); iPhone would need a native app |
 

@@ -1,7 +1,7 @@
 /* Task String service worker: lets the app open with no connection to the PC.
  * App files are served from the cache first (instant, works offline) and refreshed
  * in the background. Sync calls (/api/...) always go to the network. */
-const CACHE = 'taskbridge-v1.4.0';
+const CACHE = 'taskbridge-v1.5.0';
 const SHELL = [
   '/', '/style.css', '/app.js', '/parser.js', '/voice.js', '/vendor/qrcode.js',
   '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png',

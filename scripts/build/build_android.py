@@ -153,7 +153,7 @@ def compile_tests(out):
     jar = org_json()
     src = os.path.join(ANDROID, "src", "app", "taskbridge", "android")
     tests = os.path.join(ROOT, "tests", "android")
-    files = [os.path.join(src, f + ".java") for f in ("Brief", "Net", "Store", "Finder", "PairSession", "Nearby")]
+    files = [os.path.join(src, f + ".java") for f in ("Brief", "Net", "Store", "Finder", "PairSession", "Nearby", "Repeat", "Reminders")]
     files += [os.path.join(tests, f) for f in sorted(os.listdir(tests)) if f.endswith(".java")]
     # android.jar only satisfies the compiler; the tested methods do not touch Android.
     run([tool("javac"), "-encoding", "UTF-8", "-cp", os.pathsep.join([jar, PLATFORM_JAR]), "-d", out] + files)
@@ -164,11 +164,12 @@ def test():
     """Run the app's logic tests on this JVM. (tests/nearby_live.py runs the ones that need a hub.)"""
     with tempfile.TemporaryDirectory() as out:
         cp = compile_tests(out)
-        r = subprocess.run(["java", "-cp", cp, "app.taskbridge.android.BriefTest"],
-                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-        print("\n".join(l for l in r.stdout.splitlines() if not l.startswith("Picked up ")))
-        if r.returncode != 0:
-            sys.exit(1)
+        for name in ("BriefTest", "ReminderTest"):
+            r = subprocess.run(["java", "-cp", cp, "app.taskbridge.android." + name, os.path.join(ROOT, "tests", "repeat.json")],
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            print("\n".join(l for l in r.stdout.splitlines() if not l.startswith("Picked up ")))
+            if r.returncode != 0:
+                sys.exit(1)
 
 
 def main():

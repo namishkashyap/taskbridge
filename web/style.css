@@ -327,6 +327,9 @@ dialog.sheet form, .sheet-inner { padding: 8px 18px calc(18px + env(safe-area-in
 }
 .field textarea { resize: vertical; }
 .field input:focus, .field textarea:focus, .field select:focus, .pair-card input:focus { outline: none; border-color: var(--accent); }
+.links { display: flex; flex-wrap: wrap; gap: 0 16px; margin: -8px 0 0; }
+.links a { padding: 8px 0; color: var(--accent); font-size: 14px; font-weight: 600; }
+.links[hidden] { display: none; }
 .field-row { display: flex; gap: 12px; flex-wrap: wrap; }
 .field-row .field { min-width: 180px; }
 .seg { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
