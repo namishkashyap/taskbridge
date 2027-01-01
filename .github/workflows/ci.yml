@@ -45,16 +45,18 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
+      - name: The app                      # first, while the Mac has no data of Task String
+        run: python tests/mac_update.py picture
       - uses: actions/setup-node@v4
+        if: ${{ !cancelled() }}
         with:
           node-version: 22
       - name: Parser, voice and look tests
+        if: ${{ !cancelled() }}
         run: node tests/parser.test.js && node tests/voice.test.js && node tests/look.test.js
       - name: Hub tests
-        run: python -m unittest discover -s tests -v
-      - name: The app
         if: ${{ !cancelled() }}
-        run: python tests/mac_update.py picture
+        run: python -m unittest discover -s tests -v
       - uses: actions/upload-artifact@v4
         if: always()
         with:

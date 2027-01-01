@@ -403,7 +403,8 @@ def local_ips():
         except OSError:
             pass
     try:
-        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+        # A Mac may take 5 seconds to look up its own name, so there the routes above have to do.
+        for info in [] if sys.platform == "darwin" else socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
             add(info[4][0])
     except OSError:
         pass
