@@ -4,12 +4,14 @@ Build the Windows installer: dist/TaskBridge-Setup-<version>.exe
 
   python3 scripts/build/build_windows.py            launcher + installer (includes the Android APK if it is built)
   python3 scripts/build/build_windows.py --no-apk   leave the APK out
+  python3 scripts/build/build_windows.py --python-dir <folder>   take the Windows Python from a folder, without a download
 
 Needs (Ubuntu/Debian):  sudo apt-get install nsis gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64
 On Windows, install NSIS and MinGW-w64 (e.g. from MSYS2) and run the same command with python.
 
 What goes in (installed to %LOCALAPPDATA%\\Programs\\TaskBridge):
   TaskBridge.exe        small launcher (packaging/windows/launcher.c), starts the hub without a console window
+  app\\                 the Windows app (desktop/Windows; built on Windows with the .NET 10 SDK, else left out)
   hub\\, web\\, docs\\     the app
   python\\               Python for Windows from the official NuGet package (pinned SHA-256, see build_release.py)
   android\\TaskBridge.apk the Android app, offered to phones by the PC's setup page (build it first with build_android.py)
@@ -28,6 +30,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 PKG = os.path.join(ROOT, "packaging", "windows")
 sys.path.insert(0, HERE)
+import build_desktop  # noqa: E402
 import build_release as R  # noqa: E402  (shares the version, file list rules and the pinned Python)
 
 APP_ITEMS = ["hub", "web", "docs", "README.md", "LICENSE", "CHANGELOG.md", "THIRD_PARTY_NOTICES.md"]
@@ -36,6 +39,11 @@ TOOLS = {"cc": "x86_64-w64-mingw32-gcc", "windres": "x86_64-w64-mingw32-windres"
 
 def tool(name):
     path = shutil.which(TOOLS[name])
+    if not path and name == "windres" and os.name == "nt":      # some MinGW builds (WinLibs) have only the short name
+        path = shutil.which("windres")
+    nsis = r"C:\Program Files (x86)\NSIS\makensis.exe"
+    if not path and name == "makensis" and os.path.isfile(nsis):
+        path = nsis
     if not path:
         sys.exit("Missing %s. See the top of this script for what to install." % TOOLS[name])
     return path
@@ -56,6 +64,13 @@ def copy_app(stage):
             shutil.copytree(src, dst, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store", "Thumbs.db"))
         else:
             shutil.copyfile(src, dst)
+
+
+def copy_python_dir(stage, src):
+    shutil.copytree(src, os.path.join(stage, "python"), ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    if not os.path.isfile(os.path.join(stage, "python", "pythonw.exe")):
+        sys.exit("No pythonw.exe in " + src)
+    return sum(len(f) for _, _, f in os.walk(os.path.join(stage, "python")))
 
 
 def copy_python(stage, nupkg):
@@ -107,6 +122,7 @@ def main():
     ap = argparse.ArgumentParser(description="Build the TaskBridge Windows installer")
     ap.add_argument("--no-apk", action="store_true", help="do not include the Android app")
     ap.add_argument("--python", default=R.DEFAULT_PYTHON, help="Windows Python version (default %(default)s)")
+    ap.add_argument("--python-dir", help="a folder with Windows Python, in place of the download")
     ap.add_argument("--out", default=os.path.join(ROOT, "dist"), help="output folder (default dist/)")
     a = ap.parse_args()
     for t in TOOLS:
@@ -120,7 +136,14 @@ def main():
     os.makedirs(stage)
 
     copy_app(stage)
-    n = copy_python(stage, R.fetch_python(a.python, os.path.join(a.out, ".cache")))
+    if a.python_dir:
+        n = copy_python_dir(stage, a.python_dir)
+    else:
+        n = copy_python(stage, R.fetch_python(a.python, os.path.join(a.out, ".cache")))
+    if os.name == "nt" and shutil.which("dotnet"):
+        build_desktop.build_windows_app(os.path.join(stage, "app"))
+    else:
+        print("Note: the Windows app is left out (it needs Windows and the .NET SDK); Task String opens as a page.")
     shutil.copyfile(build_launcher(work, version), os.path.join(stage, "TaskBridge.exe"))
     with open(os.path.join(stage, "installed"), "w", newline="\r\n") as f:
         f.write("This copy of TaskBridge was installed by the Windows installer.\n"
@@ -135,10 +158,10 @@ def main():
     out = os.path.join(a.out, "TaskBridge-Setup-%s.exe" % version)
     run([tool("makensis"), "-V2", "-INPUTCHARSET", "UTF8",
          "-DVERSION=" + version, "-DVERSION4=" + ".".join(nums + ["0"]),
-         "-DSRC=" + stage, "-DPKGDIR=" + PKG, "-DOUTFILE=" + out, os.path.join(PKG, "installer.nsi")])
+         "-DSRC=" + stage, "-DPKGDIR=" + PKG, "-DOUTFILE=" + out] + (["-DX86"] if os.name == "nt" else []) + [os.path.join(PKG, "installer.nsi")])
     shutil.rmtree(work, ignore_errors=True)
     print("Built %s (%.1f MB, Python %s with %d files%s)" % (
-        out, os.path.getsize(out) / 1e6, a.python, n, ", Android app included" if apk else ""))
+        out, os.path.getsize(out) / 1e6, a.python if not a.python_dir else "from a folder", n, ", Android app included" if apk else ""))
 
 
 if __name__ == "__main__":

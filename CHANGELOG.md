@@ -3,6 +3,18 @@
 All notable changes to TaskBridge are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.7.0 - 2027-01-01
+
+Task String is a real Windows app now, and there is one for the Mac. The phone stays as it is.
+
+### Added
+- **Windows app** (WinUI 3, Fluent): Today, Calendar, All tasks, Done, search, devices and settings, in light and dark, with your Windows colour, String red or the colour of String Wall. It works by keyboard and with a screen reader, and keeps working while the sync part is off. Settings → **Open Task String as** brings the page back; the designs and 74 themes are still there.
+- **Mac app** for Apple silicon and Intel, with its own sync part, so that a Mac needs no Python. It waits in the menu bar. Not tried on a real Mac yet.
+- `tests/hubs.py` checks that the Mac's sync part answers exactly as the PC's.
+
+### Changed
+- The Windows installer is larger (about 90 MB), because the app brings all it needs.
+
 ## 1.6.0 - 2027-01-01
 
 A new logo and a new app to go with it: five designs, the themes of String Wall, a calendar, and devices that hear from each other at once. Update the PC first; an app of 1.6.0 works with an older PC, without the new connection features.

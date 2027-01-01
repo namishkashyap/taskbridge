@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="TaskString.Pages.CalendarPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:TaskString">
+    <Grid x:Name="Root" ColumnSpacing="24" Padding="32,24,0,0" SizeChanged="OnSize">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition x:Name="Side" Width="320" /></Grid.ColumnDefinitions>
+        <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition x:Name="Under" Height="0" /></Grid.RowDefinitions>
+        <Grid x:Name="Month" RowSpacing="8">
+            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+            <Grid ColumnSpacing="4">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <TextBlock x:Name="Head" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" TextTrimming="CharacterEllipsis" />
+                <Button Grid.Column="1" Content="Today" Click="OnToday" />
+                <Button Grid.Column="2" Style="{StaticResource IconButton}" Click="OnBefore" AutomationProperties.Name="Month before" ToolTipService.ToolTip="Month before"><FontIcon Glyph="&#xE76B;" FontSize="14" /></Button>
+                <Button Grid.Column="3" Style="{StaticResource IconButton}" Click="OnNext" AutomationProperties.Name="Next month" ToolTipService.ToolTip="Next month"><FontIcon Glyph="&#xE76C;" FontSize="14" /></Button>
+            </Grid>
+            <Grid x:Name="Names" Grid.Row="1" ColumnSpacing="4" />
+            <Grid x:Name="Days" Grid.Row="2" ColumnSpacing="4" RowSpacing="4" />
+        </Grid>
+        <Grid x:Name="DayPart" Grid.Column="1">
+            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+            <TextBlock x:Name="DayHead" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" TextWrapping="Wrap" Margin="0,4,32,0" />
+            <local:TaskList x:Name="List" Grid.Row="1" Inset="0,0,32,24" />
+            <TextBlock x:Name="Free" Grid.Row="1" Text="Nothing on this day. A task you write below goes here." TextWrapping="Wrap" Margin="0,12,32,0" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        </Grid>
+    </Grid>
+</UserControl>

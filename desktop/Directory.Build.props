@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <!-- Keep in step with VERSION in hub/server.py; tests/hubs.py checks it. -->
+    <Version>1.7.0</Version>
+  </PropertyGroup>
+</Project>

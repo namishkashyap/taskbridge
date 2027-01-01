@@ -4,7 +4,8 @@
 const { spawn } = require('child_process');
 const fs = require('fs'), os = require('os'), path = require('path');
 const root = path.join(__dirname, '..'), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'taskstring-'));
-const PORT = 18785, CDP = 18787, SHOTS = process.env.SHOTS;
+let PORT, CDP;      // free ones, so that a page left open by an earlier run does not join in
+const SHOTS = process.env.SHOTS;
 const chrome = process.env.CHROME || ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'].find((p) => fs.existsSync(p));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let good = 0, bad = 0;
@@ -50,7 +51,9 @@ const LAYOUT = `(() => {
 })()`;
 
 (async () => {
-  fs.writeFileSync(path.join(tmp, 'config.json'), JSON.stringify({ httpPort: PORT, httpsPort: PORT + 1 }));
+  const free = () => new Promise((r) => { const s = require('net').createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
+  PORT = await free(); CDP = await free(); const TLS = await free();
+  fs.writeFileSync(path.join(tmp, 'config.json'), JSON.stringify({ httpPort: PORT, httpsPort: TLS }));
   const hub = spawn(process.platform === 'win32' ? 'py' : 'python3', [path.join(root, 'hub', 'server.py'), '--no-open'], { env: Object.assign({}, process.env, { TASKBRIDGE_DATA: tmp }), stdio: 'ignore' });
   const browser = spawn(chrome, ['--headless=new', '--disable-gpu', '--no-first-run', `--remote-debugging-port=${CDP}`, `--user-data-dir=${path.join(tmp, 'chrome')}`, 'about:blank'], { stdio: 'ignore' });
   const until = async (url) => { for (let i = 0; i < 150; i++) { try { await fetch(url); return; } catch (e) { await wait(100); } } throw new Error('no answer from ' + url); };
@@ -130,7 +133,7 @@ const LAYOUT = `(() => {
     const hour = await pc.js("document.querySelector('[data-hour]').dataset.hour");
     await pc.js(say('By the hour')); await wait(700);
     const h = await stored('By the hour') || {};
-    ok(h.due === day(0) && h.time === hour, 'goes to the tapped hour: ' + h.due + ' ' + h.time);
+    ok(h.due === day(0) && h.time === hour, 'goes to the tapped hour ' + hour + ': ' + h.due + ' ' + h.time);
     ok(await pc.js("!document.querySelector('#preview [data-slot]')"), 'the hour is used once');
     await pc.js("document.querySelector('[data-all-today]').click(); 1"); await wait(700);
     ok((await stored('Send the invoice')).due === day(0), 'all overdue tasks to today');

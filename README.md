@@ -41,12 +41,9 @@
 
 **iPhone:** on the PC, open **Settings** → **Connect your phone**, scan the QR code and follow the three steps on the page (it ends up as a Home Screen app).
 
-**macOS / Linux:** install Python 3.8+, unzip `TaskBridge-<version>.zip`, then run:
+**Mac (macOS 14 or newer):** unzip `Task-String-<version>-Mac-Apple-silicon.zip` (M1 and later) or `...-Mac-Intel.zip` and follow `Read me first.txt`: move the app to Applications and run one line in Terminal, because the app is not registered with Apple. This app has not been run on a real Mac yet.
 
-```bash
-bash scripts/macos/install.sh     # macOS
-bash scripts/linux/install.sh     # Linux
-```
+**Linux:** install Python 3.8+, unzip `TaskBridge-<version>.zip`, then run `bash scripts/linux/install.sh`.
 
 Full instructions: **[docs/getting-started.md](docs/getting-started.md)**.
 
@@ -55,7 +52,7 @@ Just trying it from source? `python3 hub/server.py --open`.
 ## How it works
 
 ```
-   PC (browser window)                       Phone (Android app / iPhone home-screen app)
+   PC (Windows or Mac app)                   Phone (Android app / iPhone home-screen app)
    ┌───────────────────┐                     ┌───────────────────┐
    │ TaskBridge app    │                     │ TaskBridge app    │
    │ own copy of tasks │                     │ own copy of tasks │
@@ -75,6 +72,7 @@ Each device saves changes locally first and syncs with the hub right after a cha
 taskbridge/
 ├── hub/server.py            the hub: sync server, HTTPS, auto-open, morning brief (Python 3.8+, stdlib only)
 ├── web/                     the app (same code on PC, phone browser and inside the Android app)
+├── desktop/                 the Windows app (WinUI 3), the Mac app (Avalonia) and what they share (C#)
 ├── brand/                   logos and the brand guideline
 ├── android/                 Android app: WebView shell, native bridge, widget, morning-brief alarm (Java, no Gradle)
 ├── packaging/windows/       Windows installer (NSIS) and the TaskBridge.exe launcher (C)
@@ -82,7 +80,8 @@ taskbridge/
 │   ├── windows/             install.ps1 / uninstall.ps1 for the zip download
 │   ├── macos/install.sh     LaunchAgent
 │   ├── linux/install.sh     XDG autostart + app-menu entry
-│   └── build/               build_android.py (APK), build_windows.py (installer), build_release.py (zips)
+│   └── build/               build_android.py (APK), build_windows.py (installer),
+│                            build_desktop.py (Mac app), build_release.py (zips)
 ├── tests/                   parser (Node), hub (Python), Android logic (Java), end-to-end (Playwright)
 ├── docs/                    documentation
 ├── Install on Windows.bat   setup for the zip download
@@ -110,6 +109,8 @@ taskbridge/
 
 ```bash
 node tests/parser.test.js                    # voice/typing parser (40 phrases)
+dotnet run --project desktop/Tests           # the same phrases and the sync, in the desktop apps
+python3 tests/hubs.py                        # the Mac app's hub answers as hub/server.py does
 node tests/voice.test.js                     # spoken notes to tasks
 python3 -m unittest discover -s tests -v     # hub: sync rules, auth, rate limit, input cleaning, paths, shutdown
 python3 scripts/build/build_android.py --test  # Android app logic on the JVM (brief, merge, alarm time, address check)
@@ -118,7 +119,7 @@ npm install && npm run test:e2e              # PC + phone browsers, and the Andr
 
 ## Status
 
-Version **1.5.0**. Tested automatically: unit tests on Linux, Windows and macOS in CI; end-to-end tests in Chromium (PC, phone browser, and the Android app's page with its bridge); the Windows installer and the hub on the bundled Windows Python under Wine (install, update while running, start, stop, uninstall). The Android app was tested by hand on Android 9 (Android-x86 in an emulator) against a real hub: download from the setup page, install, pairing link, sync both ways, voice input, widget, morning notification, restart, and app update. Version 1.4.0 was tested by hand on a Pixel 7a (Android 17) with a Windows 11 PC: install, update, Connect on both, a spoken task to the PC, a change and a deletion back. The end-to-end tests were not run again for 1.4.0 and 1.5.0; the page of 1.5.0 was checked in Chrome, and its reminders and sharing by hand on Android 15 (emulator). See [CHANGELOG.md](CHANGELOG.md).
+Version **1.7.0**. New in 1.7.0: the Windows app was driven by hand-written UI checks on Windows 11; the Mac app was driven the same way on Windows, built for both kinds of Mac, and not yet run on a Mac. Before that: Tested automatically: unit tests on Linux, Windows and macOS in CI; end-to-end tests in Chromium (PC, phone browser, and the Android app's page with its bridge); the Windows installer and the hub on the bundled Windows Python under Wine (install, update while running, start, stop, uninstall). The Android app was tested by hand on Android 9 (Android-x86 in an emulator) against a real hub: download from the setup page, install, pairing link, sync both ways, voice input, widget, morning notification, restart, and app update. Version 1.4.0 was tested by hand on a Pixel 7a (Android 17) with a Windows 11 PC: install, update, Connect on both, a spoken task to the PC, a change and a deletion back. The end-to-end tests were not run again for 1.4.0 and 1.5.0; the page of 1.5.0 was checked in Chrome, and its reminders and sharing by hand on Android 15 (emulator). See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

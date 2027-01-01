@@ -9,9 +9,10 @@
 | Playwright + Chromium | see `package.json` | End-to-end tests only |
 | JDK | 8+ (tested with 21) | Android app: building it and its logic tests |
 | Android build tools | Ubuntu/Debian: `sudo apt-get install android-sdk-platform-23 aapt dalvik-exchange zipalign apksigner` | Android app |
+| .NET SDK | 10 | The desktop apps: the Windows app builds on Windows, the Mac app anywhere |
 | NSIS 3 + MinGW-w64 | Ubuntu/Debian: `sudo apt-get install nsis gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64` | Windows installer and launcher |
 
-No build step for the app itself: the hub is one Python file, and the app is plain HTML, CSS and JavaScript (no framework, no bundler). Only the Android app and the Windows installer are built.
+No build step for the app itself: the hub is one Python file, and the app is plain HTML, CSS and JavaScript (no framework, no bundler). Only the Android app, the desktop apps and the Windows installer are built.
 
 ## Run from source
 
@@ -34,6 +35,7 @@ TASKBRIDGE_DATA=/tmp/tb-dev python3 hub/server.py
 
 ```
 hub/server.py                 hub (sync API, static files, HTTPS + certificate authority, auto-open, brief)
+desktop/                      Windows and Mac apps (see "The desktop apps" in architecture.md)
 hub/nearby.py                 finding phones (UDP) and pairing by pressing Connect on both
 hub/winui.py                  Windows: icon near the clock, notifications, firewall check and rule
 web/
@@ -101,6 +103,9 @@ npm test                                   # parser + hub tests (same as the two
 node tests/parser.test.js
 python3 -m unittest discover -s tests -v
 
+dotnet run --project desktop/Tests         # desktop apps: phrases, lists, repeats, two apps and a hub; -- <command> tries another hub
+python3 tests/hubs.py                      # both hubs answer alike (needs the .NET SDK)
+
 python3 scripts/build/build_android.py --test   # Android app logic (downloads org.json once, SHA-256 pinned)
 python3 tests/nearby_live.py                    # the app's discovery and pairing code against a real hub
 
@@ -142,6 +147,7 @@ QEMU's user network answers the app's broadcast from `127.0.0.1`, which Android 
 # On Windows, set ANDROID_SDK_ROOT to an Android SDK with build-tools and a platform
 python3 scripts/build/build_android.py              # 1. the APK (first: makes the signing key)
 python3 scripts/build/build_windows.py              # 2. the Windows installer (includes the APK)
+python3 scripts/build/build_desktop.py mac          #    the Mac app, for both kinds of Mac
 python3 scripts/build/build_release.py              # 3. the zips (include the APK)
 ```
 
@@ -150,7 +156,8 @@ or `npm run build:all`.
 | Output | Contents |
 |---|---|
 | `dist/TaskBridge-<version>.apk` | The Android app. minSdk 23 (Android 6), targetSdk 34. Also copied into the installer and the zips, so the PC can offer it to phones at `/TaskBridge.apk`. |
-| `dist/TaskBridge-Setup-<version>.exe` | Windows installer: `TaskBridge.exe`, `hub\`, `web\`, `docs\`, `python\`, `android\TaskBridge.apk`, and the `installed` marker (data goes to `%APPDATA%\TaskBridge`). |
+| `dist/TaskBridge-Setup-<version>.exe` | Windows installer: `TaskBridge.exe`, `app\` (the Windows app), `hub\`, `web\`, `docs\`, `python\`, `android\TaskBridge.apk`, and the `installed` marker (data goes to `%APPDATA%\TaskBridge`). |
+| `dist/Task-String-<version>-Mac-….zip` | `Task String.app` for Apple silicon or Intel. Signed only ad hoc, so macOS asks; to avoid that, sign and notarize it with an Apple developer account. |
 | `dist/TaskBridge-<version>.zip` | App, scripts, docs. Needs Python 3.8+ installed. |
 | `dist/TaskBridge-<version>-Windows.zip` | The same plus `python/`: the official Windows Python from the NuGet `python` package (published by the Python Software Foundation), trimmed of pip, headers and import libraries. |
 

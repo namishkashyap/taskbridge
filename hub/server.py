@@ -51,7 +51,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import nearby
 import winui
 
-VERSION = "1.6.0"
+VERSION = "1.7.0"
 HUB_DIR = os.path.dirname(os.path.abspath(__file__))
 APP_DIR = os.path.dirname(HUB_DIR)          # project root: hub/, web/, data/, python/
 WEB_DIR = os.path.join(APP_DIR, "web")
@@ -142,7 +142,8 @@ DEFAULT_CONFIG = {
     "httpsPort": 8766,
     "discoveryPort": nearby.PORT,   # UDP; phones find this PC through it (0 = off)
     "openOnSignIn": "daily",        # daily | always | never
-    "appWindow": True,              # open as an app window (Chrome/Edge) instead of a tab
+    "openAs": "app",                # app = the Windows or Mac app, page = the page in a browser
+    "appWindow": True,              # open that page as an app window (Chrome/Edge) instead of a tab
     "digestEnabled": True,
     "digestTime": "10:00",
     "openDashboardAtDigest": False,
@@ -175,6 +176,7 @@ def save_config():
 
 PUBLIC_CONFIG_FIELDS = {
     "openOnSignIn": lambda v: v if v in ("daily", "always", "never") else None,
+    "openAs": lambda v: v if v in ("app", "page") else None,
     "appWindow": lambda v: bool(v),
     "digestEnabled": lambda v: bool(v),
     "digestTime": lambda v: v if isinstance(v, str) and re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v) else None,
@@ -774,8 +776,23 @@ def _detach_kwargs():
     return {"start_new_session": True}
 
 
+def native_app():
+    """The Windows app (desktop/Windows), when this copy of Task String has it."""
+    exe = os.path.join(APP_DIR, "app", "Task String.exe")
+    return exe if os.name == "nt" and os.path.isfile(exe) else None
+
+
 def open_dashboard():
     url = local_url()
+    app = native_app() if CFG.get("openAs", "app") == "app" else None
+    if app:
+        try:    # it shows its window if it is open already
+            subprocess.Popen([app, "--hub", url], cwd=os.path.dirname(app), stdin=subprocess.DEVNULL,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True, **_detach_kwargs())
+            logging.info("Opened the Windows app")
+            return
+        except OSError:
+            logging.exception("The Windows app did not start; opening the page")
     exe = find_app_browser() if CFG.get("appWindow", True) else None
     if exe:
         try:

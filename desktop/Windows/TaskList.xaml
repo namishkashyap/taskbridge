@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="TaskString.TaskList"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:TaskString"
+    xmlns:core="using:TaskString.Core">
+    <UserControl.Resources>
+        <DataTemplate x:Key="TitleLine" x:DataType="core:TitleRow">
+            <Grid Margin="0,16,0,8" ColumnSpacing="8">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <TextBlock Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="{x:Bind Count}" Style="{StaticResource Quiet}" VerticalAlignment="Center" />
+                <HyperlinkButton Grid.Column="2" Content="Move all to today" Visibility="{x:Bind Late}" Click="OnAllToday" Padding="8,4" />
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="TaskLine" x:DataType="core:TaskRow">
+            <Grid Margin="0,0,0,4" Padding="12,8,8,8" MinHeight="52" ColumnSpacing="8" CornerRadius="{StaticResource ControlCornerRadius}"
+                  Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+                  ContextRequested="OnContext">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <local:Tick Style="{StaticResource DefaultCheckBoxStyle}" MinWidth="0" Padding="0" Width="28" IsChecked="{x:Bind Done, Mode=OneTime}" IsEnabled="{x:Bind CanTick}" Ticked="OnTick"
+                          AutomationProperties.Name="{x:Bind TickName}" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4" Opacity="{x:Bind Ink}">
+                    <TextBlock Text="{x:Bind Title}" TextWrapping="Wrap" TextDecorations="{x:Bind local:RowChooser.Strike(Done)}" FontWeight="{x:Bind local:RowChooser.Weight(CanPause)}" />
+                    <local:Flow Visibility="{x:Bind HasMeta}">
+                        <TextBlock Text="{x:Bind Doing}" Visibility="{x:Bind HasDoing}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                        <TextBlock Text="{x:Bind When}" Visibility="{x:Bind HasWhen}" Style="{StaticResource Quiet}" />
+                        <TextBlock Text="{x:Bind When}" Visibility="{x:Bind HasLate}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
+                        <StackPanel Orientation="Horizontal" Spacing="4" Visibility="{x:Bind HasRepeat}">
+                            <FontIcon Glyph="&#xE8EE;" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <TextBlock Text="{x:Bind Repeat}" Style="{StaticResource Quiet}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="4" Visibility="{x:Bind HasHigh}">
+                            <FontIcon Glyph="&#xE7C1;" FontSize="12" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                            <TextBlock Text="High priority" Style="{StaticResource Quiet}" />
+                        </StackPanel>
+                        <FontIcon Glyph="&#xE70B;" FontSize="12" Visibility="{x:Bind HasNotes}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.Name="Has notes" ToolTipService.ToolTip="Has notes" />
+                        <TextBlock Text="{x:Bind Finished}" Visibility="{x:Bind HasFinished}" Style="{StaticResource Quiet}" />
+                    </local:Flow>
+                </StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource IconButton}" Visibility="{x:Bind CanStart}" Click="OnStart" AutomationProperties.Name="{x:Bind StartName}" ToolTipService.ToolTip="Start">
+                        <FontIcon Glyph="&#xE768;" FontSize="16" />
+                    </Button>
+                    <Button Style="{StaticResource IconButton}" Visibility="{x:Bind CanPause}" Click="OnPause" AutomationProperties.Name="{x:Bind PauseName}" ToolTipService.ToolTip="Pause">
+                        <FontIcon Glyph="&#xE769;" FontSize="16" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+        <local:RowChooser x:Key="Chooser" Title="{StaticResource TitleLine}" Task="{StaticResource TaskLine}" />
+    </UserControl.Resources>
+    <ListView x:Name="View" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnOpen" KeyDown="OnKey" ItemTemplateSelector="{StaticResource Chooser}"
+              ContainerContentChanging="OnContainer" AutomationProperties.Name="Tasks">
+        <ListView.ItemContainerStyle>
+            <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="Margin" Value="0" />
+                <Setter Property="MinHeight" Value="0" />
+                <Setter Property="Background" Value="Transparent" />
+            </Style>
+        </ListView.ItemContainerStyle>
+    </ListView>
+</UserControl>

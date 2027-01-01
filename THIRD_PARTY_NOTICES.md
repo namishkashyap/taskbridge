@@ -38,6 +38,22 @@ The word "QR Code" is a registered trademark of DENSO WAVE INCORPORATED.
 - License: Python Software Foundation License Version 2, full text in `python/LICENSE.txt` (includes the licenses of the components Python bundles, such as OpenSSL, libffi, SQLite and zlib)
 - Changes: unused parts removed (pip, C headers, import libraries, `ensurepip`, `pydoc_data`); no files modified
 
+## .NET (Windows and Mac apps only)
+
+- .NET 10 runtime, and ASP.NET Core in the Mac app; Copyright (c) .NET Foundation and Contributors
+- License: MIT, <https://github.com/dotnet/runtime/blob/main/LICENSE.TXT>
+
+## Windows App SDK and Windows Community Toolkit (Windows app only)
+
+- Windows App SDK (WinUI 3), Copyright (c) Microsoft Corporation; Microsoft Software License Terms, in the NuGet package `Microsoft.WindowsAppSDK.WinUI`
+- Settings controls of the Windows Community Toolkit, Copyright (c) .NET Foundation and Contributors; License: MIT
+
+## Avalonia, SkiaSharp, HarfBuzzSharp and Inter (Mac app only)
+
+- Avalonia, Copyright (c) AvaloniaUI OÜ; License: MIT, <https://github.com/AvaloniaUI/Avalonia>
+- SkiaSharp and HarfBuzzSharp, Copyright (c) Microsoft Corporation and Xamarin, Inc.; License: MIT. They contain Skia (BSD 3-Clause, Google) and HarfBuzz (MIT-style)
+- Inter typeface, Copyright (c) The Inter Project Authors; License: SIL Open Font License 1.1
+
 ## NSIS (Windows installer only)
 
 - The installer and uninstaller in `TaskBridge-Setup-<version>.exe` are built with NSIS 3 (Nullsoft Scriptable Install System), including its Modern UI, `nsExec` plug-in and installer stub code

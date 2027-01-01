@@ -118,7 +118,20 @@ The hub stores `data/tasks.json` as `{ "epoch", "seq", "tasks": { id: task + "_s
 | Unlock, wake from sleep (Windows) | Task Scheduler: session-unlock trigger and Power-Troubleshooter event 1 | `hub/server.py --detach` (Windows installer: `TaskBridge.exe --background`) |
 | Desktop / Start menu shortcut | Shortcut | `hub/server.py --detach --open` (Windows installer: `TaskBridge.exe`) |
 
-`--detach` starts the hub in the background if it isn't already running (on Windows with `pythonw.exe`, breaking away from the Task Scheduler job so it keeps running), then opens the dashboard according to `openOnSignIn`. "Opened today" is recorded in `state.json` in the data folder. The dashboard opens as a Chrome/Edge `--app` window when one of those browsers is found.
+`--detach` starts the hub in the background if it isn't already running (on Windows with `pythonw.exe`, breaking away from the Task Scheduler job so it keeps running), then opens the dashboard according to `openOnSignIn`. "Opened today" is recorded in `state.json` in the data folder. On Windows the dashboard is the Windows app, `app\Task String.exe`; without it, or with `openAs` set to `page`, it is the page in a Chrome/Edge `--app` window.
+
+## The desktop apps
+
+`desktop/` holds two windows over the same rules:
+
+| Folder | What it is |
+|---|---|
+| `Core/` | C#: reading a typed task, the lists, repeats and the sync, as in `web/`. Both apps use it. `tests/parser.json` holds the phrases that both languages must read alike. |
+| `Windows/` | The Windows app: WinUI 3 (Fluent). It talks to `hub/server.py` on `localhost` like the page does and starts it when it is not running. |
+| `Mac/` | The Mac app: Avalonia, with a menu bar item, notifications and start at login. |
+| `Hub/` | The hub in C#, inside the Mac app, because a Mac has no Python. It keeps the same files and answers the same requests; `tests/hubs.py` asks both the same things and compares. A change to `hub/server.py` needs the same change here. |
+
+Each app keeps its own copy of the tasks (`desktop.json` in the data folder), so it works while the hub is off.
 
 ## HTTPS for phones
 
@@ -135,6 +148,7 @@ Phones install the CA once (setup page step 1). The Android app instead pins the
 | Decision | Why |
 |---|---|
 | Web app (PWA), plus a thin Android shell | One codebase for Windows, Mac, Linux, Android and iPhone; nothing from an app store; no developer accounts. The Android shell reuses that code and adds only what a web page can't do: a home-screen widget, a scheduled notification without internet, and pinned HTTPS without installing a certificate. |
+| A Windows app and a Mac app beside the page | The page was first because one piece of code serves every device, and the phones still use it. A window of the system starts faster, needs no browser, and has the controls, keyboard and screen-reader support people know. WinUI 3 runs only on Windows, so the Mac has its own window over the same `Core/`. |
 | Android app without Gradle or the Android SDK manager | Builds from Ubuntu packages in seconds, with no downloads from Google during the build; small APK (under 1 MB). |
 | Windows installer with NSIS and a tiny C launcher | Per-user install without admin rights, a real Start-menu app with an icon and an uninstaller, while the hub stays a plain Python file. |
 | Hub on the PC instead of peer-to-peer | Browsers can't listen for connections, so one side must be a server. The PC is on when you work and has storage. |

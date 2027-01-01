@@ -14,7 +14,7 @@ Setting up TaskBridge takes about five minutes: install it on your PC, then conn
 
 | | Needs |
 |---|---|
-| PC | Windows 10/11 (64-bit), macOS or Linux. On Windows nothing else is needed; on macOS/Linux, **Python 3.8 or newer**. |
+| PC | Windows 10/11 (64-bit), macOS or Linux. On Windows and macOS 14 or newer nothing else is needed; on Linux, **Python 3.8 or newer**. |
 | Browser on the PC | Chrome or Edge recommended (opens as its own app window). Firefox and Safari work in a normal tab. |
 | Phone | **Android 6 or newer** (TaskBridge app), or **iPhone** (Safari, added to the Home Screen). On the same Wi-Fi/LAN as the PC. |
 | Network | Any local network: home Wi-Fi, the phone's hotspot, USB tethering or office LAN. Internet is **not** required. |
@@ -42,6 +42,22 @@ Your tasks and settings are kept in `%APPDATA%\TaskBridge`. Updating means runni
 **Prefer a zip?** `TaskBridge-<version>-Windows.zip` still works: unzip it to a permanent folder and double-click **`Install on Windows.bat`**. Don't use both: uninstall one first.
 
 ## 3. Install on macOS
+
+1. Unzip `Task-String-<version>-Mac-Apple-silicon.zip` (M1 and later) or `Task-String-<version>-Mac-Intel.zip`.
+2. Move **Task String** into **Applications**.
+3. The app is not registered with Apple, so macOS would refuse it. In Terminal, once:
+
+   ```bash
+   xattr -cr "/Applications/Task String.app"
+   ```
+
+4. Open it. If macOS asks, allow the local network and incoming connections: your phone needs them.
+
+Closing the window leaves Task String in the menu bar. **Settings → Start with this Mac** starts it when you log in.
+
+### An older Mac
+
+The page also runs with Python, in a browser:
 
 1. Install Python 3 from <https://www.python.org/downloads/>.
 2. Download `TaskBridge-<version>.zip` and put the `taskbridge` folder in your **home folder**, for example `~/taskbridge`.

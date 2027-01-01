@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentDialog
+    x:Class="TaskString.EditDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Edit task" PrimaryButtonText="Save" CloseButtonText="Cancel" DefaultButton="Primary" PrimaryButtonClick="OnSave"
+    Style="{StaticResource DefaultContentDialogStyle}">
+    <ScrollViewer Margin="0,0,-16,0" Padding="0,0,16,0">
+        <StackPanel Spacing="16" Width="440">
+            <TextBox x:Name="Words_" Header="Task" TextWrapping="Wrap" MaxLength="500" TextChanged="OnTitle" />
+            <StackPanel Spacing="8">
+                <TextBox x:Name="Notes" Header="Notes" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="96" MaxHeight="200" MaxLength="5000" TextChanged="OnNotes" ScrollViewer.VerticalScrollBarVisibility="Auto" />
+                <StackPanel x:Name="Links" Orientation="Horizontal" Spacing="8" Visibility="Collapsed" />
+            </StackPanel>
+            <StackPanel Spacing="8">
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="244" /></Grid.ColumnDefinitions>
+                    <CalendarDatePicker x:Name="Date" Header="Date" PlaceholderText="No date" HorizontalAlignment="Stretch" />
+                    <TimePicker x:Name="Time" Grid.Column="1" Header="Time" HorizontalAlignment="Stretch" MinWidth="0" />
+                </Grid>
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <Button Content="Today" Tag="0" Click="OnQuick" />
+                    <Button Content="Tomorrow" Tag="1" Click="OnQuick" />
+                    <Button Content="In a week" Tag="7" Click="OnQuick" />
+                    <Button Content="No date" Tag="" Click="OnQuick" />
+                    <Button Content="No time" Click="OnNoTime" />
+                </StackPanel>
+            </StackPanel>
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                <ComboBox x:Name="Repeat" Header="Repeats" HorizontalAlignment="Stretch" />
+                <ComboBox x:Name="State" Grid.Column="1" Header="Status" HorizontalAlignment="Stretch">
+                    <ComboBoxItem Content="To do" Tag="todo" /><ComboBoxItem Content="In progress" Tag="doing" /><ComboBoxItem Content="Done" Tag="done" />
+                </ComboBox>
+            </Grid>
+            <Grid>
+                <CheckBox x:Name="High" Content="High priority" />
+                <HyperlinkButton Content="Delete task" HorizontalAlignment="Right" Click="OnDelete" Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>

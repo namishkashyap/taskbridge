@@ -1,0 +1,67 @@
+<Application xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="TaskString.Mac.App" Name="Task String">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="Ground" Color="#F6F6F6" /><SolidColorBrush x:Key="Side" Color="#ECECEC" /><SolidColorBrush x:Key="Box" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="Edge" Color="#1A000000" /><SolidColorBrush x:Key="Over" Color="#0F000000" /><SolidColorBrush x:Key="Ink" Color="#1B1B1B" />
+          <SolidColorBrush x:Key="Quiet" Color="#5A5A5A" /><SolidColorBrush x:Key="Bad" Color="#B3261E" /><SolidColorBrush x:Key="Good" Color="#0F7B0F" /><SolidColorBrush x:Key="Pop" Color="#FFFFFF" />
+          <StaticResource x:Key="TextControlBackground" ResourceKey="Box" /><StaticResource x:Key="TextControlBackgroundPointerOver" ResourceKey="Box" /><StaticResource x:Key="TextControlBackgroundFocused" ResourceKey="Box" /><StaticResource x:Key="TextControlPlaceholderForeground" ResourceKey="Quiet" /><StaticResource x:Key="TextControlPlaceholderForegroundPointerOver" ResourceKey="Quiet" /><StaticResource x:Key="TextControlPlaceholderForegroundFocused" ResourceKey="Quiet" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="Ground" Color="#1E1E1E" /><SolidColorBrush x:Key="Side" Color="#262626" /><SolidColorBrush x:Key="Box" Color="#2A2A2A" />
+          <SolidColorBrush x:Key="Edge" Color="#1AFFFFFF" /><SolidColorBrush x:Key="Over" Color="#14FFFFFF" /><SolidColorBrush x:Key="Ink" Color="#F2F2F2" />
+          <SolidColorBrush x:Key="Quiet" Color="#B4B4B4" /><SolidColorBrush x:Key="Bad" Color="#FF9A92" /><SolidColorBrush x:Key="Good" Color="#6CCB5F" /><SolidColorBrush x:Key="Pop" Color="#333333" />
+          <StaticResource x:Key="TextControlBackground" ResourceKey="Box" /><StaticResource x:Key="TextControlBackgroundPointerOver" ResourceKey="Box" /><StaticResource x:Key="TextControlBackgroundFocused" ResourceKey="Box" /><StaticResource x:Key="TextControlPlaceholderForeground" ResourceKey="Quiet" /><StaticResource x:Key="TextControlPlaceholderForegroundPointerOver" ResourceKey="Quiet" /><StaticResource x:Key="TextControlPlaceholderForegroundFocused" ResourceKey="Quiet" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+      <!-- Look puts the accent in here. -->
+      <SolidColorBrush x:Key="Accent" Color="#8E2F2A" /><SolidColorBrush x:Key="AccentInk" Color="#8E2F2A" />
+      <CornerRadius x:Key="ControlCornerRadius">6</CornerRadius>
+    </ResourceDictionary>
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme><FluentTheme.Palettes><ColorPaletteResources x:Key="Light" /><ColorPaletteResources x:Key="Dark" /></FluentTheme.Palettes></FluentTheme>
+
+    <Style Selector="Window"><Setter Property="Background" Value="{DynamicResource Ground}" /><Setter Property="Foreground" Value="{DynamicResource Ink}" /><Setter Property="FontSize" Value="14" /></Style>
+    <Style Selector="TextBlock.title"><Setter Property="FontSize" Value="28" /><Setter Property="LineHeight" Value="36" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
+    <Style Selector="TextBlock.sub"><Setter Property="FontSize" Value="20" /><Setter Property="LineHeight" Value="28" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
+    <Style Selector="TextBlock.group"><Setter Property="FontWeight" Value="SemiBold" /><Setter Property="Margin" Value="0,24,0,8" /></Style>
+    <Style Selector="TextBlock.quiet"><Setter Property="FontSize" Value="12" /><Setter Property="LineHeight" Value="16" /><Setter Property="Foreground" Value="{DynamicResource Quiet}" /></Style>
+    <Style Selector="TextBlock.soft"><Setter Property="Foreground" Value="{DynamicResource Quiet}" /></Style>
+    <Style Selector="TextBlock.late"><Setter Property="FontSize" Value="12" /><Setter Property="LineHeight" Value="16" /><Setter Property="Foreground" Value="{DynamicResource Bad}" /></Style>
+    <Style Selector="TextBlock.now"><Setter Property="FontSize" Value="12" /><Setter Property="LineHeight" Value="16" /><Setter Property="Foreground" Value="{DynamicResource AccentInk}" /></Style>
+    <Style Selector="Border.card"><Setter Property="Background" Value="{DynamicResource Box}" /><Setter Property="BorderBrush" Value="{DynamicResource Edge}" /><Setter Property="BorderThickness" Value="1" /><Setter Property="CornerRadius" Value="8" /><Setter Property="Padding" Value="16" /></Style>
+
+    <Style Selector="TextBox /template/ TextBlock"><Setter Property="Opacity" Value="1" /></Style>
+    <Style Selector="Button.plain"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /></Style>
+    <Style Selector="Button.icon"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /><Setter Property="Width" Value="36" /><Setter Property="Height" Value="36" /><Setter Property="Padding" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" /><Setter Property="VerticalContentAlignment" Value="Center" /></Style>
+    <Style Selector="Button.link"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /><Setter Property="Foreground" Value="{DynamicResource AccentInk}" /><Setter Property="Padding" Value="8,4" /></Style>
+    <Style Selector="Button.link:pointerover /template/ ContentPresenter"><Setter Property="Foreground" Value="{DynamicResource AccentInk}" /><Setter Property="Background" Value="{DynamicResource Over}" /></Style>
+    <Style Selector="Button.danger"><Setter Property="Foreground" Value="{DynamicResource Bad}" /></Style>
+    <Style Selector="Button.danger:pointerover /template/ ContentPresenter"><Setter Property="Foreground" Value="{DynamicResource Bad}" /></Style>
+
+    <Style Selector="Button.day"><Setter Property="Background" Value="{DynamicResource Box}" /><Setter Property="BorderBrush" Value="{DynamicResource Edge}" /><Setter Property="BorderThickness" Value="1" /><Setter Property="Padding" Value="4" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="VerticalAlignment" Value="Stretch" /><Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="VerticalContentAlignment" Value="Top" /></Style>
+    <Style Selector="Button.day.other"><Setter Property="Background" Value="Transparent" /></Style>
+    <Style Selector="Button.day.picked"><Setter Property="BorderBrush" Value="{DynamicResource AccentInk}" /><Setter Property="BorderThickness" Value="2" /><Setter Property="Padding" Value="3" /></Style>
+    <Style Selector="Button.day.picked:pointerover /template/ ContentPresenter"><Setter Property="BorderBrush" Value="{DynamicResource AccentInk}" /></Style>
+
+    <Style Selector="ListBox"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /></Style>
+    <Style Selector="ListBox.tasks ListBoxItem"><Setter Property="Padding" Value="0" /><Setter Property="Margin" Value="0" /><Setter Property="MinHeight" Value="0" /></Style>
+    <Style Selector="ListBox.tasks ListBoxItem /template/ ContentPresenter"><Setter Property="Background" Value="Transparent" /></Style>
+    <Style Selector="ListBox.tasks ListBoxItem:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="Transparent" /></Style>
+    <Style Selector="ListBox.tasks ListBoxItem:selected /template/ ContentPresenter"><Setter Property="Background" Value="Transparent" /></Style>
+    <Style Selector="ListBox.tasks ListBoxItem:selected:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="Transparent" /></Style>
+    <Style Selector="Border.task"><Setter Property="Background" Value="{DynamicResource Box}" /><Setter Property="BorderBrush" Value="{DynamicResource Edge}" /><Setter Property="BorderThickness" Value="1" /><Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="12,8,8,8" /><Setter Property="Margin" Value="0,0,0,4" /><Setter Property="MinHeight" Value="48" /></Style>
+    <Style Selector="Border.task > Panel > Border.over"><Setter Property="Margin" Value="-12,-8,-8,-8" /><Setter Property="CornerRadius" Value="7" /></Style>
+    <Style Selector="Border.task:pointerover > Panel > Border.over"><Setter Property="Background" Value="{DynamicResource Over}" /></Style>
+
+    <Style Selector="ListBox.nav ListBoxItem"><Setter Property="Padding" Value="12,0" /><Setter Property="Height" Value="36" /><Setter Property="Margin" Value="0,0,0,4" /><Setter Property="CornerRadius" Value="6" /></Style>
+    <Style Selector="ListBox.nav ListBoxItem:selected /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Over}" /><Setter Property="Foreground" Value="{DynamicResource Ink}" /></Style>
+    <Style Selector="ListBox.nav ListBoxItem:selected:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Over}" /><Setter Property="Foreground" Value="{DynamicResource Ink}" /></Style>
+    <Style Selector="ListBox.nav ListBoxItem:selected"><Setter Property="FontWeight" Value="SemiBold" /></Style>
+  </Application.Styles>
+</Application>

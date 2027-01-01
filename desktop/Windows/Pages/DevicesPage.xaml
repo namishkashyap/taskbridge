@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="TaskString.Pages.DevicesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer>
+        <Grid Margin="32,24,32,32"><Grid.ColumnDefinitions><ColumnDefinition MaxWidth="760" /></Grid.ColumnDefinitions>
+        <StackPanel>
+            <TextBlock Text="Devices" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
+            <TextBlock x:Name="Says" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,16" />
+            <StackPanel x:Name="All" Spacing="4" />
+
+            <StackPanel x:Name="SendPart">
+                <TextBlock Text="Send a text or link" Style="{StaticResource GroupTitle}" AutomationProperties.HeadingLevel="Level2" />
+                <Border Style="{StaticResource Card}">
+                    <StackPanel Spacing="12">
+                        <ComboBox x:Name="To" Header="Send to" MinWidth="240" />
+                        <TextBox x:Name="Text" Header="Text or link" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="88" MaxHeight="200" MaxLength="5000" TextChanged="OnText" />
+                        <Button x:Name="Send" Content="Send" Style="{StaticResource AccentButtonStyle}" MinWidth="96" IsEnabled="False" Click="OnSend" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <TextBlock Text="Connect a phone" Style="{StaticResource GroupTitle}" AutomationProperties.HeadingLevel="Level2" />
+            <Border Style="{StaticResource Card}">
+                <Grid ColumnSpacing="24">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <!-- A code is read best dark on white, in either theme. -->
+                    <Border x:Name="CodeBox" Background="White" CornerRadius="4" Padding="12" VerticalAlignment="Top">
+                        <Viewbox Width="156" Height="156"><Path x:Name="Code" Fill="Black" AutomationProperties.Name="QR code that opens the set-up page on a phone" /></Viewbox>
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="12">
+                        <TextBlock TextWrapping="Wrap" Text="1. Put the phone on the same Wi-Fi as this PC." />
+                        <TextBlock TextWrapping="Wrap" Text="2. Android with the Task String app: open it. The phone and this PC find each other, then press Connect on both." />
+                        <TextBlock TextWrapping="Wrap" Text="3. No app yet, or an iPhone: scan this code with the phone's camera and follow the steps there." />
+                        <ComboBox x:Name="Address" Header="Address of this PC" MinWidth="200" SelectionChanged="OnAddress" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="Pairing code" VerticalAlignment="Center" />
+                            <TextBlock x:Name="Key" FontFamily="Consolas" VerticalAlignment="Center" IsTextSelectionEnabled="True" Visibility="Collapsed" />
+                            <Button x:Name="ShowKey" Content="Show" Click="OnKey" />
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</UserControl>

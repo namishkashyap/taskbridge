@@ -30,7 +30,8 @@ Created on first run. Stop the hub before editing it by hand, then start it agai
 | `discoveryPort` | `8767` | UDP port | Where phones ask for the PC. The Android app always asks on 8767. |
 | `syncKey` | random | `XXXX-XXXX-XXXX` | The pairing code. Change it with `--new-key`, not by hand. |
 | `openOnSignIn` | `"daily"` | `daily`, `always`, `never` | Open the dashboard on sign-in / unlock / wake |
-| `appWindow` | `true` | bool | Open as a Chrome/Edge app window instead of a browser tab |
+| `openAs` | `"app"` | `app`, `page` | On Windows: open the Windows app or the page |
+| `appWindow` | `true` | bool | The page opens as a Chrome/Edge app window instead of a browser tab |
 | `digestEnabled` | `true` | bool | Morning brief on/off |
 | `digestTime` | `"10:00"` | `HH:MM` (24 h) | Brief time |
 | `openDashboardAtDigest` | `false` | bool | Also open the dashboard on the PC at brief time |

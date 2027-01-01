@@ -8,7 +8,11 @@
 ; Silent uninstall:  "Uninstall TaskBridge.exe" /S          (keeps your tasks)
 
 Unicode true
-Target amd64-unicode
+!ifdef X86                       ; NSIS for Windows makes only 32-bit installers; what it installs is the same
+  Target x86-unicode
+!else
+  Target amd64-unicode
+!endif
 ManifestDPIAware true
 ManifestSupportedOS Win10
 RequestExecutionLevel user
@@ -67,6 +71,9 @@ VIAddVersionKey "LegalCopyright" "MIT License"
 
 ; Stop a TaskBridge that is running from this folder, so its files can be replaced.
 !macro StopHub
+  ; The window saves every change at once; this closes it the way its own cross does.
+  nsExec::Exec '"$SYSDIR\taskkill.exe" /IM "Task String.exe"'
+  Pop $0
   ${If} ${FileExists} "$INSTDIR\TaskBridge.exe"
     DetailPrint "Stopping TaskBridge if it is running..."
     nsExec::Exec '"$INSTDIR\TaskBridge.exe" --stop'
@@ -131,6 +138,7 @@ Section "TaskBridge" SecApp
   !insertmacro StopHub
 
   ; Replace the program files (never touch anything else in this folder; your data is in %APPDATA%\TaskBridge).
+  RMDir /r "$INSTDIR\app"
   RMDir /r "$INSTDIR\hub"
   RMDir /r "$INSTDIR\web"
   RMDir /r "$INSTDIR\python"
@@ -242,6 +250,7 @@ Section "Uninstall"
     ${EndIf}
   ${EndIf}
 
+  RMDir /r "$INSTDIR\app"
   RMDir /r "$INSTDIR\hub"
   RMDir /r "$INSTDIR\web"
   RMDir /r "$INSTDIR\python"
