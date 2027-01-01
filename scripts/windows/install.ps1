@@ -103,4 +103,4 @@ Say ''
 & $py $Server --info
 Say ''
 Say 'If Windows asks whether Python may use the network: allow it on PRIVATE networks only.' 'Yellow'
-Say 'Then on your phone: TaskBridge -> Settings -> Connect phone -> scan the QR code.' 'Cyan'
+Say 'Then on your phone: TaskBridge -> Settings -> Connect a phone -> scan the QR code.' 'Cyan'

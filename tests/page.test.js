@@ -200,6 +200,7 @@ const LAYOUT = `(() => {
         await p.call('Page.bringToFront');
         ok(await p.until("(document.querySelector('[data-view=all]').click(), !document.getElementById('by').hidden)", 5000), 'by date or by device');
         await p.js("document.querySelector('#by [data-v=\"1\"]').click(); 1");
+        await p.until("document.querySelectorAll('#list .group').length >= 3", 8000);
         const parts = await p.js("[...document.querySelectorAll('#list .group')].map((g) => [g.querySelector('.group-title span').textContent, g.textContent])");
         ok(parts.length >= 3 && parts[0][1].includes(mine) && parts.slice(0, -1).every(([t]) => / · \d{4}$/.test(t)) && parts[parts.length - 1][0] === 'Other tasks', 'this device first, then the others: ' + parts.map((x) => x[0]).join(', '));
         ok(parts.slice(1).every(([, t]) => !t.includes(mine)), 'each task once');

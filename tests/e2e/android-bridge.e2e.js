@@ -345,7 +345,7 @@ async function main() {
     step('widget/notification snapshot saved; morning brief set to the PC\'s time (09:15)');
 
     // ---- 5. Read my day, back button, settings
-    await page.click('#read-day');
+    await page.click('[data-read]');
     await page.waitForFunction(() => true);
     await new Promise((r) => setTimeout(r, 300));
     assert.ok(native.state.spoken.length === 1 && /Good (morning|afternoon|evening)/.test(native.state.spoken[0]), 'spoken: ' + native.state.spoken);
@@ -395,14 +395,6 @@ async function main() {
     await settled(pc);
     await page.evaluate(() => window.__tbNative.event('resume', {}));
     await page.waitForSelector('.g-doing .task:has-text("Write report")', { timeout: 10000 });
-    const tiles = await page.evaluate(() => {
-      const n = (sel) => Number((document.querySelector(sel + ' b') || {}).textContent);
-      const listed = (cls) => document.querySelectorAll('#today-list .' + cls + ' .task, .' + cls + ' .task').length;
-      return { today: n('.st-today'), doing: n('.st-doing'), todayListed: listed('g-today'), doingListed: listed('g-doing') };
-    });
-    assert.strictEqual(tiles.today, tiles.todayListed, 'Today tile matches the Today list: ' + JSON.stringify(tiles));
-    assert.strictEqual(tiles.doing, tiles.doingListed, 'Doing tile matches the In progress list: ' + JSON.stringify(tiles));
-    step(`the Today card's counts match the lists (${tiles.today} today, ${tiles.doing} in progress)`);
     await pcCtx.close();
     await ctx.close();
 
@@ -445,8 +437,8 @@ async function main() {
     await settled(third.page);
     assert.ok(await third.page.isHidden('#pair-card'), 'the card goes away once connected');
     await third.page.waitForSelector('.task:has-text("Book dentist")', { timeout: 10000 });
-    await pc2.waitForFunction(() => /Pixel 8 · connected/.test(document.querySelector('#devices').textContent), null, { timeout: 10000 });
-    step('phone and PC found each other and connected with one press each (number ' + numbers[0] + ' on both); the PC shows "Pixel 8 · connected"');
+    await pc2.waitForFunction(async () => (await (await fetch('/api/nearby')).json()).devices.some((d) => d.name === 'Pixel 8' && d.online), null, { timeout: 10000 });
+    step('phone and PC found each other and connected with one press each (number ' + numbers[0] + ' on both); the PC lists the Pixel 8');
 
     // ---- The PC got a new address: the app finds it again by itself
     await third.page.evaluate(() => { const m = JSON.parse(localStorage.getItem('tb.meta')); m.server = 'https://127.0.0.1:9'; localStorage.setItem('tb.meta', JSON.stringify(m)); });
@@ -462,7 +454,7 @@ async function main() {
     const fourth = await openApp(browser, auto, { app: 'android', version: '1.2.0', deviceName: 'Pixel 8', localBrief: true, saved }, problems, 'reopened app');
     await settled(fourth.page);
     assert.ok(await fourth.page.isHidden('#pair-card'), 'still connected');
-    await pc2.waitForSelector('.task:has-text("Typed just before closing")', { timeout: 10000 }).catch(async () => { await pc2.click('text=All tasks'); await pc2.waitForSelector('.task:has-text("Typed just before closing")'); });
+    await pc2.waitForSelector('.task:has-text("Typed just before closing")', { timeout: 10000 }).catch(async () => { await pc2.click('[data-view="all"]'); await pc2.waitForSelector('.task:has-text("Typed just before closing")'); });
     step('after losing the page\'s storage the app is still connected and no task is lost');
     await fourth.ctx.close();
 

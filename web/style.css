@@ -84,7 +84,7 @@ main { max-width: 760px; margin: 0 auto; padding: 0 16px 16px; }
 .date small { font-size: .875rem; line-height: 1.4; color: var(--muted); }
 .next h2, .box-title { margin: 0 0 8px; font-size: 1rem; line-height: 1.4; }
 .next .when { font: 600 1.25rem/1.3 var(--display); color: var(--accent); }
-.next .what { border: 0; background: none; padding: 0; text-align: left; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.next .what { border: 0; background: none; padding: 0; min-height: 40px; text-align: left; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .next p { margin: 0; }
 .next .rest { margin-top: auto; padding-top: 12px; display: flex; align-items: flex-end; gap: 8px; font-size: .875rem; color: var(--muted); }
 .next .rest span { flex: 1; }
