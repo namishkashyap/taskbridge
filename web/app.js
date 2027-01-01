@@ -796,24 +796,24 @@
 
   // ---------------------------------------------------------------- live: news at once, the wall's look, texts between devices
   const me = () => (isLocalPC ? 'pc' : meta.deviceId);
-  const board = { rev: 0, name: '', devices: [], texts: [], look: null, old: false };
+  const board = { rev: 0, name: '', devices: [], texts: [], look: null, oldUntil: 0 };
   const post = (path, body, ms) => fetchT(base() + path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-TaskBridge-Key': meta.key },
     body: JSON.stringify(Object.assign({ deviceId: me(), deviceName: isLocalPC ? undefined : meta.deviceName }, body)) }, ms || 6000);
   let liveOn = false;
   /** Asks the PC to answer as soon as something is new. Ends when the page is hidden or the PC is gone. */
   async function live() {
-    if (liveOn || board.old) return;
+    if (liveOn || Date.now() < board.oldUntil) return;
     liveOn = true;
     try {
       while (!document.hidden && syncState === 'ok' && meta.key) {
         const r = await post('/api/live', { rev: board.rev, wait: board.rev ? 20 : 0 }, 26000);
-        if (r.status === 404) { board.old = true; break; } // the PC has an older version: the page asks every few seconds, as before
+        if (r.status === 404) { board.oldUntil = Date.now() + 60e3; break; } // the PC has an older version: the page asks every few seconds, as before, and looks again in a minute in case the PC was updated
         if (!r.ok) break;
         takeNews(await r.json());
       }
     } catch (e) { /* the next sync starts it again */ }
     liveOn = false;
-    if (!document.hidden && syncState === 'ok' && !board.old) setTimeout(live, 3000);
+    if (!document.hidden && syncState === 'ok' && Date.now() >= board.oldUntil) setTimeout(live, 3000);
   }
   function takeNews(n) {
     const texts = JSON.stringify(board.texts);

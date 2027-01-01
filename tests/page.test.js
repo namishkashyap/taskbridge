@@ -158,6 +158,18 @@ const LAYOUT = `(() => {
       ok(await pc.js("document.getElementById('inbox').hidden") && !!(await stored('See')) || !!(await post('/api/sync', { deviceId: 'seed-device', since: 0, epoch: '', changes: [] })).tasks.find((t) => /example\.com/.test(t.notes + t.title)), 'and becomes a task');
       await phone.js("document.getElementById('look-btn').click(); document.querySelector('#l-part [data-v=theme]').click(); document.querySelector('[data-pick=mode] [data-v=one]').click(); document.querySelector('[data-to-wall]').click(); 1"); await wait(500);
       ok((await post('/api/sync', { deviceId: 'seed-device', since: 0, epoch: '', changes: [] })).wish.name === await phone.js('Looks.current().name'), 'the wall hears of the wanted theme');
+
+      // the PC is updated while the app is open: the app finds out by itself
+      await phone.call('Page.bringToFront');
+      await phone.js("Looks.set({mode:'wall'}); 1");
+      await phone.call('Page.addScriptToEvaluateOnNewDocument', { source: "window.oldPc = true; window.asked = 0; const f = window.fetch, n = Date.now; window.fetch = (u, o) => String(u).includes('/api/live') && (window.asked++, window.oldPc) ? Promise.resolve(new Response('{}', { status: 404 })) : f(u, o); Date.now = () => n.call(Date) + (window.later || 0);" });
+      await phone.call('Page.reload');
+      ok(await phone.until('window.asked > 0 && document.querySelectorAll(".task").length > 3', 8000), 'works with an older PC');
+      await post('/api/look', { look: { name: 'Mint', colors: ['CFF7E3', 'FFFFFF', 'D93A2B', 'FFE08A', '14202E', 'C22F22'], kit: {} } });
+      await wait(9000);
+      ok(await phone.js('window.asked === 1'), 'and does not keep asking it');
+      await phone.js('window.oldPc = false; window.later = 61000; 1');
+      ok(await phone.until("getComputedStyle(document.body).backgroundColor === 'rgb(207, 247, 227)'", 12000), 'an updated PC is noticed without opening the app again');
     }
     ok(!pc.errors.length && !(phone && phone.errors.length), 'no errors in the page: ' + pc.errors.concat(phone ? phone.errors : []).join(' | '));
   } catch (e) { bad++; console.log('FAIL', e.stack); } finally {

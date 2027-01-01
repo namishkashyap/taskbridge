@@ -20,6 +20,7 @@ A new logo and a new app to go with it: five designs, the themes of String Wall,
 ### Changed
 - Changes reach the other devices at once while the app is open, in place of every few seconds.
 - The widget, the status bar and the splash screen follow the chosen theme or the new colours.
+- An app that is open while the PC is updated finds the new connection features within about a minute.
 
 ## 1.5.0 - 2027-01-01
 
