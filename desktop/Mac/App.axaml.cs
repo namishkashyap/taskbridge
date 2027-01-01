@@ -50,7 +50,12 @@ sealed partial class App : Application
         // A click on the Dock brings a closed window back.
         if (this.TryGetFeature<IActivatableLifetime>() is { } dock) dock.Activated += (_, e) => { if (e.Kind == ActivationKind.Reopen) Show(); };
         life.ShutdownRequested += (_, _) => Window.Leaving = true;
-        life.Exit += (_, _) => { updates?.Dispose(); Engine.Dispose(); if (hub != null) Task.Run(async () => await hub.DisposeAsync()).Wait(4000); };
+        life.Exit += (_, _) =>
+        {
+            updates?.Dispose(); Engine.Dispose(); if (hub != null) Task.Run(async () => await hub.DisposeAsync()).Wait(4000);
+            // Left to itself, Avalonia answers "cancelled" when the Mac asks the app to end, and the Mac then stops its log-out.
+            Environment.Exit(0);
+        };
         if (!Unseen) MenuBar(life);
         updates = new(Mac.CanStartAtLogin ? Program.Find("release.json") : "", Program.Data, Program.Version, RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "mac-arm64" : "mac-x64")
         {

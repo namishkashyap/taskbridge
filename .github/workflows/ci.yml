@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
         python: ["3.14"]
         include:
           - os: ubuntu-22.04      # oldest supported Python
@@ -34,9 +34,9 @@ jobs:
         run: python -m unittest discover -s tests -v
 
   mac:
-    name: The Mac app starts and updates itself
+    name: "Mac: the same tests, and the app starts and updates itself"      # one job, since GitHub has few Macs
     runs-on: macos-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -45,7 +45,16 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
-      - run: python tests/mac_update.py picture
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Parser, voice and look tests
+        run: node tests/parser.test.js && node tests/voice.test.js && node tests/look.test.js
+      - name: Hub tests
+        run: python -m unittest discover -s tests -v
+      - name: The app
+        if: ${{ !cancelled() }}
+        run: python tests/mac_update.py picture
       - uses: actions/upload-artifact@v4
         if: always()
         with:
