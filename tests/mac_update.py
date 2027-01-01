@@ -98,5 +98,9 @@ state = update()
 if state["state"] == "error" or state["channel"] != "beta":
     sys.exit("FAILED: after the update: %s" % state)
 until("nothing is left behind", lambda: not os.path.exists(os.path.join(os.path.dirname(APP), ".Task String update")), 20)
-run("osascript", "-e", 'tell application id "app.taskstring.mac" to quit')
+quit_ = subprocess.run(["osascript", "-e", 'tell application id "app.taskstring.mac" to quit'], capture_output=True, text=True)
+print("  quit:", quit_.returncode, quit_.stderr.strip())
+until("it ends when the Mac asks it to", lambda: subprocess.run(["pgrep", "-f", APP], capture_output=True).returncode != 0, 15)
+if quit_.returncode:
+    sys.exit("FAILED: it told the Mac that it will not end, which stops a log-out")
 print("The Mac app updated itself from %s to %s and kept its tasks." % (old, NEW))
