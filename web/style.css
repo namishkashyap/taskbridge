@@ -265,7 +265,10 @@ main { max-width: 760px; margin: 0 auto; padding: 0 16px 16px; }
 .tabs button svg { width: 24px; height: 24px; } .tabs button:hover { background: var(--inner); }
 .tabs button[aria-selected="true"] { color: var(--text); font-weight: 700; } .tabs button[aria-selected="true"] svg .fill { fill: currentColor; fill-opacity: .22; }
 /* While the keyboard is open there is no room for the tabs */
-@media (max-height: 480px) { .dock .tabs { display: none; } :root { --dock-h: 76px; } }
+/* a low screen: with the keyboard open the tabs go; on a phone on its side they stand beside the box */
+@media (max-height: 480px) and (max-width: 599px) { .dock .tabs { display: none; } :root { --dock-h: 76px; } }
+@media (max-height: 620px) and (max-width: 599px) { .dock:has(#new-task:focus) .tabs { display: none; } }
+@media (max-height: 480px) and (min-width: 600px) { .dock { display: flex; gap: 12px; align-items: flex-end; } .dock .composer { flex: 1; min-width: 0; } .dock .tabs { flex: none; width: 280px; margin: 0; } :root { --dock-h: 76px; } }
 
 /* ---------- voice note ---------- */
 .v-live { margin: 0; min-height: 84px; font-size: 1.25rem; line-height: 1.4; overflow-wrap: anywhere; } .v-live span { color: var(--muted); }

@@ -464,8 +464,8 @@
     const map = {
       idle: ['busy', 'Starting…'],
       syncing: ['busy', 'Syncing…'],
-      ok: ['ok', n ? `${n} to sync` : 'Synced ' + ago(meta.lastSyncAt)],
-      offline: ['off', n ? `Offline · ${n} saved here` : 'Offline · saved here'],
+      ok: ['ok', n ? `${n} to sync` : 'Synced ' + ago(meta.lastSyncAt).replace('just now', '')],
+      offline: ['off', n ? `Offline · ${n} saved here` : 'Offline'],
       badkey: ['bad', 'Pair again'],
       unpaired: ['idle', 'This device only'],
     };
@@ -997,8 +997,8 @@
   // ---------------------------------------------------------------- composer + voice
   const input = $('#new-task');
   const preview = $('#preview');
-  if (window.matchMedia('(max-width: 560px)').matches) input.placeholder = 'Type a task or tap the mic…';
-  const PLACEHOLDER = input.placeholder;
+  const LONG_HINT = input.placeholder, narrow = window.matchMedia('(max-width: 720px)');
+  const hint = () => { input.placeholder = listening ? 'Listening… say your task' : narrow.matches ? 'Type a task or tap the mic…' : LONG_HINT; };
 
   // A day or hour that was tapped goes with the next task, unless its words name another.
   const placed = (p) => (slot && !p.due && !p.time && !p.repeat ? Object.assign({}, p, { due: slot.due, time: slot.time || null })
@@ -1047,12 +1047,13 @@
 
   let rec = null;
   let listening = false;
+  hint(); window.addEventListener('resize', hint);
   function renderMic() {
     const b = $('#mic');
     b.innerHTML = listening ? ICON.stop : ICON.mic;
     b.classList.toggle('listening', listening);
     b.setAttribute('aria-label', listening ? 'Stop listening' : 'Add a task by voice');
-    input.placeholder = listening ? 'Listening… say your task' : PLACEHOLDER;
+    hint();
   }
   function voiceHelp(code) {
     const kb = ' Tip: tap the text box and use the microphone key on your phone keyboard; it works everywhere.';

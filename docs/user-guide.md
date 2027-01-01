@@ -111,7 +111,7 @@ In the Android app you can also share something from another app to Task String 
 
 | Pill | Meaning |
 |---|---|
-| **Synced just now** / **Synced 3 min ago** | Up to date with your PC |
+| **Synced** / **Synced 3 min ago** | Up to date with your PC |
 | **2 to sync** | Changes waiting to be sent (normally gone in a second) |
 | **Offline · 2 saved here** | Can't reach your PC. Your changes are safe on this device and are sent automatically later. |
 | **Pair again** | The pairing code isn't accepted. Enter the code shown on the PC (Settings → Connect your phone). |

@@ -24,7 +24,7 @@ async function open(url, width) {
   const call = (method, params) => new Promise((r) => { calls.set(++n, r); ws.send(JSON.stringify({ id: n, method, params: params || {} })); });
   const page = {
     errors, call,
-    size: (w) => call('Emulation.setDeviceMetricsOverride', { width: w, height: 800, deviceScaleFactor: 1, mobile: w < 700 }),
+    size: (w, h = 800) => call('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 700 }),
     js: async (code) => { const r = await call('Runtime.evaluate', { expression: code, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(code.slice(0, 80) + ': ' + r.exceptionDetails.exception.description); return r.result.value; },
     until: async (code, ms) => { for (const end = Date.now() + (ms || 5000); Date.now() < end; await wait(50)) if (await page.js(code)) return true; return false; },
     shot: async (name) => { if (SHOTS) fs.writeFileSync(path.join(SHOTS, name + '.png'), Buffer.from((await call('Page.captureScreenshot')).data, 'base64')); },
@@ -70,6 +70,14 @@ const LAYOUT = `(() => {
     const names = await pc.js('Looks.GROUPS.map(([g]) => Looks.THEMES.filter((t) => t.group === g)).flatMap((l) => [l[0].name, l[l.length - 1].name])');
     const designs = await pc.js('Looks.DESIGNS.map((d) => d[0])');
     ok(designs.length === 5, 'five designs');
+    for (const [width, height] of [[640, 360], [880, 380]]) { // a phone on its side
+      await pc.size(width, height);
+      const low = await pc.js('(() => { const t = document.querySelector(".dock .tabs").getBoundingClientRect(), i = document.getElementById("new-task").getBoundingClientRect(); return [t.width > 200, t.left > i.right, i.width > 120, t.bottom <= innerHeight, innerHeight - document.querySelector(".dock").getBoundingClientRect().top < 100]; })()');
+      ok(low.every(Boolean), `${width}x${height}: tabs beside the box ${low}`);
+      for (const d of designs) { await pc.js(`Looks.set({design:'${d}'}); document.querySelector('[data-view=today]').click(); 1`); const wrong = await pc.js(LAYOUT); ok(!wrong.length, `${width}x${height} ${d}: ${wrong.join('; ')}`); }
+      ok(await pc.js('document.getElementById("new-task").placeholder').then((t) => t.startsWith(width < 720 ? 'Type' : 'Add')), width + ': hint fits');
+      await pc.shot('side-' + width);
+    }
     for (const width of [320, 375, 1280]) {
       await pc.size(width);
       for (const d of designs) for (const view of ['today', 'month', 'all', 'done']) {
