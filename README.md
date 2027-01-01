@@ -6,7 +6,6 @@
 
 <p align="center">
   <a href="../../actions/workflows/release.yml"><img src="../../actions/workflows/release.yml/badge.svg?branch=dev" alt="Build"></a>
-  <a href="../../releases"><img src="https://img.shields.io/github/v/release/namishkashyap/task-string?include_prereleases&label=version&color=8E2F2A" alt="Newest version"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-8E2F2A" alt="MIT license"></a>
 </p>
 
@@ -39,7 +38,7 @@ You write a task on the phone and need it on the computer. Most apps solve that 
 | **Mac, Apple silicon** | [`Task-String-Mac-Apple-silicon.zip`](../../releases/latest) | macOS 14 or newer, M1 or later |
 | **Mac, Intel** | [`Task-String-Mac-Intel.zip`](../../releases/latest) | macOS 14 or newer |
 
-All files are on the [releases page](../../releases). Test versions are there too, marked *beta*.
+All files are on the [releases page](../../releases). Test versions are there too, marked *beta*; until the first stable version is out, take the newest of those.
 On an iPhone, or on Linux, use the page that the computer serves: [Getting started](docs/getting-started.md).
 
 **Connect the two:** open Task String on both while they are on the same Wi-Fi and press **Connect** on each. The same four digits on both screens show that it is the right device.
@@ -92,44 +91,40 @@ The files are not signed with a paid Microsoft or Apple certificate, so the syst
 Every device keeps its own copy. The computer also runs a small program, the *hub*, that passes changes on.
 
 ```mermaid
-flowchart LR
-  subgraph phone [Your phone]
-    A[Task String] --- A1[(Own copy)]
-  end
-  subgraph pc [Your computer]
-    H{{Hub}} --- H1[(Main copy<br>and daily backups)]
-    B[Task String] --- B1[(Own copy)]
-  end
+flowchart TB
+  A["Task String on the phone<br>with its own copy"]:::app
+  H["Hub on the computer<br>main copy and daily backups"]:::store
+  B["Task String on the computer<br>with its own copy"]:::app
   A <-->|"HTTPS over your own Wi-Fi"| H
-  B <-->|"inside the computer"| H
+  H <-->|"inside the computer"| B
+  classDef app fill:#8E2F2A,stroke:#8E2F2A,color:#FFFDF8
+  classDef store fill:#F0B567,stroke:#F0B567,color:#24211D
 ```
 
 When you write a task, it is saved on the device first and sent after that. That is why it works with no connection.
 
 ```mermaid
-sequenceDiagram
-  actor You
-  participant Phone
-  participant Computer
-  You->>Phone: "Call the bank tomorrow at 11"
-  Phone->>Phone: Writes it down, without internet
-  Phone-->>You: Call the bank · tomorrow · 11:00
-  alt Same Wi-Fi
-    Phone->>Computer: Sends the change
-    Computer-->>You: The task is there
-  else Away from home
-    Note over Phone: Keeps the change
-    Phone->>Computer: Sends it when both are back on one network
-  end
-  Note over Phone,Computer: Changed on both? The later change wins, on every device
+flowchart TB
+  S["You say: Call the bank tomorrow at 11"] --> P["The phone writes it down,<br>without internet, and keeps it"]:::app
+  P --> Q{"Same network<br>as the computer?"}
+  Q -->|yes| N["Sent at once"]:::app
+  Q -->|no| W["Waits on the phone"]:::store
+  W -->|"both are back home"| N
+  N --> D["The task is on the computer"]
+  classDef app fill:#8E2F2A,stroke:#8E2F2A,color:#FFFDF8
+  classDef store fill:#F0B567,stroke:#F0B567,color:#24211D
 ```
+
+Changed on both in the meantime? The later change wins, on every device.
 
 New versions come from this page. Finished work goes to `main`, everything new is tried in `dev` first.
 
 ```mermaid
-flowchart LR
-  D[dev] -->|every push| T1[Tests] --> B1[Beta] --> P1[Devices set to Beta]
-  D -->|when it is good| M[main] -->|every push| T2[Tests] --> S1[Stable] --> P2[Everybody else]
+flowchart TB
+  D["dev: everything new"]:::store --> T1["Tests"] --> B1["Beta version"]:::store --> P1["Devices set to Beta"]
+  D -->|"when it is good"| M["main: finished work"]:::app --> T2["Tests"] --> S1["Stable version"]:::app --> P2["Everybody else"]
+  classDef app fill:#8E2F2A,stroke:#8E2F2A,color:#FFFDF8
+  classDef store fill:#F0B567,stroke:#F0B567,color:#24211D
 ```
 
 More: [Architecture](docs/architecture.md) · [Sync protocol](docs/sync-protocol.md)

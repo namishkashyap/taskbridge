@@ -1,13 +1,12 @@
 /* The pictures of the app for the README and the brand guideline, taken from the real page with invented tasks.
-   node scripts/build/build_pictures.js [--keep <port>]   Needs Chrome or Edge (CHROME=<path>) and Python.
-   Writes brand/images/*.jpg (phone), docs/images/app-*.png and docs/images/banner.png. --keep leaves the hub with the tasks running on that port. */
+   node scripts/build/build_pictures.js   Needs Chrome or Edge (CHROME=<path>) and Python.
+   Writes brand/images/*.jpg (phone), docs/images/app-*.png and docs/images/banner.png. */
 'use strict';
 const { spawn } = require('child_process');
 const fs = require('fs'), os = require('os'), path = require('path');
 const root = path.join(__dirname, '..', '..'), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'taskstring-'));
 const chrome = process.env.CHROME || ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'].find((p) => fs.existsSync(p));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const keep = process.argv.includes('--keep') ? Number(process.argv[process.argv.indexOf('--keep') + 1]) : 0;
 const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const PHONE = [375, 760, 1.2], BIG = [375, 760, 2];
 const now = Date.now();
@@ -19,7 +18,7 @@ const TASKS = [
 
 (async () => {
   const free = () => new Promise((r) => { const s = require('net').createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
-  const PORT = keep || await free(), CDP = await free(), TLS = await free();
+  const PORT = await free(), CDP = await free(), TLS = await free();
   fs.writeFileSync(path.join(tmp, 'config.json'), JSON.stringify({ httpPort: PORT, httpsPort: TLS, discoveryPort: 0, openOnSignIn: 'never', digestEnabled: false }));
   const hub = spawn(process.platform === 'win32' ? 'py' : 'python3', [path.join(root, 'hub', 'server.py'), '--no-open'], { env: Object.assign({}, process.env, { TASKBRIDGE_DATA: tmp }), stdio: 'ignore' });
   const browser = spawn(chrome, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', `--remote-debugging-port=${CDP}`, `--user-data-dir=${path.join(tmp, 'chrome')}`, 'about:blank'], { stdio: 'ignore' });
@@ -57,7 +56,6 @@ const TASKS = [
   await size([1280, 640, 2]); await call('Page.navigate', { url: 'file:///' + path.join(root, 'brand', 'banner.html').replace(/\\/g, '/').replace(/ /g, '%20') }); await wait(900);
   await shot('docs/images/banner.png');
   ws.close(); browser.kill();
-  if (keep) { console.log('The hub runs on port', keep, 'with the data in', tmp, 'pid', hub.pid); hub.unref(); process.exit(0); }
   hub.kill(); await wait(600);
   fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 })().catch((e) => { console.error(e); process.exit(1); });
