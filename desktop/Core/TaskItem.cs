@@ -19,7 +19,8 @@ public sealed class TaskItem
     public long CreatedAt { get; set; }
     public long UpdatedAt { get; set; }
     public bool Deleted { get; set; }
-    public string Device { get; set; } = "";
+    public string Device { get; set; } = "";     // who changed it last
+    public string? By { get; set; }              // who added it: a device, "pc", "" when nobody knows; the hub fills it in
 
     [JsonIgnore] public bool Done => Status == "done";
     [JsonIgnore] public bool Doing => Status == "doing";
@@ -40,6 +41,8 @@ public sealed class Meta
     public long LastSeq { get; set; }
     public long ClockOffset { get; set; }
     public long LastSyncAt { get; set; }
+    public List<Maker> Ids { get; set; } = [];
+    public bool ByDevice { get; set; }
 }
 
 /// <summary>This computer's own copy, so the app opens and works while the sync part is off.</summary>
@@ -74,6 +77,15 @@ public sealed class Device
     public bool Online { get; set; }
 }
 
+/// <summary>A device that is or was connected, with its number of 4 digits. "pc" is the one the hub runs on.</summary>
+public sealed class Maker
+{
+    public string Id { get; set; } = "";
+    public string Code { get; set; } = "";
+    public string Name { get; set; } = "";
+    [JsonIgnore] public string Label => Name + " · " + Code;
+}
+
 public sealed class WallLook
 {
     public string Name { get; set; } = "";
@@ -88,6 +100,7 @@ public sealed class News
     public long Seq { get; set; }
     public string Name { get; set; } = "";
     public List<Device> Devices { get; set; } = [];
+    public List<Maker> Ids { get; set; } = [];
     public List<SentText> Texts { get; set; } = [];
     public WallLook? Look { get; set; }
 }

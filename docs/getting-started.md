@@ -30,7 +30,7 @@ Setting up TaskBridge takes about five minutes: install it on your PC, then conn
 | TaskBridge | The app, its own Python and the Android app for your phone, in `%LOCALAPPDATA%\Programs\TaskBridge`. A **TaskBridge** entry in the Start menu. |
 | Start TaskBridge when I sign in | A shortcut in your Startup folder that starts TaskBridge in the background |
 | Show my tasks when I unlock or wake the PC | A Task Scheduler entry "TaskBridge (show tasks on unlock)" |
-| Desktop shortcut | **TaskBridge** on your desktop |
+| Desktop shortcut | **Task String** on your desktop |
 | Let my phone connect over Wi-Fi | A Windows Firewall rule, so your phone can reach the PC. Windows asks for permission once: click **Yes**. |
 
 4. Leave **Open TaskBridge now** ticked on the last page and click **Finish**.

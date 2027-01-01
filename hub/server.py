@@ -51,7 +51,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import nearby
 import winui
 
-VERSION = "1.7.0"
+VERSION = "1.8.0"
 HUB_DIR = os.path.dirname(os.path.abspath(__file__))
 APP_DIR = os.path.dirname(HUB_DIR)          # project root: hub/, web/, data/, python/
 WEB_DIR = os.path.join(APP_DIR, "web")
@@ -251,6 +251,7 @@ def clean_task(t):
         "updatedAt": upd,
         "deleted": bool(t.get("deleted")),
         "device": s(t.get("device"), 64),
+        "by": t["by"][:64] if isinstance(t.get("by"), str) else None,   # who added it; None: not said, see Store.sync
     }
 
 
@@ -268,6 +269,11 @@ class Store:
         self.epoch = data.get("epoch") or secrets.token_hex(8)
         self.seq = int(data.get("seq") or 0)
         self.tasks = data.get("tasks") or {}
+        old = [t for t in self.tasks.values() if not isinstance(t.get("by"), str)]
+        if old:     # from before 1.8: nobody wrote down who added them. The new number lets every device hear of it
+            self.seq += 1
+            for t in old:
+                t["by"], t["_seq"] = "", self.seq
         self._save()
 
     def _save(self):
@@ -293,7 +299,20 @@ class Store:
     def _public(t):
         return {k: v for k, v in t.items() if k != "_seq"}
 
-    def sync(self, changes, since, client_epoch):
+    def _added_by(self, t, cur, did):
+        """Who added a task is settled once: by the device that first sends it, not by later changes."""
+        if cur is not None:
+            return cur["by"]
+        if t["by"] is not None:
+            return t["by"]
+        first = self.tasks.get(t["id"].split("~")[0])   # a repeating task stays with the device that began it
+        if first:
+            return first["by"]
+        return did["as"] if t["device"] and t["device"] == did["id"] else ""
+
+    def sync(self, changes, since, client_epoch, did="", as_id=None):
+        """did is the device that asks; its new tasks are kept as added by as_id ("pc" for the apps on this PC)."""
+        did = {"id": did, "as": did if as_id is None else as_id}
         with self.lock:
             if client_epoch and client_epoch != self.epoch:
                 since = 0  # this hub's data was reset/replaced - send everything
@@ -307,6 +326,7 @@ class Store:
                 cur = self.tasks.get(t["id"])
                 if cur is None or is_newer(t, cur):
                     self.seq += 1
+                    t["by"] = self._added_by(t, cur, did)
                     t["_seq"] = self.seq
                     self.tasks[t["id"]] = t
                     changed = True
@@ -997,6 +1017,7 @@ DISCOVERY = None
 LAN_SEEN = threading.Event()    # set once any other device has reached this PC: the firewall lets phones in
 DEVICES_LOCK = threading.Lock()
 DEVICES = {}                    # device id -> {"name", "lastSeen"}
+IDS = {}                        # device id or "pc" -> {"code", "name"}
 
 
 def ca_fp():
@@ -1010,10 +1031,39 @@ def hub_card():
             "fp": fp, "v": VERSION}
 
 
+def give_id(did, name):
+    """Every device gets a number of 4 digits that no other one has, for people to tell them apart. It opens nothing.
+
+    Kept in state.json for good, so that a device that was away for long still has its number and its tasks a name.
+    """
+    def f(st):
+        ids = st.get("ids") if isinstance(st.get("ids"), dict) else {}
+        had = ids.get(did)
+        if had and had["name"] == name or not had and len(ids) >= 500:
+            return None
+        used = {v["code"] for v in ids.values()}
+        code = had["code"] if had else next(c for c in iter(lambda: str(1000 + secrets.randbelow(9000)), "") if c not in used)
+        ids[did] = {"code": code, "name": name}
+        st["ids"] = ids
+        return ids
+    if (IDS.get(did) or {}).get("name") == name:
+        return
+    now = update_state(f)
+    if now:
+        IDS.update(now)
+        if BOARD:
+            BOARD.touch()
+
+
+def id_list():
+    return [dict(v, id=k) for k, v in sorted(list(IDS.items()), key=lambda x: (x[0] != "pc", x[1]["name"].lower(), x[1]["code"]))]
+
+
 def device_seen(did, name):
     """A phone synced. Remembered so the PC can show who is connected."""
-    if not isinstance(did, str) or not did or not isinstance(name, str):
+    if not isinstance(did, str) or not 1 <= len(did) <= 64 or not isinstance(name, str):
         return
+    give_id(did, nearby.clean_name(name))
     now = int(time.time())
     with DEVICES_LOCK:
         old = DEVICES.get(did)
@@ -1317,9 +1367,12 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(body, dict):
                 return self._json(400, {"error": "bad request"})
             since = body.get("since") if isinstance(body.get("since"), int) else 0
-            res = STORE.sync(body.get("changes") or [], max(0, since), str(body.get("epoch") or ""))
+            did, name = body.get("deviceId"), body.get("deviceName")
+            device_seen(did, name)      # first, so that its number is known when others hear of its tasks
+            did = did[:64] if isinstance(did, str) else ""
+            res = STORE.sync(body.get("changes") or [], max(0, since), str(body.get("epoch") or ""), did,
+                             "pc" if self._is_local_request() and not isinstance(name, str) else did)
             res["serverTime"] = int(time.time() * 1000)
-            device_seen(body.get("deviceId"), body.get("deviceName"))
             if BOARD.wish:
                 res["wish"] = BOARD.wish
             return self._json(200, res)
@@ -1382,7 +1435,7 @@ class Handler(BaseHTTPRequestHandler):
         if wait and isinstance(rev, int):
             BOARD.wait(rev, wait)
         res = BOARD.view(did)
-        res.update(epoch=STORE.epoch, seq=STORE.seq, name=host_label(), devices=[dict(d, online=d["online"] or d["id"] == did) for d in device_list()])
+        res.update(epoch=STORE.epoch, seq=STORE.seq, name=host_label(), ids=id_list(), devices=[dict(d, online=d["online"] or d["id"] == did) for d in device_list()])
         device_seen(did if did != "pc" else None, body.get("deviceName"))
         return self._json(200, res)
 
@@ -1706,6 +1759,12 @@ def main():
 
     STORE = Store(os.path.join(DATA_DIR, "tasks.json"))
     BOARD = Board()
+    DEVICES.update({k: v for k, v in (read_json(state_path(), {}).get("devices") or {}).items()
+                    if isinstance(v, dict) and isinstance(v.get("lastSeen"), int) and isinstance(v.get("name"), str)})
+    IDS.update(read_json(state_path(), {}).get("ids") or {})
+    give_id("pc", host_label())
+    for k, v in list(DEVICES.items()):
+        give_id(k, v["name"])
 
     try:
         http = HubServer(("0.0.0.0", port), Handler)
@@ -1726,8 +1785,6 @@ def main():
         logging.exception("HTTPS disabled")
         say("Note: secure (HTTPS) mode for the phone is off: %s" % e)
 
-    DEVICES.update({k: v for k, v in (read_json(state_path(), {}).get("devices") or {}).items()
-                    if isinstance(v, dict) and isinstance(v.get("lastSeen"), int) and isinstance(v.get("name"), str)})
     if os.name == "nt":
         tray = winui.Tray(os.path.join(WEB_DIR, "icons", "taskbridge.ico"), "Task String", [
             ("Open Task String", open_dashboard), ("Quit Task String", STOP.set)])

@@ -34,6 +34,7 @@ public sealed partial class HubServer(string data, string web, string? apk, stri
     readonly Limiter limiter = new();
     readonly CancellationTokenSource stop = new();
     readonly Dictionary<string, (string Name, long Seen, long Saved)> devices = [];
+    readonly Dictionary<string, (string Code, string Name)> ids = [];     // by device, and "pc" for this computer
     readonly Lock cfgGate = new(), devGate = new();
     readonly List<WebApplication> servers = [];
     JsonObject cfg = [];
@@ -99,6 +100,9 @@ public sealed partial class HubServer(string data, string web, string? apk, stri
         store = new Store(Path.Combine(data, "tasks.json"), board.Touch);
         foreach (var (id, d) in state.Use(s => s["devices"]?.DeepClone()) as JsonObject ?? [])
             if (d?["name"].Str() is { } n && d["lastSeen"].Whole() is { } at) devices[id] = (n, at, 0);
+        foreach (var (id, d) in state.Use(s => s["ids"]?.DeepClone()) as JsonObject ?? []) ids[id] = (d?["code"].Str() ?? "", d?["name"].Str() ?? "");
+        GiveId("pc", Net.HostLabel);
+        foreach (var (id, d) in devices.ToList()) GiveId(id, d.Name);
         await http.StartAsync();
         servers.Add(http);
         try
@@ -173,9 +177,39 @@ public sealed partial class HubServer(string data, string web, string? apk, stri
         var fp = https ? certs.Fingerprint : "";
         return new() { ["id"] = fp.Length >= 16 ? fp[..16] : "", ["name"] = Net.HostLabel, ["http"] = Port, ["https"] = SafePort, ["fp"] = fp, ["v"] = version };
     }
+    /// <summary>
+    /// Every device gets a number of 4 digits that no other one has, for people to tell them apart. It opens nothing.
+    /// Kept in state.json for good, so that a device that was away for long still has its number and its tasks a name.
+    /// </summary>
+    void GiveId(string id, string name)
+    {
+        lock (devGate) if (ids.GetValueOrDefault(id).Name == name) return;
+        var all = state.Use(s =>
+        {
+            var was = s["ids"] as JsonObject;
+            if (was == null) s["ids"] = was = [];
+            var had = was[id] as JsonObject;
+            if (had == null && was.Count >= 500) return null;
+            var used = was.Select(v => v.Value?["code"].Str()).ToHashSet();
+            var code = had?["code"].Str();
+            while (code == null || had == null && used.Contains(code)) code = RandomNumberGenerator.GetInt32(1000, 10000).ToString();
+            was[id] = new JsonObject { ["code"] = code, ["name"] = name };
+            return was.DeepClone() as JsonObject;
+        });
+        if (all == null) return;
+        lock (devGate) foreach (var (k, v) in all) ids[k] = (v?["code"].Str() ?? "", v?["name"].Str() ?? "");
+        board.Touch();
+    }
+    JsonArray Ids()
+    {
+        lock (devGate)
+            return [.. ids.OrderBy(d => d.Key != "pc").ThenBy(d => d.Value.Name.ToLowerInvariant(), StringComparer.Ordinal).ThenBy(d => d.Value.Code, StringComparer.Ordinal)
+                .Select(d => new JsonObject { ["id"] = d.Key, ["code"] = d.Value.Code, ["name"] = d.Value.Name })];
+    }
     void Seen(string? id, JsonNode? name)
     {
-        if (id is not { Length: > 0 } || name.Str() is not { } said) return;
+        if (id is not { Length: >= 1 and <= 64 } || name.Str() is not { } said) return;
+        GiveId(id, Net.CleanName(said));
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         JsonObject keep = [];
         lock (devGate)
@@ -375,9 +409,10 @@ public sealed partial class HubServer(string data, string web, string? apk, stri
         {
             case "/api/sync":
                 if (any is not JsonObject) { await Json(c, 400, Error("bad request")); return; }
-                var r = store.Sync(body["changes"] as JsonArray, Math.Max(0, body["since"].Whole() ?? 0), body["epoch"].Str() ?? "");
+                Seen(body["deviceId"].Str(), body["deviceName"]);       // first, so that its number is known when others hear of its tasks
+                var who = body["deviceId"].Str()?.Cut(64) ?? "";
+                var r = store.Sync(body["changes"] as JsonArray, Math.Max(0, body["since"].Whole() ?? 0), body["epoch"].Str() ?? "", who, local && body["deviceName"].Str() == null ? "pc" : who);
                 r["serverTime"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                Seen(body["deviceId"].Str(), body["deviceName"]);
                 if (board.Wish is { } wish) r["wish"] = wish;
                 await Json(c, 200, r);
                 return;
@@ -413,7 +448,7 @@ public sealed partial class HubServer(string data, string web, string? apk, stri
                 var wait = Math.Clamp(body["wait"].Number() ?? 0, 0, 25);
                 if (wait > 0 && body["rev"].Whole() is { } rev) await board.Wait(rev, wait, c.RequestAborted);
                 var v = board.View(did);
-                v["epoch"] = store.Epoch; v["seq"] = store.Seq; v["name"] = Net.HostLabel; v["devices"] = Devices(did);
+                v["epoch"] = store.Epoch; v["seq"] = store.Seq; v["name"] = Net.HostLabel; v["ids"] = Ids(); v["devices"] = Devices(did);
                 if (did != "pc") Seen(did, body["deviceName"]);
                 await Json(c, 200, v);
                 return;

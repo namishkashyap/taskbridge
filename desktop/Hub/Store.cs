@@ -54,6 +54,9 @@ sealed partial class Store
         Epoch = d?["epoch"].Str() is { Length: > 0 } e ? e : Files.Random(8);
         Seq = d?["seq"].Whole() ?? 0;
         if (d?["tasks"] is JsonObject all) foreach (var (id, t) in all.ToList()) if (t is JsonObject o) { all.Remove(id); tasks[id] = o; }
+        var old = tasks.Values.Where(t => t["by"].Str() == null).ToList();
+        if (old.Count > 0) Seq++;       // from before 1.8: nobody wrote down who added them. The new number lets every device hear of it
+        foreach (var t in old) { t["by"] = ""; t["_seq"] = Seq; }
         Save();
     }
 
@@ -86,6 +89,7 @@ sealed partial class Store
             ["repeat"] = Form("repeat", RepeatForm()), ["priority"] = t["priority"].Str() == "high" ? "high" : "normal",
             ["status"] = t["status"].Str() is "todo" or "doing" or "done" ? t["status"].Str() : "todo", ["startedAt"] = Num(t["startedAt"]), ["doneAt"] = Num(t["doneAt"]),
             ["createdAt"] = Num(t["createdAt"]) is > 0 and var c ? c : at, ["updatedAt"] = at, ["deleted"] = t["deleted"].Yes(), ["device"] = Short(t["device"], 64),
+            ["by"] = t["by"].Str()?.Cut(64),     // who added it; null: not said, see Sync
         };
     }
     static bool Newer(JsonObject a, JsonObject b)
@@ -95,7 +99,14 @@ sealed partial class Store
     }
     static JsonObject Public(JsonObject t) { var o = (JsonObject)t.DeepClone(); o.Remove("_seq"); return o; }
 
-    public JsonObject Sync(JsonArray? changes, long since, string epoch)
+    /// <summary>Who added a task is settled once: by the device that first sends it, not by later changes.</summary>
+    string AddedBy(JsonObject t, JsonObject? cur, string did, string asId) =>
+        cur?["by"].Str() ?? t["by"].Str() ?? tasks.GetValueOrDefault(t["id"].Str()!.Split('~')[0])?["by"].Str()     // a repeating task stays with the device that began it
+        ?? (t["device"].Str() is { Length: > 0 } d && d == did ? asId : "");
+
+    /// <param name="did">the device that asks</param>
+    /// <param name="asId">its new tasks are kept as added by this one: "pc" for the apps on this computer</param>
+    public JsonObject Sync(JsonArray? changes, long since, string epoch, string did = "", string asId = "")
     {
         var changed = false;
         JsonObject reply;
@@ -109,6 +120,7 @@ sealed partial class Store
                 var id = t["id"].Str()!;
                 asked.Add(id);
                 if (tasks.TryGetValue(id, out var cur) && !Newer(t, cur)) continue;
+                t["by"] = AddedBy(t, cur, did, asId);
                 t["_seq"] = ++Seq;
                 tasks[id] = t;
                 changed = true;

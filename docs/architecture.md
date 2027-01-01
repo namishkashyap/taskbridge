@@ -54,7 +54,8 @@ One task:
   "createdAt": 1797357281196,
   "updatedAt": 1797357281196,
   "deleted": false,
-  "device": "b3f0…"
+  "device": "b3f0…",            // who changed it last
+  "by": "b3f0…"                 // who added it; the hub fills it in
 }
 ```
 

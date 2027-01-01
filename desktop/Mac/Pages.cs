@@ -23,6 +23,7 @@ sealed class TasksPage : UserControl
     readonly ContentControl noneIcon = new() { HorizontalAlignment = HorizontalAlignment.Center };
     readonly StackPanel empty;
     readonly Button aloud;
+    readonly ComboBox by = new() { MinWidth = 128, VerticalAlignment = VerticalAlignment.Top, ItemsSource = new[] { "By date", "By device" } };
     System.Diagnostics.Process? voice;
 
     public TasksPage()
@@ -30,15 +31,16 @@ sealed class TasksPage : UserControl
         aloud = Ui.Button("", Aloud);
         aloud.VerticalAlignment = VerticalAlignment.Top;
         Quiet();
+        by.SelectionChanged += (_, _) => { if (by.IsVisible && by.SelectedIndex >= 0 && App.Engine.ByDevice != (by.SelectedIndex == 1)) App.Engine.ByDevice = by.SelectedIndex == 1; };
         none.TextAlignment = TextAlignment.Center;
         empty = Ui.Column(12, noneIcon, none);
         empty.HorizontalAlignment = HorizontalAlignment.Center; empty.VerticalAlignment = VerticalAlignment.Center; empty.MaxWidth = 360;
         noneIcon.Paint(ForegroundProperty, "Quiet");
-        Content = Ui.Rows("Auto,*", 0, Ui.Columns("*,Auto", 16, Ui.Column(4, head, brief), aloud).At(32, 24, 32, 8), new Panel { Children = { list, empty } });
+        Content = Ui.Rows("Auto,*", 0, Ui.Columns("*,Auto", 16, Ui.Column(4, head, brief), new Panel { Children = { aloud, by.Named("Group tasks") } }).At(32, 24, 32, 8), new Panel { Children = { list, empty } });
     }
     public void Fill(IReadOnlyList<TaskItem> active, string view)
     {
-        if (view == "all") Put(Lists.ForAll(active), "All tasks", Words.Plural(active.Count(t => !t.Done), "open task"), view, "all", "No open tasks. Write one below.");
+        if (view == "all") Put(App.Engine.ByDevice ? Lists.ForDevices(active, App.Engine.Makers, App.Engine.AddedBy) : Lists.ForAll(active), "All tasks", Words.Plural(active.Count(t => !t.Done), "open task"), view, "all", "No open tasks. Write one below.");
         else if (view == "done") Put(Lists.ForDone(active), "Done", Words.Plural(active.Count(t => t.Done), "task") + " finished", view, "done", "Finished tasks show up here.");
         else Put(Lists.ForToday(active), Words.LongDay(Words.Ymd(DateTime.Today)), Lists.Brief(active), view, "today", "Nothing planned for today. Write a task below, the way you would say it.");
     }
@@ -51,6 +53,8 @@ sealed class TasksPage : UserControl
     {
         head.Text = title; brief.Text = about;
         aloud.IsVisible = view == "today";
+        by.IsVisible = view == "all" && App.Engine.Makers.Count > 1;
+        by.SelectedIndex = App.Engine.ByDevice ? 1 : 0;
         list.Show(groups, view);
         empty.IsVisible = groups.Count == 0;
         if (none.Text != nothing) { none.Text = nothing; noneIcon.Content = new Icon(icon, 40); }
@@ -215,22 +219,22 @@ sealed class DevicesPage : UserControl
     {
         says.Text = engine.State == Link.Ok ? $"Everything is saved on this Mac. Last looked at {Words.TimeText(Words.Hm(Words.Local(engine.LastSync)))}." : engine.Problem + ". Changes wait on this Mac until it is back.";
         others = engine.Near.Devices;
-        var now = string.Join(",", others.Select(d => $"{d.Id}{d.Name}{d.Online}{(d.Online ? 0 : d.LastSeen)}")) + engine.State + engine.Pair?.Name;
+        var now = string.Join(",", others.Select(d => $"{d.Id}{d.Name}{d.Online}{(d.Online ? 0 : d.LastSeen)}")) + engine.State + engine.Pair?.Name + string.Join(",", engine.Makers.Select(m => m.Id + m.Code));
         if (now == seen) return;
         seen = now;
         all.Children.Clear();
-        Row("computer", engine.Pair?.Name ?? Environment.MachineName, "This Mac", engine.State == Link.Ok);
-        foreach (var d in others) Row("phone", d.Name, d.Online ? "Connected" : "Last here " + Words.Since(d.LastSeen * 1000), d.Online);
+        Row("computer", engine.Pair?.Name ?? Environment.MachineName, engine.Code("pc"), "This Mac", engine.State == Link.Ok);
+        foreach (var d in others) Row("phone", d.Name, engine.Code(d.Id), d.Online ? "Connected" : "Last here " + Words.Since(d.LastSeen * 1000), d.Online);
         var was = to.SelectedIndex;
-        to.ItemsSource = others.Select(d => d.Name).ToList();
+        to.ItemsSource = others.Select(d => engine.Code(d.Id) is { Length: > 0 } c ? $"{d.Name} · {c}" : d.Name).ToList();
         to.SelectedIndex = others.Count == 0 ? -1 : Math.Clamp(was, 0, others.Count - 1);
         sendPart.IsVisible = others.Count > 0 && engine.State == Link.Ok;
     }
-    void Row(string icon, string name, string state, bool on)
+    void Row(string icon, string name, string code, string state, bool on)
     {
         var dot = Ui.Dot();
         dot.Paint(Shape.FillProperty, on ? "Good" : "Quiet");
-        all.Children.Add(Ui.Card(Ui.Columns("Auto,*,Auto", 16, new Icon(icon), Ui.Text(name), Ui.Row(8, dot, Ui.Text(state, "quiet")))));
+        all.Children.Add(Ui.Card(Ui.Columns("Auto,*,Auto", 16, new Icon(icon), Ui.Row(12, Ui.Text(name), Ui.Text(code == "" ? "" : "ID " + code, "quiet")), Ui.Row(8, dot, Ui.Text(state, "quiet")))));
     }
     void Draw()
     {

@@ -93,7 +93,7 @@
     const read = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
     meta = Object.assign({
       deviceId: '', deviceName: '', key: '', server: '', lastSeq: 0, epoch: '', clockOffset: 0,
-      lastSyncAt: 0, voiceLang: '', view: 'today', pairDismissed: false,
+      lastSyncAt: 0, voiceLang: '', view: 'today', pairDismissed: false, ids: [], byDevice: false,
     }, read('tb.meta', {}));
     if (!meta.deviceId) meta.deviceId = randomId();
     if (!meta.deviceName) meta.deviceName = guessDeviceName();
@@ -224,6 +224,15 @@
     byDate.forEach((items, due) => groups.push({ title: P.formatDay(due), cls: due === td ? 'g-today' : '', items }));
     groups.push({ title: 'No date', cls: 'g-pending', items: open.filter((t) => t.status !== 'doing' && !t.due).sort(byWhen) });
     return groups;
+  }
+
+  /** A part for each device, by who added the task; this device comes first. A task written just now has not been to the PC yet. */
+  const labelOf = (m) => `${m.name} · ${m.code}`;
+  const addedBy = (t) => (typeof t.by === 'string' ? t.by : t.device === meta.deviceId ? me() : '');
+  function deviceGroups() {
+    const open = active().filter((t) => t.status !== 'done').sort(byWhen), known = new Set(meta.ids.map((m) => m.id));
+    return meta.ids.slice().sort((a, b) => (b.id === me()) - (a.id === me())).map((m) => ({ title: labelOf(m), items: open.filter((t) => addedBy(t) === m.id) }))
+      .concat({ title: 'Other tasks', items: open.filter((t) => !known.has(addedBy(t))) });
   }
 
   function doneGroups() {
@@ -423,6 +432,9 @@
 
   function renderList() {
     $$('.tabs [role=tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === meta.view)));
+    const parts = meta.view === 'all' && meta.ids.length > 1, byDevice = parts && meta.byDevice;
+    $('#by').hidden = !parts;
+    $$('#by button').forEach((b) => b.setAttribute('aria-pressed', String(!!b.dataset.v === byDevice)));
     if (meta.view === 'today' && design() === 'day') { $('#list').innerHTML = hoursHtml(); return; }
     if (meta.view === 'month') {
       const at = dayShown(), list = (daysOf(at, at).get(at) || []).sort((a, b) => byWhen(a.t, b.t)), title = at === todayStr() ? 'Today' : longDay(at);
@@ -430,11 +442,12 @@
       $('#list').innerHTML = g.length ? g.map(groupHtml).join('') : `<h2 class="group-title"><span>${esc(title)}</span></h2>` + emptyHtml('month');
       return;
     }
-    const groups = meta.view === 'all' ? allGroups() : meta.view === 'done' ? doneGroups() : todayGroups();
+    const groups = byDevice ? deviceGroups() : meta.view === 'all' ? allGroups() : meta.view === 'done' ? doneGroups() : todayGroups();
     const html = groups.filter((g) => g.items.length).map(groupHtml).join('');
     const hasOpen = groups.some((g) => g.items.length && g.cls !== 'g-done');
     $('#list').innerHTML = (meta.view === 'today' && !hasOpen ? emptyHtml('today') : '') + (html || (meta.view !== 'today' ? emptyHtml(meta.view) : ''));
   }
+  $('#by').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { meta.byDevice = !!b.dataset.v; saveMeta(); renderList(); } });
   $('#head').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
@@ -712,7 +725,7 @@
         tasks.set(t.id, t);
         dirty.delete(t.id);
         changed = true;
-      }
+      } else if (typeof t.by === 'string' && t.by !== cur.by) { cur.by = t.by; changed = true; } // the PC knows who added it
     }
     return changed;
   }
@@ -819,6 +832,7 @@
     const texts = JSON.stringify(board.texts);
     Object.assign(board, { rev: n.rev || 1, name: n.name || '', devices: n.devices || [], texts: n.texts || [], look: n.look || null });
     if (n.look) L.setWall(n.look);
+    if (n.ids && JSON.stringify(n.ids) !== JSON.stringify(meta.ids)) { meta.ids = n.ids; saveMeta(); renderList(); }
     if (n.epoch !== meta.epoch || n.seq !== meta.lastSeq) sync();
     if (JSON.stringify(board.texts) !== texts) renderInbox();
     if ($('#devices-dialog').open) renderDevices();
@@ -865,16 +879,17 @@
   function renderDevices() {
     const on = syncState === 'ok', rows = [];
     const seen = (s) => { const d = new Date(s * 1000); return (P.ymd(d) === todayStr() ? 'today at ' : P.formatDay(P.ymd(d)) + ' at ') + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
-    const row = (name, live_, text) => rows.push(`<li><span class="dot ${live_ ? 'ok' : ''}"></span><b>${esc(name)}</b><small>${esc(text)}</small></li>`);
-    if (!isLocalPC) row(meta.deviceName, true, 'this device');
-    if (isLocalPC || on || board.name) row(board.name || 'Your PC', on, isLocalPC ? 'this PC' : on ? 'connected' : 'not reached');
+    const code = (id) => (meta.ids.find((m) => m.id === id) || {}).code || '', named = (id, name) => (code(id) ? `${name} · ${code(id)}` : name);
+    const row = (id, name, live_, text) => rows.push(`<li><span class="dot ${live_ ? 'ok' : ''}"></span><b>${esc(name)}</b><span class="code">${code(id) ? 'ID ' + esc(code(id)) : ''}</span><small>${esc(text)}</small></li>`);
+    if (!isLocalPC) row(meta.deviceId, meta.deviceName, true, 'this device');
+    if (isLocalPC || on || board.name) row('pc', board.name || 'Your PC', on, isLocalPC ? 'this PC' : on ? 'connected' : 'not reached');
     const others = board.devices.filter((d) => d.id !== meta.deviceId);
-    others.forEach((d) => row(d.name, d.online && on, d.online && on ? 'connected' : 'last here ' + seen(d.lastSeen)));
+    others.forEach((d) => row(d.id, d.name, d.online && on, d.online && on ? 'connected' : 'last here ' + seen(d.lastSeen)));
     $('#d-list').innerHTML = rows.join('');
     $('#d-status').innerHTML = `<span class="dot ${$('#sync-pill').className.split(' ')[1] || ''}"></span><span>${esc(syncDetail())}</span>`;
     $('#d-connect').hidden = !isLocalPC;
     $('#d-connect').textContent = others.length ? 'Connect another phone' : 'Connect a phone';
-    const to = (isLocalPC ? [] : [['pc', board.name || 'Your PC']]).concat(others.slice(0, 4).map((d) => [d.id, d.name]));
+    const to = (isLocalPC ? [] : [['pc', board.name || 'Your PC']]).concat(others.slice(0, 4).map((d) => [d.id, others.some((o) => o !== d && o.name === d.name) ? named(d.id, d.name) : d.name]));
     $('#d-send').hidden = !on || !board.rev || !to.length;
     if (!to.some(([id]) => id === sendTo)) sendTo = to.length ? to[0][0] : '';
     const html = to.map(([id, name]) => `<button type="button" data-v="${esc(id)}" aria-pressed="${id === sendTo}">${esc(name)}</button>`).join('');

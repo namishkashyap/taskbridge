@@ -3,6 +3,21 @@
 All notable changes to TaskBridge are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.8.0 - 2027-01-01
+
+Every device has its own number, and its tasks their own part. Update the PC first; older apps keep working with it.
+
+### Added
+- **A number of 4 digits for each device**, next to its name in Devices. No two are the same, so two phones of one kind can be told apart. It stays when the device gets another name. It is only a name: connecting a phone still needs Connect on both, or the pairing code.
+- **All tasks by device**: a part for each device with the open tasks that were added on it. *By date* and *By device* change between the two. It shows once there are two devices.
+- The PC now keeps who added a task. Later changes by another device do not move it, and a repeating task stays with the device that began it.
+
+### Changed
+- The shortcuts that the Windows installer makes are called Task String; it takes the ones called TaskBridge away.
+
+### Good to know
+- Tasks from before this version are under *Other tasks*, because only the device that changed them last was written down.
+
 ## 1.7.0 - 2027-01-01
 
 Task String is a real Windows app now, and there is one for the Mac. The phone stays as it is.

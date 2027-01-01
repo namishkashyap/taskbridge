@@ -179,6 +179,7 @@ main { max-width: 760px; margin: 0 auto; padding: 0 16px 16px; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 
 /* ---------- tasks ---------- */
+.by { max-width: 320px; margin: 0 0 16px; } .by[hidden] { display: none; }
 .group { margin: 0 0 24px; position: relative; }
 .group-title { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; min-height: 28px; font-size: 1rem; line-height: 1.4; color: var(--text); }
 .group-title > span:first-child::before { content: var(--wrap-a); color: var(--accent); } .group-title > span:first-child::after { content: var(--wrap-b); color: var(--accent); }
@@ -301,7 +302,7 @@ dialog.sheet form, .sheet-inner { padding: 0 16px calc(16px + env(safe-area-inse
 label.toggle { display: flex; gap: 12px; align-items: center; min-height: 44px; } label.toggle input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
 .set-block { display: flex; flex-direction: column; gap: 12px; padding-top: 16px; border-top: 1px solid var(--line); } .set-block:first-of-type { border-top: 0; padding-top: 0; } .set-block h3 { margin: 0; font-size: 1rem; } .set-block p { margin: 0; } .set-block.disabled label.toggle { opacity: .55; }
 .status-line { display: flex; gap: 8px; align-items: baseline; margin: 0; } .status-line .dot { transform: translateY(-1px); }
-.d-list li { display: flex; align-items: baseline; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); } .d-list li:first-child { border-top: 0; } .d-list b { font-weight: 600; } .d-list small { margin-left: auto; color: var(--muted); font-size: .875rem; text-align: right; }
+.d-list li { display: flex; align-items: baseline; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); } .d-list li:first-child { border-top: 0; } .d-list b { font-weight: 600; } .d-list .code { color: var(--muted); font-variant-numeric: tabular-nums; } .d-list small { margin-left: auto; color: var(--muted); font-size: .875rem; text-align: right; }
 .connect { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; } .qr { width: 200px; height: 200px; flex: none; background: #fff; color: #000; border-radius: 12px; padding: 8px; display: grid; place-items: center; } .qr svg { width: 100%; height: 100%; } .steps { margin: 0; padding-left: 20px; flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 8px; }
 code { font: 600 .875rem "Cascadia Mono", ui-monospace, Menlo, Consolas, monospace; background: var(--inner); padding: 2px 6px; border-radius: 6px; } #s-ip { border: 1px solid var(--edge); border-radius: 8px; background: var(--bg); min-height: 32px; padding: 0 8px; } .about { padding-top: 12px; border-top: 1px solid var(--line); margin: 0; }
 

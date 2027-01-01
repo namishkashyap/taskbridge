@@ -82,8 +82,9 @@ class Hub:
         t = re.sub(r"\b[0-9a-f]{32}\b", "R32", t)
         t = re.sub(r"\b[0-9a-f]{16}\b", "R16", t)
         t = re.sub(r'("firewall": )"\w+"', r'\1"F"', t)      # only Windows has one to open
-        # devices seen in the same second may stand in either order
-        t = re.sub(r'("devices": \[)(\{[^\]]*\})\]', lambda m: m[1] + ", ".join(sorted(re.findall(r"\{[^}]*\}", m[2]))) + "]", t)
+        t = re.sub(r'("code": )"\d{4}"', r'\1"C"', t)
+        # devices seen in the same second, or with the same name, may stand in either order
+        t = re.sub(r'("(?:devices|ids)": \[)(\{[^\]]*\})\]', lambda m: m[1] + ", ".join(sorted(re.findall(r"\{[^}]*\}", m[2]))) + "]", t)
         return re.sub(r'("(?:serverTime|lastSeen|at)": )\d+', r"\1T", t)
 
     def stop(self):
@@ -173,6 +174,9 @@ def main():
                 s(task("r" + r, 7, repeat=r, due="2026-01-01\n"))
             s("x", None, 5, [], {"id": ""}, {"id": "x" * 65, "updatedAt": 1}, {"id": "n"}, {"id": "n", "updatedAt": "1"}, {"id": "n", "updatedAt": 1e15}, {"id": "n", "updatedAt": True})
             s(task("a", 2000, deleted=True), deviceId="ph1", deviceName="  My\tphone  ")
+            s(task("p1", 5, device="ph1"), task("p2", 5, device="else"), task("p3", 5, by="ph7"), task("p4", 5, by=5), deviceId="ph1", deviceName="Phone")
+            s(task("p1", 9, device="ph2"), dict(task("p2", 9), by="ph2"), task("p1~20270101", 5, device="ph2"), task("q", 5, device="ph2"), deviceId="ph2", deviceName="Tablet")
+            s(task("o1", 5, device="page"), deviceId="page"); s(task("o2", 5, device="far"), deviceId="far", deviceName=5); s(deviceId="x" * 65, deviceName="Long")
             for raw in (b"", b"{", b"[]", b"5", b"null", b"\xff", b'{"changes":5}', b'{"changes":{}}'):
                 ask("POST", "/api/sync", raw=raw)
             ask("POST", "/api/sync", {}, key=None); ask("POST", "/other", {})

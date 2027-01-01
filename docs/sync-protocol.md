@@ -103,6 +103,8 @@ Response `200`:
 
 Input is cleaned before it is stored: unknown fields are dropped, `title` is cut to 500 characters and `notes` to 5,000, `due`/`time` must match `YYYY-MM-DD`/`HH:MM`, `status` and `priority` fall back to `todo`/`normal`, and a task without a valid `id` (1–64 characters) or `updatedAt` is ignored. Request bodies over 5 MB are refused.
 
+`by` says who added the task: a device id, `pc` for the apps on the PC itself, or empty when nobody knows (tasks from before 1.8). The hub settles it when it first sees a task and keeps it through later changes, so apps that do not know the field do no harm. The next task of a repeating one gets the same `by`.
+
 ### `GET /api/config` and `POST /api/config`
 
 Authenticated. Reads or changes the shared settings. Only these fields are accepted; invalid values are ignored:
@@ -171,7 +173,8 @@ States: `available`, `waiting` (phone agreed), `approved` (PC agreed), `connecte
 
 All need the key. `deviceId` is the device that asks; `pc` stands for the PC and is only accepted from the PC itself.
 
-- `live` `{ deviceId, rev, wait }` answers when something is newer than `rev`, or after `wait` seconds (at most 25; 24 devices can wait at once). The reply has `rev`, `epoch`, `seq`, `name`, `devices`, `look` and the `texts` for this device. A changed `seq` means: sync now.
+- `live` `{ deviceId, rev, wait }` answers when something is newer than `rev`, or after `wait` seconds (at most 25; 24 devices can wait at once). The reply has `rev`, `epoch`, `seq`, `name`, `devices`, `ids`, `look` and the `texts` for this device. A changed `seq` means: sync now.
+- `ids` is `[ { id, code, name } ]`: every device that ever connected and `pc`, each with a number of 4 digits that no other one has. It is for people only and opens nothing. Kept in `state.json`.
 - `look` `{ look: { name, colors: [6 hex colours], kit } }` stores what String Wall wears. `{ wish: name }` asks the wall for another theme; `/api/sync` passes it on as `wish: { name, at }`.
 - `send` `{ to, text }` keeps a text (at most 5000 characters) for a device; `send/got` `{ deviceId, ids }` removes those it has picked up. At most 50 texts are kept, for 7 days, in `state.json`.
 

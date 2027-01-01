@@ -152,6 +152,23 @@ const LAYOUT = `(() => {
       await pc.js(say('At once please'));
       ok(await phone.until("document.body.textContent.includes('At once please')", 4000), 'a new task reaches the phone');
       const took = Date.now() - t0; ok(took < 1500, 'at once: ' + took + ' ms');
+      // a number for each device, and a part for the tasks it added
+      await phone.js(say('Written on the phone')); await wait(900);
+      for (const [p, mine] of [[pc, 'At once please'], [phone, 'Written on the phone']]) {
+        await p.call('Page.bringToFront');
+        ok(await p.until("(document.querySelector('[data-view=all]').click(), !document.getElementById('by').hidden)", 5000), 'by date or by device');
+        await p.js("document.querySelector('#by [data-v=\"1\"]').click(); 1");
+        const parts = await p.js("[...document.querySelectorAll('#list .group')].map((g) => [g.querySelector('.group-title span').textContent, g.textContent])");
+        ok(parts.length === 3 && parts[0][1].includes(mine) && parts.slice(0, 2).every(([t]) => / · \d{4}$/.test(t)) && parts[2][0] === 'Other tasks', 'this device first, then the others: ' + parts.map((x) => x[0]).join(', '));
+        ok(parts.slice(1).every(([, t]) => !t.includes(mine)), 'each task once');
+        const wrong = await p.js(LAYOUT); ok(!wrong.length, 'by device: ' + wrong.join('; '));
+        await p.shot('by-device-' + (p === pc ? 'pc' : 'phone'));
+        await p.js("document.getElementById('sync-pill').click(); 1");
+        ok(await p.js("[...document.querySelectorAll('#d-list .code')].filter((c) => /^ID \\d{4}$/.test(c.textContent)).length >= 2"), 'the numbers are in the list of devices');
+        const low = await p.js(LAYOUT); ok(!low.length, 'devices: ' + low.join('; '));
+        await p.shot('devices-' + (p === pc ? 'pc' : 'phone'));
+        await p.js("document.getElementById('d-close').click(); document.querySelector('#by [data-v=\"\"]').click(); document.querySelector('[data-view=today]').click(); 1");
+      }
       await post('/api/look', { look: { name: 'Kite', colors: ['CFE3F7', 'FFFFFF', 'D93A2B', 'FFE08A', '14202E', 'C22F22'], kit: { tick: 'Star' } } });
       ok(await phone.until("document.documentElement.dataset.tick === 'Star' && getComputedStyle(document.body).backgroundColor === 'rgb(207, 227, 247)'", 4000), 'the phone wears what the wall wears');
       await phone.js("document.getElementById('sync-pill').click(); document.getElementById('d-text').value = 'See https://example.com/a?b=1.'; document.getElementById('d-go').click(); 1");

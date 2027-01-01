@@ -105,7 +105,11 @@ Choose *Repeats* when you edit a task, or say it ("every Monday"). When you fini
 
 ## Your devices
 
-The sync status at the top opens **Your devices**: who is connected, and **Sync now**. Under **Send a text or link** you can send something to your PC or to another phone. It is shown at the top of the app there, with *Open link*, *Copy* and *Make a task*. The PC also shows a Windows notification. The Android app shows a notification when it is closed, within about 15 minutes. What nobody picks up is deleted after 7 days.
+The sync status at the top opens **Your devices**: who is connected, and **Sync now**. Each device has its own **ID of 4 digits** there, so that two phones with the same name can be told apart. The ID stays the same; it is not a password and nobody can connect with it. (The number you compare when you connect a phone is another one, and new each time.)
+
+With two or more devices, **All** has two orders: **By date** and **By device**. By device gives each device its own part with the open tasks that were added on it. All devices still see all tasks. Tasks from before version 1.8 are under **Other tasks**.
+
+ Under **Send a text or link** you can send something to your PC or to another phone. It is shown at the top of the app there, with *Open link*, *Copy* and *Make a task*. The PC also shows a Windows notification. The Android app shows a notification when it is closed, within about 15 minutes. What nobody picks up is deleted after 7 days.
 
 In the Android app you can also share something from another app to Task String and press **Send to my PC**.
 

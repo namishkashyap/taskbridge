@@ -158,8 +158,12 @@ Section "TaskBridge" SecApp
   ${EndIf}
 
   ; Start menu entry (choices below are re-applied on every install)
-  CreateShortcut "$SMPROGRAMS\TaskBridge.lnk" "$INSTDIR\TaskBridge.exe" "" "$INSTDIR\TaskBridge.exe" 0 SW_SHOWNORMAL "" "Your tasks on this PC and your phone"
+  ; "TaskBridge.lnk" is the name these had before the app was called Task String.
+  Delete "$SMPROGRAMS\TaskBridge.lnk"
+  CreateShortcut "$SMPROGRAMS\Task String.lnk" "$INSTDIR\TaskBridge.exe" "" "$INSTDIR\TaskBridge.exe" 0 SW_SHOWNORMAL "" "Your tasks on this PC and your phone"
+  Delete "$SMSTARTUP\Task String.lnk"
   Delete "$SMSTARTUP\TaskBridge.lnk"
+  Delete "$DESKTOP\Task String.lnk"
   Delete "$DESKTOP\TaskBridge.lnk"
   nsExec::Exec '"$SYSDIR\schtasks.exe" /Delete /TN "${TASK_NAME}" /F'
   Pop $0
@@ -182,7 +186,7 @@ SectionEnd
 
 Section "Start TaskBridge when I sign in" SecStartup
   SetShellVarContext current
-  CreateShortcut "$SMSTARTUP\TaskBridge.lnk" "$INSTDIR\TaskBridge.exe" "--background" "$INSTDIR\TaskBridge.exe" 0 SW_SHOWNORMAL "" "Starts TaskBridge and shows today's tasks"
+  CreateShortcut "$SMSTARTUP\Task String.lnk" "$INSTDIR\TaskBridge.exe" "--background" "$INSTDIR\TaskBridge.exe" 0 SW_SHOWNORMAL "" "Starts Task String and shows today's tasks"
   DetailPrint "TaskBridge will start when you sign in."
 SectionEnd
 
@@ -207,7 +211,7 @@ SectionEnd
 
 Section "Desktop shortcut" SecDesktop
   SetShellVarContext current
-  CreateShortcut "$DESKTOP\TaskBridge.lnk" "$INSTDIR\TaskBridge.exe" "" "$INSTDIR\TaskBridge.exe" 0 SW_SHOWNORMAL "" "Open TaskBridge"
+  CreateShortcut "$DESKTOP\Task String.lnk" "$INSTDIR\TaskBridge.exe" "" "$INSTDIR\TaskBridge.exe" 0 SW_SHOWNORMAL "" "Open Task String"
 SectionEnd
 
 Section "Let my phone connect over Wi-Fi" SecFirewall
@@ -236,8 +240,11 @@ SectionEnd
 Section "Uninstall"
   SetShellVarContext current
   !insertmacro StopHub
+  Delete "$SMSTARTUP\Task String.lnk"
   Delete "$SMSTARTUP\TaskBridge.lnk"
+  Delete "$DESKTOP\Task String.lnk"
   Delete "$DESKTOP\TaskBridge.lnk"
+  Delete "$SMPROGRAMS\Task String.lnk"
   Delete "$SMPROGRAMS\TaskBridge.lnk"
   nsExec::Exec '"$SYSDIR\schtasks.exe" /Delete /TN "${TASK_NAME}" /F'
   Pop $0

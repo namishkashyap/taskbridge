@@ -17,7 +17,7 @@ public sealed partial class TasksPage : UserControl
     {
         var (groups, head, brief) = view switch
         {
-            "all" => (Lists.ForAll(active), "All tasks", Words.Plural(active.Count(t => !t.Done), "open task")),
+            "all" => (App.Engine.ByDevice ? Lists.ForDevices(active, App.Engine.Makers, App.Engine.AddedBy) : Lists.ForAll(active), "All tasks", Words.Plural(active.Count(t => !t.Done), "open task")),
             "done" => (Lists.ForDone(active), "Done", Words.Plural(active.Count(t => t.Done), "task") + " finished"),
             _ => (Lists.ForToday(active), Words.LongDay(Words.Ymd(DateTime.Today)), Lists.Brief(active)),
         };
@@ -38,9 +38,16 @@ public sealed partial class TasksPage : UserControl
         if (Head.Text != head) Head.Text = head;
         Brief.Text = brief;
         Aloud.Visibility = view == "today" ? Visibility.Visible : Visibility.Collapsed;
+        By.Visibility = view == "all" && App.Engine.Makers.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        By.SelectedIndex = App.Engine.ByDevice ? 1 : 0;
         List.Show(groups, view);
         Empty.Visibility = groups.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         (EmptyIcon.Glyph, EmptyText.Text) = none;
+    }
+
+    void OnBy(object sender, SelectionChangedEventArgs e)
+    {
+        if (By.Visibility == Visibility.Visible && By.SelectedIndex >= 0 && App.Engine.ByDevice != (By.SelectedIndex == 1)) App.Engine.ByDevice = By.SelectedIndex == 1;
     }
 
     async void OnAloud(object sender, RoutedEventArgs e)

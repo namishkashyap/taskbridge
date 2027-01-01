@@ -1,6 +1,6 @@
 {
   "name": "taskbridge",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "private": true,
   "description": "One task list on your PC and phone, synced over your own Wi-Fi or LAN. No cloud, no account.",
   "license": "MIT",

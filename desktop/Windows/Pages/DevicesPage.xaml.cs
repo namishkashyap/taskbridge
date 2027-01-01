@@ -30,23 +30,24 @@ public sealed partial class DevicesPage : UserControl
     {
         Says.Text = engine.State == Link.Ok ? $"Everything is saved on this PC. Last looked at {Words.TimeText(Words.Hm(Words.Local(engine.LastSync)))}." : engine.Problem + ". Changes wait on this PC until it is back.";
         others = engine.Near.Devices;
-        var now = string.Join(",", others.Select(d => $"{d.Id}{d.Name}{d.Online}{(d.Online ? 0 : d.LastSeen)}")) + engine.State + engine.Pair?.Name;
+        var now = string.Join(",", others.Select(d => $"{d.Id}{d.Name}{d.Online}{(d.Online ? 0 : d.LastSeen)}")) + engine.State + engine.Pair?.Name + string.Join(",", engine.Makers.Select(m => m.Id + m.Code));
         if (now == seen) return;
         seen = now;
         All.Children.Clear();
-        Row("\uE7F8", engine.Pair?.Name ?? Environment.MachineName, "This PC", engine.State == Link.Ok);
-        foreach (var d in others) Row("\uE8EA", d.Name, d.Online ? "Connected" : "Last here " + Words.Since(d.LastSeen * 1000), d.Online);
+        Row("\uE7F8", engine.Pair?.Name ?? Environment.MachineName, engine.Code("pc"), "This PC", engine.State == Link.Ok);
+        foreach (var d in others) Row("\uE8EA", d.Name, engine.Code(d.Id), d.Online ? "Connected" : "Last here " + Words.Since(d.LastSeen * 1000), d.Online);
         var was = To.SelectedIndex;
-        To.ItemsSource = others.Select(d => d.Name).ToList();
+        To.ItemsSource = others.Select(d => engine.Code(d.Id) is { Length: > 0 } c ? $"{d.Name} · {c}" : d.Name).ToList();
         To.SelectedIndex = others.Count == 0 ? -1 : Math.Clamp(was, 0, others.Count - 1);
         SendPart.Visibility = others.Count > 0 && engine.State == Link.Ok ? Visibility.Visible : Visibility.Collapsed;
     }
-    void Row(string glyph, string name, string state, bool on)
+    void Row(string glyph, string name, string code, string state, bool on)
     {
         var g = new Grid { ColumnSpacing = 16 };
         g.ColumnDefinitions.Add(new() { Width = GridLength.Auto }); g.ColumnDefinitions.Add(new()); g.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
         g.Children.Add(new FontIcon { Glyph = glyph, FontSize = 20 });
         var words = new TextBlock { Text = name, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+        if (code != "") words.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = "   ID " + code, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] });
         Grid.SetColumn(words, 1); g.Children.Add(words);
         var s = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         s.Children.Add(new Microsoft.UI.Xaml.Shapes.Ellipse { Style = (Style)Application.Current.Resources[on ? "DotGood" : "DotOff"] });

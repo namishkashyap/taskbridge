@@ -42,6 +42,13 @@ public static class Lists
         return Full([.. groups]);
     }
 
+    /// <summary>Open tasks in a part for each device, by who added them. The last part has those of which nobody knows.</summary>
+    public static List<Group> ForDevices(IEnumerable<TaskItem> active, IReadOnlyList<Maker> makers, Func<TaskItem, string> addedBy)
+    {
+        var open = active.Where(t => !t.Done).ByWhen().ToLookup(t => makers.Any(m => m.Id == addedBy(t)) ? addedBy(t) : "");
+        return Full([.. makers.Select(m => new Group(m.Label, "device", [.. open[m.Id]])), new("Other tasks", "", [.. open[""]])]);
+    }
+
     public static List<Group> ForDone(IEnumerable<TaskItem> active) =>
         Full(new Group("Finished", "done", [.. active.Where(t => t.Done).OrderByDescending(t => t.DoneAt ?? 0).Take(300)]));
 

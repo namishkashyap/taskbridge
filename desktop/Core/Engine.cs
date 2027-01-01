@@ -42,6 +42,13 @@ public sealed class Engine : IDisposable
     public News Board { get; private set; } = new();
     public Nearby Near { get; private set; } = new();
     public PairInfo? Pair { get; private set; }
+    /// <summary>Every device with its number, this one first; kept here, so the names are there without the hub too.</summary>
+    public IReadOnlyList<Maker> Makers => meta.Ids;
+    public string Code(string device) => meta.Ids.Find(m => m.Id == device)?.Code ?? "";
+    /// <summary>"All tasks" stands by device and not by date.</summary>
+    public bool ByDevice { get => meta.ByDevice && meta.Ids.Count > 1; set { meta.ByDevice = value; Keep(); Changed?.Invoke(); } }
+    /// <summary>Who added a task. One that was just written here has not been to the hub yet.</summary>
+    public string AddedBy(TaskItem t) => t.By ?? (t.Device == meta.DeviceId ? "pc" : "");
     public IReadOnlyList<TaskItem> Active => [.. tasks.Values.Where(t => !t.Deleted)];
     public TaskItem? Find(string id) => tasks.GetValueOrDefault(id) is { Deleted: false } t ? t : null;
 
@@ -243,7 +250,11 @@ public sealed class Engine : IDisposable
             var changed = false;
             foreach (var t in data.Tasks.Where(t => t.Id != ""))
             {
-                if (tasks.TryGetValue(t.Id, out var cur) && !TaskItem.Newer(t, cur)) continue;
+                if (tasks.TryGetValue(t.Id, out var cur) && !TaskItem.Newer(t, cur))
+                {
+                    if (t.By != null && t.By != cur.By) { cur.By = t.By; changed = true; }      // the hub knows who added it
+                    continue;
+                }
                 tasks[t.Id] = t;
                 dirty.Remove(t.Id);
                 changed = true;
@@ -277,6 +288,7 @@ public sealed class Engine : IDisposable
                 if (n == null) { Board.Rev = 0; lost = true; break; }
                 if (n.Rev == 0) n.Rev = 1;
                 Board = n;
+                if (n.Ids.Count > 0 && !n.Ids.Select(m => m.Id + m.Label).SequenceEqual(meta.Ids.Select(m => m.Id + m.Label))) { meta.Ids = n.Ids; Keep(); Changed?.Invoke(); }
                 if (n.Epoch != meta.Epoch || n.Seq != meta.LastSeq) await Sync(); else NewsCame?.Invoke();
             }
         }

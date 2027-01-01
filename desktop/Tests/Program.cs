@@ -104,6 +104,22 @@ try
         a.Bring(t.Id);
         await Until(() => b.Active.Count == 1, "brought back");
 
+        // who added it
+        using var phone = new HttpClient { BaseAddress = new Uri(url) };
+        phone.DefaultRequestHeaders.Add("X-TaskBridge-Key", a.Pair!.Key);
+        await phone.PostAsync("/api/sync", new StringContent("""{"deviceId":"ph","deviceName":"Pixel","changes":[{"id":"of-phone","title":"Of the phone","updatedAt":5,"device":"ph"},{"id":"of-none","title":"Of nobody","updatedAt":5,"device":"gone"}]}"""));
+        await Until(() => a.Find("of-phone") != null && a.Makers.Count == 2 && a.Find(t.Id)?.By == "pc", "the phone's task and its number arrive", 4);
+        Is(a.ByDevice, false, "by date at first");
+        a.ByDevice = true;
+        a.SetStatus("of-phone", "doing");
+        var parts = Lists.ForDevices(a.Active, a.Makers, a.AddedBy);
+        Is(string.Join("|", parts.Select(g => string.Join(",", g.Items.Select(x => x.Title)))), "Water the plants|Of the phone|Of nobody", "a part for each device");
+        Is(parts[1].Title, "Pixel · " + a.Code("ph"), "named by the device and its number");
+        Is(a.Code("ph").Length == 4 && a.Code("pc").Length == 4 && a.Code("ph") != a.Code("pc"), true, "each has its own number");
+        using (var again = new Engine(url, Path.Combine(dir, "a"))) Is(again.ByDevice && again.Makers.Count == 2, true, "and it is kept");
+        a.Remove("of-phone"); a.Remove("of-none");
+        await Until(() => b.Active.Count == 1, "gone again");
+
         var c = await a.SetConfig("digestTime", "08:15");
         Is(c?.DigestTime, "08:15", "a setting is kept");
         Is((await a.SetConfig("openAs", "page"))?.OpenAs, "page", "which window opens is kept");

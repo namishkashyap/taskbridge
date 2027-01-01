@@ -91,6 +91,45 @@ class HubTest(unittest.TestCase):
         self.assertEqual([t["title"] for t in e["tasks"]], ["v2"])
         self.assertNotIn("_seq", e["tasks"][0])
 
+    def test_every_device_has_a_number_and_its_tasks(self):
+        s = lambda did, name, *c: self.req("POST", "/api/sync", dict({"deviceId": did, "changes": list(c)}, **({"deviceName": name} if name else {})), key=self.key)[1]
+        by = lambda: {t["id"]: t["by"] for t in s("ask", "")["tasks"]}
+        before = dict(S.DEVICES)
+        self.addCleanup(lambda: (S.DEVICES.clear(), S.DEVICES.update(before)))
+        for i in range(30):
+            s("many-%d" % i, "Pixel 7a")
+        s("num-a", "Pixel 7a", task("n1", "phone", 5, device="num-a"), task("n9~20260101", "no series here", 5, device="num-a"))
+        s("page", "", task("n2", "pc", 5, device="page"), task("n3", "of nobody", 5, device="long-gone"))
+        ids = lambda: self.req("POST", "/api/live", {"deviceId": "num-a"}, key=self.key)[1]["ids"]
+        first = ids()
+        codes = [d["code"] for d in first]
+        self.assertEqual(len(set(codes)), len(codes), "no two are the same")
+        self.assertTrue(all(len(c) == 4 and c.isdigit() and c[0] != "0" for c in codes))
+        self.assertGreater(len(first), 30, "also of devices that are no longer listed")
+        b = by()
+        self.assertEqual((b["n1"], b["n2"], b["n3"]), ("num-a", "pc", ""))
+        # a later change by another device, with or without the word of an older app, does not move it
+        s("num-b", "Tablet", task("n1", "changed", 9, device="num-b"), dict(task("n2", "changed", 9, device="num-b"), by="num-b"))
+        s("num-b", "Tablet", task("n1~20270101", "the next one", 9, device="num-b"))
+        b = by()
+        self.assertEqual((b["n1"], b["n2"], b["n1~20270101"]), ("num-a", "pc", "num-a"))
+        # another name, the same number
+        s("num-a", "Red phone")
+        code = lambda l: [d["code"] for d in l if d["id"] == "num-a"]
+        self.assertEqual(code(ids()), code(first))
+        self.assertEqual([d["name"] for d in ids() if d["id"] == "num-a"], ["Red phone"])
+        self.assertEqual(S.read_json(S.state_path(), {})["ids"]["num-a"]["code"], code(first)[0])
+
+    def test_tasks_from_before_the_numbers(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "tasks.json")
+            S.write_json(p, {"epoch": "e", "seq": 7, "tasks": {"o": dict(task("o", "old", 5), _seq=3)}})
+            st = S.Store(p)
+            out = st.sync([], 7, "e")
+            self.assertEqual((out["seq"], [t["by"] for t in out["tasks"]]), (8, [""]), "every device hears of it once")
+            self.assertEqual(out["tasks"][0]["title"], "old")
+            self.assertEqual(S.Store(p).seq, 8)
+
     def test_look_of_the_wall(self):
         look = {"name": "Thread", "colors": ["ECE7DD", "#FFFDF8", "8e2f2a", "DFE6E4", "24211D", "A5352E"],
                 "kit": {"tick": "Round", "corner": 99, "bad": "a;b", "x": {"y": 1}}}
