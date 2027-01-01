@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task String and String Wall: brand guideline</title>
+<style>
+@font-face { font-family: Lexend; src: url(../web/fonts/lexend.woff2) format("woff2"); font-weight: 100 900; }
+@page { size: 1280px 720px; margin: 0; }
+:root { --red: #8E2F2A; --accent: #A5352E; --paper: #FFFDF8; --brass: #F0B567; --ink: #24211D; --linen: #ECE7DD; --mist: #DFE6E4; --quiet: #5A554C; --line: #CFC9BD; }
+* { box-sizing: border-box; }
+html { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; font: 18px/28px system-ui, "Segoe UI", sans-serif; color: var(--ink); }
+section { position: relative; width: 1280px; height: 720px; margin: 0 auto; padding: 72px 80px 64px; background: var(--linen); overflow: hidden; break-after: page; }
+section:last-of-type { break-after: auto; }
+h1, h2, h3, b, .name { font-family: Lexend, sans-serif; font-weight: 600; }
+h1 { font-size: 72px; line-height: 80px; margin: 0; letter-spacing: -.02em; }
+h2 { font-size: 40px; line-height: 48px; margin: 0 0 12px; letter-spacing: -.01em; }
+h3 { font-size: 20px; line-height: 28px; margin: 0 0 4px; }
+p { margin: 0 0 12px; max-width: 62ch; }
+small { font-size: 14px; line-height: 20px; color: var(--quiet); display: block; }
+.no { position: absolute; right: 32px; bottom: 20px; font-size: 14px; color: var(--quiet); }
+.cols { display: grid; gap: 32px; margin-top: 32px; }
+.two { grid-template-columns: 1fr 1fr; } .three { grid-template-columns: repeat(3, 1fr); } .four { grid-template-columns: repeat(4, 1fr); } .five { grid-template-columns: repeat(5, 1fr); gap: 24px; } .six { grid-template-columns: repeat(6, 1fr); gap: 20px; }
+.pane { border-radius: 16px; background: var(--paper); display: grid; place-items: center; position: relative; }
+.dark { background: #16120F; color: #F3ECE2; } .dark small, .dark .no { color: #BDB3A8; }
+.red { background: var(--red); color: var(--paper); } .red small, .red .no { color: #EBD3D0; }
+img { display: block; max-width: 100%; }
+.phone { border-radius: 20px; width: 100%; box-shadow: 0 0 0 1px rgba(128,120,110,.45); }
+.sw { border-radius: 16px; height: 184px; padding: 20px; display: flex; flex-direction: column; justify-content: flex-end; font-size: 14px; line-height: 20px; }
+.sw b { font-size: 20px; line-height: 28px; }
+table { border-collapse: collapse; width: 100%; font-size: 16px; line-height: 24px; } td, th { text-align: left; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; } th { font-weight: 600; }
+.bad .pane { height: 184px; } .bad small { margin-top: 8px; color: var(--ink); font-size: 16px; line-height: 24px; }
+ul { margin: 0; padding-left: 20px; }
+</style>
+</head>
+<body>
+
+<section class="red">
+  <svg viewBox="0 0 512 720" style="position:absolute;right:96px;top:0;height:720px" aria-hidden="true"><path d="M376 -40V330C376 412 314 502 240 576L154 488" fill="none" stroke="#FFFDF8" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/><circle cx="154" cy="488" r="40" fill="#F0B567"/></svg>
+  <h1 style="margin-top:176px">Task String<br>String Wall</h1>
+  <p style="margin-top:24px;font-size:24px;line-height:32px">Brand guideline</p>
+  <small style="position:absolute;bottom:64px">Version 1, January 2027</small>
+</section>
+
+<section>
+  <h2>One string, two apps</h2>
+  <p>Your tasks are on your phone, and the same tasks hang on your PC's wallpaper. A string joins the two: pull on one end and the other end moves.</p>
+  <div class="cols two">
+    <div class="pane" style="height:264px"><img src="task-string-logo-on-light.svg" alt="Task String" style="height:88px"></div>
+    <div class="pane" style="height:264px"><img src="string-wall-logo-on-light.svg" alt="String Wall" style="height:88px"></div>
+    <div><h3>Task String</h3><p>The app on the phone and in the browser. Its mark is a string that comes down and turns into a tick.</p></div>
+    <div><h3>String Wall</h3><p>The planner on the wallpaper of Windows. Its mark is one of its boxes, hanging on two strings.</p></div>
+  </div>
+  <span class="no">2</span>
+</section>
+
+<section>
+  <h2>How the mark is made</h2>
+  <div class="cols" style="grid-template-columns:456px 1fr;gap:56px;margin-top:20px">
+    <svg viewBox="-90 -90 692 692" style="width:456px" role="img" aria-label="The mark on its grid">
+      <clipPath id="c"><rect width="512" height="512" rx="112"/></clipPath>
+      <g clip-path="url(#c)"><rect width="512" height="512" fill="#8E2F2A"/><path d="M376 -40V138C376 220 314 310 240 384L154 296" fill="none" stroke="#FFFDF8" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/><circle cx="154" cy="296" r="40" fill="#F0B567"/></g>
+      <g stroke="#24211D" stroke-opacity=".28" stroke-width="1"><path d="M0 128H512M0 256H512M0 384H512M128 0V512M256 0V512M384 0V512"/></g>
+      <g stroke="#F0B567" stroke-width="2" fill="none"><path d="M376 138V520M376 138H520" stroke-dasharray="6 6"/><circle cx="154" cy="296" r="58"/></g>
+      <rect x="-80" y="-80" width="672" height="672" rx="192" fill="none" stroke="#A5352E" stroke-width="2" stroke-dasharray="8 8"/>
+    </svg>
+    <div>
+      <h3>One line</h3><p>The string enters from the top edge. It never starts inside the tile, so it always hangs from something.</p>
+      <h3>One bead</h3><p>A brass bead ends the line. It is twice as wide as the string.</p>
+      <h3>Room around it</h3><p>Keep a margin of one bead on every side of the tile. No words or other logos go there.</p>
+      <h3>Small sizes</h3><p>The tile works from 16 px on a screen and 5 mm in print. Use the name beside it from 24 px up.</p>
+      <div style="display:flex;gap:20px;align-items:flex-end;margin-top:20px"><img src="task-string-icon.svg" width="96" alt=""><img src="task-string-icon.svg" width="48" alt=""><img src="task-string-icon.svg" width="32" alt=""><img src="task-string-icon.svg" width="24" alt=""><img src="task-string-icon.svg" width="16" alt=""></div>
+    </div>
+  </div>
+  <span class="no">3</span>
+</section>
+
+<section>
+  <h2>Versions of the logo</h2>
+  <div class="cols two" style="margin-top:20px;gap:24px">
+    <div><div class="pane" style="height:168px"><img src="task-string-logo-on-light.svg" alt="" style="height:64px"></div><small style="margin-top:8px">On light grounds</small></div>
+    <div><div class="pane dark" style="height:168px"><img src="task-string-logo-on-dark.svg" alt="" style="height:64px"></div><small style="margin-top:8px">On dark grounds</small></div>
+  </div>
+  <div class="cols four" style="margin-top:20px;gap:24px">
+    <div><div class="pane" style="height:184px"><img src="task-string-icon.svg" alt="" width="104"></div><small style="margin-top:8px">App icon: home screen, taskbar, browser tab</small></div>
+    <div><div class="pane" style="height:184px"><img src="task-string-mark-red.svg" alt="" width="128"></div><small style="margin-top:8px">Mark alone: on paper or linen, when the tile is too heavy</small></div>
+    <div><div class="pane" style="height:184px;background:#fff"><img src="task-string-mark-black.svg" alt="" width="128"></div><small style="margin-top:8px">One colour, dark: stamps and black printing</small></div>
+    <div><div class="pane" style="height:184px;background:#24211D"><img src="task-string-mark-white.svg" alt="" width="128"></div><small style="margin-top:8px">One colour, light: photos and notification icons</small></div>
+  </div>
+  <span class="no">4</span>
+</section>
+
+<section>
+  <h2>Colours</h2>
+  <p>Linen is the wall, paper is what hangs on it, red is the thread. Brass is for beads and small details, never for text.</p>
+  <div class="cols six" id="sw" style="margin-top:20px"></div>
+  <table style="margin-top:24px" id="ct"><tr><th>Text on ground</th><th>Contrast</th><th>Use</th></tr></table>
+  <span class="no">5</span>
+</section>
+
+<section class="dark">
+  <h2>The same colours at night</h2>
+  <p>Red gets lighter so it can be read on a dark wall. The app changes with the phone's own light and dark setting.</p>
+  <div class="cols" style="grid-template-columns:1fr 244px;gap:40px;margin-top:20px">
+    <div><div class="cols six" id="sn" style="margin:0"></div><img src="images/wall-night-thread.jpg" alt="String Wall in the theme Night thread" style="margin-top:24px;border-radius:12px;height:236px"></div>
+    <img class="phone" src="images/night.jpg" alt="Task String in the theme Night thread">
+  </div>
+  <span class="no">6</span>
+</section>
+
+<section>
+  <h2>Letters</h2>
+  <div class="cols two" style="gap:64px;margin-top:20px">
+    <div>
+      <div style="font:600 168px/168px Lexend;letter-spacing:-.03em">Aa 1</div>
+      <h3 style="margin-top:24px">Lexend, for names and titles</h3>
+      <p>Its wide, open letters are made for easy reading. SemiBold for titles, Bold for the large date. It is free to use under the SIL Open Font License and comes with both apps.</p>
+    </div>
+    <div>
+      <div style="font:400 168px/168px system-ui,'Segoe UI'">Aa 1</div>
+      <h3 style="margin-top:24px">The system's own font, for everything else</h3>
+      <p>Segoe UI on Windows, Roboto or Google Sans on Android. Tasks look at home on each device.</p>
+    </div>
+  </div>
+  <table style="margin-top:16px"><tr><th style="width:220px">Use</th><th style="width:220px">Size / line on a phone</th><th>Rule</th></tr><tr><td>Date, page title</td><td>68 / 68, 28 / 35</td><td>Lexend, one per screen</td></tr><tr><td>Group title, task</td><td>16 / 22</td><td>Titles in Lexend, tasks in the system's font</td></tr><tr><td>Details, labels</td><td>13 / 20, 12 / 17</td><td>Sentence case. No words in capitals</td></tr></table>
+  <span class="no">7</span>
+</section>
+
+<section class="bad">
+  <h2>Please don't</h2>
+  <div class="cols three" style="gap:24px;margin-top:16px" id="dont"></div>
+  <span class="no">8</span>
+</section>
+
+<section>
+  <h2>Five designs of the app</h2>
+  <p>People plan in different ways, so they choose. Each design keeps the same colours, buttons and words.</p>
+  <div class="cols five" style="margin-top:16px">
+    <div><img class="phone" src="images/string.jpg" alt=""><small style="margin-top:8px"><b style="color:var(--ink)">String</b> Cards on a thread</small></div>
+    <div><img class="phone" src="images/boxes.jpg" alt=""><small style="margin-top:8px"><b style="color:var(--ink)">Boxes</b> Like the wall</small></div>
+    <div><img class="phone" src="images/day.jpg" alt=""><small style="margin-top:8px"><b style="color:var(--ink)">Day</b> Hour by hour</small></div>
+    <div><img class="phone" src="images/list.jpg" alt=""><small style="margin-top:8px"><b style="color:var(--ink)">List</b> Only the words</small></div>
+    <div><img class="phone" src="images/classic.jpg" alt=""><small style="margin-top:8px"><b style="color:var(--ink)">Earlier</b> As it was before</small></div>
+  </div>
+  <span class="no">9</span>
+</section>
+
+<section>
+  <h2>The wall and the phone together</h2>
+  <p>The phone wears what the wall wears. Change the theme on the wall and the phone follows. One tap on the phone sends a theme back.</p>
+  <div style="position:relative;margin-top:16px"><img src="images/wall-thread.jpg" alt="String Wall in the theme Thread" style="height:480px;border-radius:12px;border:1px solid var(--line)"><img class="phone" src="images/boxes.jpg" alt="Task String in the theme Thread" style="position:absolute;right:0;top:0;width:237px;height:480px;outline:10px solid var(--linen)"></div>
+  <span class="no">10</span>
+</section>
+
+<section>
+  <h2>Themes</h2>
+  <p>People can wear any of 72 themes or make their own. Text always keeps a contrast of at least 4.5 to 1. The logo stays red in every theme: it is the one thing that never changes.</p>
+  <div class="cols five" style="margin-top:16px">
+    <div><img class="phone" src="images/terminal.jpg" alt=""><small style="margin-top:8px">Terminal, for coders</small></div>
+    <div><img class="phone" src="images/kite.jpg" alt=""><small style="margin-top:8px">Kite, from the String group</small></div>
+    <div><img class="phone" src="images/peony.jpg" alt=""><small style="margin-top:8px">Peony, from the Sweet group</small></div>
+    <div><img class="phone" src="images/blueprint.jpg" alt=""><small style="margin-top:8px">Blueprint, with a drawn grid</small></div>
+    <div><img class="phone" src="images/themes.jpg" alt=""><small style="margin-top:8px">Where they are chosen</small></div>
+  </div>
+  <span class="no">11</span>
+</section>
+
+<section>
+  <h2>How we write</h2>
+  <p>Short, plain words. Say what happened and what to do next.</p>
+  <table style="margin-top:24px"><tr><th style="width:36%">We write</th><th style="width:36%">Not</th><th>Because</th></tr>
+    <tr><td>Nothing planned for today.</td><td>Woohoo, you're all caught up!</td><td>An empty day is not a prize</td></tr>
+    <tr><td>Couldn't send it. Your PC has to be on and on the same Wi-Fi.</td><td>Error: connection failed</td><td>It says what to check</td></tr>
+    <tr><td>Move all to today</td><td>Reschedule overdue items</td><td>It's how people say it</td></tr>
+    <tr><td>In 10 minutes</td><td>Snooze</td><td>It says when</td></tr>
+    <tr><td>Your PC</td><td>Host, hub, server</td><td>People know what a PC is</td></tr></table>
+  <p style="margin-top:24px">The names are always two words with capitals: Task String, String Wall.</p>
+  <span class="no">12</span>
+</section>
+
+<section>
+  <h2>Ideas we looked at, and the files</h2>
+  <div class="cols five" id="ideas" style="margin-top:20px"></div>
+  <div class="cols two" style="margin-top:32px;gap:64px">
+    <div><h3>In this folder</h3><ul><li>Icons of both apps: SVG and 1024 px PNG</li><li>Logos for light and dark grounds: SVG, letters as shapes</li><li>The mark alone in red, black and white: SVG</li></ul></div>
+    <div><h3>Change them in one place</h3><p>scripts/build/build_brand.py draws every icon of the phone app, the web app and String Wall. Change the drawing there and run it, so all of them stay the same.</p></div>
+  </div>
+  <span class="no">13</span>
+</section>
+
+<script>
+const lum = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+const con = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(' ');
+const put = (id, list) => { document.getElementById(id).innerHTML = list.map(([n, h]) => `<div class="sw" style="background:${h};color:${con('#FFFFFF', h) > con('#24211D', h) ? '#fff' : '#24211D'};box-shadow:inset 0 0 0 1px rgba(128,128,128,.35)"><b>${n}</b>${h}<br>${rgb(h)}</div>`).join(''); };
+put('sw', [['Thread', '#8E2F2A'], ['Accent', '#A5352E'], ['Brass', '#F0B567'], ['Linen', '#ECE7DD'], ['Paper', '#FFFDF8'], ['Ink', '#24211D']]);
+put('sn', [['Wall', '#16120F'], ['Card', '#221C18'], ['Soft', '#332A24'], ['Tag', '#E9B9A6'], ['Text', '#F3ECE2'], ['Accent', '#F29A88']]);
+document.getElementById('ct').insertAdjacentHTML('beforeend', [['Ink on Paper', '#24211D', '#FFFDF8', 'Tasks'], ['Ink on Linen', '#24211D', '#ECE7DD', 'Titles on the wall'], ['Accent on Linen', '#A5352E', '#ECE7DD', 'Times, links, what is due today'], ['Paper on Thread', '#FFFDF8', '#8E2F2A', 'The date, the logo']].map(([n, a, b, u]) => `<tr><td>${n}</td><td>${con(a, b).toFixed(1)} to 1</td><td>${u}</td></tr>`).join(''));
+const L = '<path d="M376 -40V138C376 220 314 310 240 384L154 296" fill="none" stroke="S" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/><circle cx="154" cy="296" r="40" fill="B"/>';
+let n = 0;
+const tile = (g, s, b, o = '', body = L) => `<svg viewBox="0 0 512 512" width="112" style="${o}"><clipPath id="k${++n}"><rect width="512" height="512" rx="112"/></clipPath><g clip-path="url(#k${n})"><rect width="512" height="512" fill="${g}"/>${body.replace('"S"', `"${s}"`).replace('"B"', `"${b}"`)}</g></svg>`;
+document.getElementById('dont').innerHTML = [
+  [tile('#2F6BE0', '#FFFDF8', '#F0B567'), 'Change the red of the tile'],
+  [tile('#8E2F2A', '#FFFDF8', '#F0B567', 'transform:rotate(-20deg)'), 'Turn it: the string hangs straight down'],
+  [tile('#8E2F2A', '#FFFDF8', '#F0B567', 'transform:scaleX(1.5)'), 'Stretch it'],
+  [tile('#8E2F2A', '#FFFDF8', '#F0B567', '', L.replace('M376 -40V138', 'M376 110V138')), 'Cut the string off inside the tile'],
+  [`<div style="background:linear-gradient(135deg,#8a8f7a,#d9b98c 50%,#5f7d8a);width:100%;height:100%;border-radius:16px;display:grid;place-items:center"><img src="task-string-mark-red.svg" width="128" alt=""></div>`, 'Put the red mark on a photo. Use the tile or the white mark'],
+  [`<span style="display:flex;align-items:center;gap:14px;font:italic 700 36px Georgia,serif">${tile('#8E2F2A', '#FFFDF8', '#F0B567', 'width:64px')}TASKSTRING</span>`, 'Write the name in another typeface, in capitals or as one word'],
+].map(([p, t]) => `<div><div class="pane">${p}</div><small>${t}</small></div>`).join('');
+const P = (d, c, w) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`, R = '#8E2F2A', C = '#FFFDF8', G = '#F0B567';
+document.getElementById('ideas').innerHTML = [
+  [tile(R, C, G), 'Chosen: a string that turns into a tick'],
+  [tile(R, C, G, '', P('M362 -30V150C362 214 306 296 232 372L146 284', C, 44)), 'Without the bead: read as a plain tick'],
+  [tile(R, C, G, '', P('M176 -20V176M336 -20V176', G, 18) + `<rect x="104" y="164" width="304" height="248" rx="52" fill="${C}"/>` + P('M186 286L240 340L332 236', R, 40)), 'A card with a tick: too much at 16 px'],
+  [tile(R, C, G, '', P('M344 -30V150C344 250 168 190 168 300C168 400 344 400 344 300', C, 40) + `<circle cx="344" cy="300" r="40" fill="${G}"/>`), 'A hook shaped like an S: looked like a 5'],
+  [tile('#ECE7DD', C, G, '', P('M176 -20V176M336 -20V176', R, 18) + `<rect x="104" y="164" width="304" height="248" rx="52" fill="${R}"/><circle cx="176" cy="164" r="22" fill="${G}"/><circle cx="336" cy="164" r="22" fill="${G}"/>`), 'A hanging box: kept for String Wall'],
+].map(([p, t]) => `<div>${p}<small style="margin-top:12px;color:var(--ink)">${t}</small></div>`).join('');
+</script>
+</body>
+</html>

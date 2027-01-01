@@ -5,6 +5,7 @@
 | Data | Where | Leaves your network? |
 |---|---|---|
 | Tasks | `tasks.json` in the PC's [data folder](configuration.md#the-data-folder), and a copy on each device (browser storage, or the Android app's private storage) | No |
+| Texts and links sent between devices | `state.json` on the PC, until picked up, at most 7 days | No |
 | Settings, pairing code | `config.json` on the PC; the code is also stored on each paired device | No |
 | Certificate authority key | `certs/ca.key` on the PC | No, never sent anywhere |
 | Morning brief and reminders | Sent to the ntfy address you enter | **Yes, only if you turn on ntfy** |

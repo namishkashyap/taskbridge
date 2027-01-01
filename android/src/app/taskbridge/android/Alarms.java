@@ -28,6 +28,7 @@ final class Alarms {
     static final String CHANNEL = "brief";
     static final String CHANNEL_REMIND = "remind";
     static final String CHANNEL_CONNECT = "connect";
+    static final String CHANNEL_SENT = "sent";
     private static final int IMMUTABLE = 0x04000000; // PendingIntent.FLAG_IMMUTABLE
 
     private Alarms() {
@@ -126,7 +127,7 @@ final class Alarms {
         String body = b.lines.isEmpty() ? b.summary() : b.summary() + "\n" + b.text(10);
         Notification n = builder(c, nm, CHANNEL, R.string.channel_brief, R.string.channel_brief_desc, 3 /* IMPORTANCE_DEFAULT */)
                 .setSmallIcon(R.drawable.ic_stat)
-                .setColor(0xFF2F4BCB)
+                .setColor(Look.BRAND)
                 .setContentTitle(b.isEmpty() ? "Good morning · nothing due today" : "Good morning · your tasks for today")
                 .setContentText(b.summary())
                 .setStyle(new Notification.BigTextStyle().bigText(body))
@@ -203,7 +204,7 @@ final class Alarms {
         Intent open = about(c, MainActivity.class, MainActivity.ACTION_TASK, id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         nm.notify(id, 3, builder(c, nm, CHANNEL_REMIND, R.string.channel_remind, R.string.channel_remind_desc, 4 /* IMPORTANCE_HIGH */)
                 .setSmallIcon(R.drawable.ic_stat)
-                .setColor(0xFF2F4BCB)
+                .setColor(Look.BRAND)
                 .setContentTitle(Brief.str(t, "title"))
                 .setContentText(body)
                 .setStyle(new Notification.BigTextStyle().bigText(body))
@@ -226,13 +227,43 @@ final class Alarms {
     }
 
     /** "DESKTOP-1 is available": a PC with TaskBridge is on this Wi-Fi. */
+    /** A text or link another device sent to this phone. */
+    static void showSent(Context c, String id, String from, String text) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        Notification.Builder b = builder(c, nm, CHANNEL_SENT, R.string.channel_sent, R.string.channel_sent_desc, 3)
+                .setSmallIcon(R.drawable.ic_stat)
+                .setColor(Look.BRAND)
+                .setContentTitle("From " + from)
+                .setContentText(text)
+                .setStyle(new Notification.BigTextStyle().bigText(text))
+                .setContentIntent(PendingIntent.getActivity(c, 4, open, PendingIntent.FLAG_UPDATE_CURRENT | IMMUTABLE))
+                .setAutoCancel(true);
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("https?://[^\\s<>\"]+").matcher(text);
+        if (m.find()) {
+            Intent link = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(m.group())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            b.addAction(new Notification.Action.Builder(null, c.getString(R.string.open_link),
+                    PendingIntent.getActivity(c, id.hashCode(), link, PendingIntent.FLAG_UPDATE_CURRENT | IMMUTABLE)).build());
+        }
+        nm.notify(id, 4, b.build());
+    }
+
+    /** The page shows them now. */
+    static void clearSent(Context c) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        for (android.service.notification.StatusBarNotification n : nm.getActiveNotifications())
+            if (n.getId() == 4) nm.cancel(n.getTag(), 4);
+    }
+
     static void showFound(Context c, String pc) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
         Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         nm.notify(2, builder(c, nm, CHANNEL_CONNECT, R.string.channel_connect, R.string.channel_connect_desc, 3)
                 .setSmallIcon(R.drawable.ic_stat)
-                .setColor(0xFF2F4BCB)
+                .setColor(Look.BRAND)
                 .setContentTitle(pc + " is available")
                 .setContentText("Tap to connect this phone to your PC.")
                 .setContentIntent(PendingIntent.getActivity(c, 2, open, PendingIntent.FLAG_UPDATE_CURRENT | IMMUTABLE))

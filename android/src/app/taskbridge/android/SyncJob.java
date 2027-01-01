@@ -68,6 +68,7 @@ public final class SyncJob extends JobService {
             if (syncTasks(c)) {
                 TodayWidget.updateAll(c);
                 Alarms.remind(c);
+                showSent(c);
             }
             return;
         }
@@ -85,6 +86,22 @@ public final class SyncJob extends JobService {
         } finally {
             if (lock != null) lock.release();
         }
+    }
+
+    /** Texts from other devices, each told of once. */
+    static void showSent(Context c) {
+        JSONArray texts = Net.sent(c);
+        if (texts == null) return;
+        SharedPreferences p = Store.prefs(c);
+        String seen = p.getString(Store.SENT_SEEN, "");
+        StringBuilder now = new StringBuilder();
+        for (int i = 0; i < texts.length(); i++) {
+            org.json.JSONObject t = texts.optJSONObject(i);
+            if (t == null || !t.optString("id").matches("[0-9a-f]{1,64}")) continue;
+            now.append(t.optString("id")).append(' ');
+            if (!seen.contains(t.optString("id"))) Alarms.showSent(c, t.optString("id"), t.optString("name"), t.optString("text"));
+        }
+        p.edit().putString(Store.SENT_SEEN, now.toString()).apply();
     }
 
     /** Exchange tasks with the PC and keep the result for the widget and the brief. */

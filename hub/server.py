@@ -51,7 +51,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import nearby
 import winui
 
-VERSION = "1.5.0"
+VERSION = "1.6.0"
 HUB_DIR = os.path.dirname(os.path.abspath(__file__))
 APP_DIR = os.path.dirname(HUB_DIR)          # project root: hub/, web/, data/, python/
 WEB_DIR = os.path.join(APP_DIR, "web")
@@ -310,6 +310,8 @@ class Store:
                     changed = True
             if changed:
                 self._save()
+                if BOARD:
+                    BOARD.touch()
             out = [self._public(t) for t in self.tasks.values()
                    if t.get("_seq", 0) > since or t["id"] in touched]
             return {"epoch": self.epoch, "seq": self.seq, "tasks": out}
@@ -922,7 +924,7 @@ def maybe_remind():
 # ---------------------------------------------------------------------------
 
 MIME = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
-        ".css": "text/css; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml",
+        ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".png": "image/png", ".svg": "image/svg+xml",
         ".ico": "image/x-icon", ".json": "application/json", ".webmanifest": "application/manifest+json",
         ".txt": "text/plain; charset=utf-8", ".apk": "application/vnd.android.package-archive"}
 
@@ -1025,7 +1027,7 @@ def phone_event(event, phone):
     def connect():
         p = PAIRINGS.answer(phone["id"], True)
         if p is None:
-            TRAY.notify("%s is no longer nearby" % name, "Open TaskBridge on the phone and try again.", open_dashboard)
+            TRAY.notify("%s is no longer nearby" % name, "Open Task String on the phone and try again.", open_dashboard)
         elif p["state"] != "connected" and event == "available":
             TRAY.notify("Now tap Connect on %s" % name, "The phone shows the same number: %s" % p["code"])
 
@@ -1041,6 +1043,109 @@ def phone_event(event, phone):
             open_dashboard()    # no notifications on this system: show the question in the app instead
 
 
+class Board:
+    """What the devices share besides tasks: the look of the wall, a wish for another one, and texts sent to a device.
+
+    Kept in state.json. wait() lets a device hear of news at once instead of asking every few seconds.
+    """
+    KEEP = 50                   # texts
+    DAYS = 7
+    WORD = re.compile(r"[A-Za-z]{1,20}")
+    HEX = re.compile(r"#?[0-9A-Fa-f]{6}")
+
+    def __init__(self):
+        self.news = threading.Condition()
+        self.rev = 0
+        self.waiting = 0
+        st = read_json(state_path(), {})
+        b = st.get("board") if isinstance(st.get("board"), dict) else {}
+        self.look = b.get("look") if isinstance(b.get("look"), dict) else None
+        self.wish = b.get("wish") if isinstance(b.get("wish"), dict) else None
+        self.texts = [t for t in b.get("texts") or [] if isinstance(t, dict) and t.get("id")]
+
+    def touch(self):
+        with self.news:
+            self.rev += 1
+            self.news.notify_all()
+
+    def _keep(self):
+        old = (time.time() - self.DAYS * 86400) * 1000
+        self.texts = [t for t in self.texts if t["at"] > old][-self.KEEP:]
+        b = {"look": self.look, "wish": self.wish, "texts": self.texts}
+        update_state(lambda st: st.__setitem__("board", b))
+        self.rev += 1
+        self.news.notify_all()
+
+    def clean_look(self, v):
+        c = v.get("colors") if isinstance(v, dict) else None
+        if not isinstance(c, list) or len(c) != 6 or not all(isinstance(x, str) and self.HEX.fullmatch(x) for x in c):
+            return None
+        kit = {}
+        for k, x in (v.get("kit") if isinstance(v.get("kit"), dict) else {}).items():
+            if k == "corner" and isinstance(x, int) and not isinstance(x, bool):
+                kit[k] = max(0, min(40, x))
+            elif isinstance(x, str) and self.WORD.fullmatch(k) and self.WORD.fullmatch(x) and len(kit) < 20:
+                kit[k] = x
+        return {"name": str(v.get("name") or "")[:40], "colors": [x.lstrip("#").upper() for x in c], "kit": kit}
+
+    def set_look(self, v):
+        look = self.clean_look(v)
+        if not look:
+            return False
+        with self.news:
+            if look != self.look:
+                self.look = look
+                self._keep()
+        return True
+
+    def set_wish(self, name):
+        if not isinstance(name, str) or not 1 <= len(name) <= 40:
+            return False
+        with self.news:
+            self.wish = {"name": name, "at": int(time.time() * 1000)}
+            self._keep()
+        return True
+
+    def send(self, to, text, sender, name):
+        text = text.strip()[:5000] if isinstance(text, str) else ""
+        if not text or not isinstance(to, str) or not 1 <= len(to) <= 64:
+            return None
+        t = {"id": secrets.token_hex(8), "to": to, "from": str(sender or "")[:64], "name": nearby.clean_name(str(name or "")) or "A device",
+             "text": text, "at": int(time.time() * 1000)}
+        with self.news:
+            self.texts.append(t)
+            self._keep()
+        if to == "pc" and TRAY:
+            TRAY.notify("From %s" % t["name"], text if len(text) <= 180 else text[:179] + "\u2026", open_dashboard)
+        return t
+
+    def drop(self, to, ids):
+        with self.news:
+            self.texts = [t for t in self.texts if not (t["to"] == to and t["id"] in ids)]
+            self._keep()
+
+    def view(self, did):
+        with self.news:
+            return {"rev": self.rev, "look": self.look, "texts": [t for t in self.texts if t["to"] == did]}
+
+    def wait(self, rev, seconds):
+        """Until something is new since rev. At most 24 devices wait; the next one is answered at once."""
+        end = time.time() + seconds
+        with self.news:
+            if self.waiting >= 24:
+                return
+            self.waiting += 1
+            try:
+                while self.rev == rev and not STOP.is_set():
+                    left = end - time.time()
+                    if left <= 0:
+                        return
+                    self.news.wait(min(left, 2))
+            finally:
+                self.waiting -= 1
+
+
+BOARD = None
 PAIRINGS = nearby.Pairings(ca_fp, lambda: CFG["syncKey"], phone_event)
 
 
@@ -1198,7 +1303,11 @@ class Handler(BaseHTTPRequestHandler):
             res = STORE.sync(body.get("changes") or [], max(0, since), str(body.get("epoch") or ""))
             res["serverTime"] = int(time.time() * 1000)
             device_seen(body.get("deviceId"), body.get("deviceName"))
+            if BOARD.wish:
+                res["wish"] = BOARD.wish
             return self._json(200, res)
+        if path in ("/api/live", "/api/look", "/api/send", "/api/send/got"):
+            return self._board(path, body if isinstance(body, dict) else {})
         if path == "/api/config":
             changed = {}
             for k, check in PUBLIC_CONFIG_FIELDS.items():
@@ -1233,6 +1342,32 @@ class Handler(BaseHTTPRequestHandler):
                                  brief_text(STORE.snapshot(), dt.date.today().isoformat()), "sunrise")
             return self._json(200, {"ok": ok, "info": info})
         return self._json(404, {"error": "not found"})
+
+    def _board(self, path, body):
+        """The look of the wall, texts for a device, and waiting for news. "pc" is this PC (only asked from here)."""
+        did = body.get("deviceId") if isinstance(body.get("deviceId"), str) else ""
+        if path == "/api/look":
+            ok = BOARD.set_look(body["look"]) if "look" in body else BOARD.set_wish(body.get("wish"))
+            return self._json(200 if ok else 400, {"ok": ok})
+        if path == "/api/send":
+            name = host_label() if self._is_local_request() else body.get("deviceName")
+            t = BOARD.send(body.get("to"), body.get("text"), did, name)
+            return self._json(200 if t else 400, {"ok": bool(t)})
+        if did == "pc" and not self._is_local_request():
+            return self._json(403, {"error": "only from this PC"})
+        if path == "/api/send/got":
+            ids = body.get("ids")
+            BOARD.drop(did, [i for i in ids if isinstance(i, str)] if isinstance(ids, list) else [])
+            return self._json(200, {"ok": True})
+        rev, wait = body.get("rev"), body.get("wait")
+        wait = max(0, min(25, wait)) if isinstance(wait, (int, float)) and not isinstance(wait, bool) else 0
+        device_seen(did if did != "pc" else None, body.get("deviceName"))
+        if wait and isinstance(rev, int):
+            BOARD.wait(rev, wait)
+        res = BOARD.view(did)
+        res.update(epoch=STORE.epoch, seq=STORE.seq, name=host_label(), devices=[dict(d, online=d["online"] or d["id"] == did) for d in device_list()])
+        device_seen(did if did != "pc" else None, body.get("deviceName"))
+        return self._json(200, res)
 
     def _pair(self, path, body):
         # The pairing code is handed out here, so never over plain http, and only to the home network.
@@ -1299,8 +1434,8 @@ class Handler(BaseHTTPRequestHandler):
             "start_url": "/",
             "scope": "/",
             "display": "standalone",
-            "background_color": "#F5F6FA",
-            "theme_color": "#2F4BCB",
+            "background_color": "#ECE7DD",
+            "theme_color": "#8E2F2A",
             "icons": [
                 {"src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
                 {"src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
@@ -1484,7 +1619,7 @@ def spawn_background_hub():
 
 
 def main():
-    global DATA_DIR, STORE, CERTS, HTTPS_SERVER, TRAY, DISCOVERY
+    global DATA_DIR, STORE, BOARD, CERTS, HTTPS_SERVER, TRAY, DISCOVERY
     ap = argparse.ArgumentParser(description="Task String hub")
     ap.add_argument("--open", action="store_true", help="open the dashboard now")
     ap.add_argument("--no-open", action="store_true", help="never open the dashboard from this run")
@@ -1553,6 +1688,7 @@ def main():
         return
 
     STORE = Store(os.path.join(DATA_DIR, "tasks.json"))
+    BOARD = Board()
 
     try:
         http = HubServer(("0.0.0.0", port), Handler)

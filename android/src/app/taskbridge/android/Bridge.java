@@ -132,6 +132,23 @@ final class Bridge {
         });
     }
 
+    /** The colours of the page, for the system bars and the widget. */
+    @JavascriptInterface
+    public void setLook(final String json) {
+        if (json == null || json.length() > 1000 || json.equals(Store.prefs(activity).getString(Store.LOOK, ""))) return;
+        Store.prefs(activity).edit().putString(Store.LOOK, json).commit();
+        activity.wearLook();
+        TodayWidget.updateAll(activity);
+    }
+
+    /** The page shows the texts from other devices: no notification needed for these. */
+    @JavascriptInterface
+    public void sentSeen(String ids) {
+        if (ids == null || ids.length() > 4000) return;
+        Store.prefs(activity).edit().putString(Store.SENT_SEEN, ids).commit();
+        Alarms.clearSent(activity);
+    }
+
     /** The user removed the pairing code in the settings. */
     @JavascriptInterface
     public void forget() {

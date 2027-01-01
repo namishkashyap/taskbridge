@@ -35,6 +35,12 @@ public final class TodayWidget extends AppWidgetProvider {
     static RemoteViews views(Context c) {
         Brief b = Brief.build(Store.loadTasks(c), Store.today());
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_today);
+        Look k = Look.saved(c);
+        v.setInt(R.id.w_ground, "setColorFilter", k.box);
+        v.setInt(R.id.w_say_ground, "setColorFilter", k.accent);
+        v.setInt(R.id.w_say_icon, "setColorFilter", k.ink);
+        for (int id : new int[] {R.id.w_title, R.id.w_add, R.id.w_lines}) v.setTextColor(id, k.text);
+        v.setTextColor(R.id.w_summary, k.muted);
         v.setTextViewText(R.id.w_title, "Today \u00B7 " + new SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(new Date()));
         v.setTextViewText(R.id.w_summary, b.summary());
         v.setTextViewText(R.id.w_lines, b.lines.isEmpty()

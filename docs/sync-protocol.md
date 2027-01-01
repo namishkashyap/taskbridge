@@ -52,7 +52,7 @@ Notes:
 
 ### When devices sync
 
-Right after a change (debounced), every 3 s on the PC's page and every 8 s on phones while the app is visible, about every 15 minutes in the background (Android app on Wi-Fi), when the app gets focus or becomes visible, when the network comes back, and when the user taps the sync pill.
+As soon as something changes: a visible page keeps a `POST /api/live` open. Right after a change (debounced); with a PC older than 1.6.0 every 3 s on the PC's page and every 8 s on phones while the app is visible, about every 15 minutes in the background (Android app on Wi-Fi), when the app gets focus or becomes visible, when the network comes back, and when the user taps the sync pill.
 
 ### Example conflict
 
@@ -166,6 +166,14 @@ Connecting without a code. No key needed; **HTTPS and private addresses only**.
 | `poll` (every second or so) | `id`, `secret`, `want` (Connect was pressed) | `state`, and `key` once both agreed |
 
 States: `available`, `waiting` (phone agreed), `approved` (PC agreed), `connected`, `declined`, `gone`. The number on both screens is the first 8 bytes of SHA-256(`tb-number\|fp\|phone nonce\|hub nonce\|device`) modulo 10000. `fp` is the certificate each side really sees, so a device in between leads to different numbers.
+
+### `POST /api/live`, `/api/look`, `/api/send`, `/api/send/got`
+
+All need the key. `deviceId` is the device that asks; `pc` stands for the PC and is only accepted from the PC itself.
+
+- `live` `{ deviceId, rev, wait }` answers when something is newer than `rev`, or after `wait` seconds (at most 25; 24 devices can wait at once). The reply has `rev`, `epoch`, `seq`, `name`, `devices`, `look` and the `texts` for this device. A changed `seq` means: sync now.
+- `look` `{ look: { name, colors: [6 hex colours], kit } }` stores what String Wall wears. `{ wish: name }` asks the wall for another theme; `/api/sync` passes it on as `wish: { name, at }`.
+- `send` `{ to, text }` keeps a text (at most 5000 characters) for a device; `send/got` `{ deviceId, ids }` removes those it has picked up. At most 50 texts are kept, for 7 days, in `state.json`.
 
 ### `GET /api/nearby`, `POST /api/nearby/answer`, `POST /api/firewall`
 

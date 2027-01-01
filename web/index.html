@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#F5F6FA" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0F1115" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#ECE7DD" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#16120F" media="(prefers-color-scheme: dark)">
   <meta name="description" content="Your tasks on PC and phone, synced over your own Wi-Fi.">
   <title>Task String</title>
   <link rel="manifest" href="/manifest.webmanifest" id="manifest-link">
@@ -15,6 +15,7 @@
   <meta name="apple-mobile-web-app-title" content="Task String">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="stylesheet" href="/style.css">
+  <script src="/look.js"></script>
 </head>
 <body>
   <header class="topbar">
@@ -22,9 +23,10 @@
       <img src="/icons/icon.svg" alt="" width="28" height="28">
       <span>Task String</span>
     </div>
-    <button id="sync-pill" class="pill" type="button" aria-live="polite">
+    <button id="sync-pill" class="pill" type="button" aria-live="polite" aria-haspopup="dialog">
       <span class="dot"></span><span class="pill-text">Starting…</span>
     </button>
+    <button id="look-btn" class="icon-btn" type="button" aria-label="Design and colours" title="Design and colours"></button>
     <button id="settings-btn" class="icon-btn" type="button" aria-label="Settings" title="Settings"></button>
   </header>
 
@@ -52,36 +54,33 @@
     <!-- On the PC: phones that were found, and the firewall question -->
     <section id="nearby-card" class="card pair-card" aria-live="polite" hidden></section>
 
-    <section class="hero" id="hero">
-      <p class="hello" id="hello">Hello</p>
-      <h1 id="today-date">Today</h1>
-      <p class="summary" id="summary"></p>
-      <div class="stats" id="stats"></div>
-      <div class="hero-actions">
-        <button id="read-day" class="btn ghost small" type="button"></button>
-      </div>
-      <p class="devices" id="devices" hidden></p>
-    </section>
+    <!-- Texts and links another device sent here -->
+    <section id="inbox" class="inbox" aria-live="polite" hidden></section>
 
-    <nav class="tabs" role="tablist" aria-label="Views">
-      <button role="tab" data-view="today" aria-selected="true">Today</button>
-      <button role="tab" data-view="all" aria-selected="false">All tasks</button>
-      <button role="tab" data-view="done" aria-selected="false">Done</button>
-    </nav>
+    <!-- The top of the page, drawn by the design that is chosen (app.js) -->
+    <div id="head"></div>
 
     <div id="list" class="list"></div>
   </main>
 
-  <form id="composer" class="composer" autocomplete="off">
-    <div id="preview" class="preview" aria-live="polite"></div>
-    <div class="composer-row">
-      <label class="sr-only" for="new-task">New task</label>
-      <input id="new-task" type="text" enterkeyhint="done"
-             placeholder="Add a task… e.g. “Call bank tomorrow at 11am”">
-      <button id="mic" class="mic" type="button" aria-label="Add a task by voice" title="Add by voice"></button>
-      <button id="add" class="add" type="submit" aria-label="Add task" title="Add task"></button>
-    </div>
-  </form>
+  <div class="dock">
+    <form id="composer" class="composer" autocomplete="off">
+      <div id="preview" class="preview" aria-live="polite"></div>
+      <div class="composer-row">
+        <label class="sr-only" for="new-task">New task</label>
+        <input id="new-task" type="text" enterkeyhint="done"
+               placeholder="Add a task… e.g. “Call bank tomorrow at 11am”">
+        <button id="mic" class="mic" type="button" aria-label="Add a task by voice" title="Add by voice"></button>
+        <button id="add" class="add" type="submit" aria-label="Add task" title="Add task"></button>
+      </div>
+    </form>
+    <nav class="tabs" role="tablist" aria-label="Views">
+      <button role="tab" data-view="today" aria-selected="true"><span>Today</span></button>
+      <button role="tab" data-view="month" aria-selected="false"><span>Calendar</span></button>
+      <button role="tab" data-view="all" aria-selected="false"><span>All</span></button>
+      <button role="tab" data-view="done" aria-selected="false"><span>Done</span></button>
+    </nav>
+  </div>
 
   <!-- Say a task (Android app) -->
   <dialog id="voice-dialog" class="sheet" aria-labelledby="v-title">
@@ -100,6 +99,7 @@
       <div id="v-meter" class="v-meter" aria-hidden="true"></div>
       <footer class="sheet-foot">
         <button id="v-again" class="btn ghost" type="button" hidden>Speak again</button>
+        <button id="v-send" class="btn ghost" type="button" hidden>Send to my PC</button>
         <span class="spacer"></span>
         <button id="v-ok" class="btn primary" type="button">Done</button>
       </footer>
@@ -132,6 +132,12 @@
           <input id="e-time" type="time">
         </label>
       </div>
+      <div class="quick" id="e-quick" aria-label="Move to">
+        <button type="button" data-days="0">Today</button>
+        <button type="button" data-days="1">Tomorrow</button>
+        <button type="button" data-days="7">In a week</button>
+        <button type="button" data-days="">No date</button>
+      </div>
       <label class="field">
         <span>Repeats</span>
         <select id="e-repeat"></select>
@@ -160,6 +166,47 @@
     </form>
   </dialog>
 
+  <!-- Design and colours -->
+  <dialog id="look-dialog" class="sheet wide" aria-labelledby="l-title">
+    <div class="sheet-inner">
+      <header class="sheet-head">
+        <h2 id="l-title">Design and colours</h2>
+        <button class="icon-btn close" id="l-close" type="button" aria-label="Close"></button>
+      </header>
+      <div class="seg" id="l-part" role="group" aria-label="What to change">
+        <button type="button" data-v="design">Design</button>
+        <button type="button" data-v="theme">Theme</button>
+        <button type="button" data-v="detail">Details</button>
+      </div>
+      <div id="l-body" class="l-body"></div>
+    </div>
+  </dialog>
+
+  <!-- Devices: who is connected, and sending a text or link to one of them -->
+  <dialog id="devices-dialog" class="sheet" aria-labelledby="d-title">
+    <div class="sheet-inner">
+      <header class="sheet-head">
+        <h2 id="d-title">Your devices</h2>
+        <button class="icon-btn close" id="d-close" type="button" aria-label="Close"></button>
+      </header>
+      <p id="d-status" class="status-line"></p>
+      <ul id="d-list" class="d-list"></ul>
+      <div class="row">
+        <button id="d-sync" class="btn" type="button">Sync now</button>
+        <button id="d-connect" class="btn" type="button" hidden>Connect</button>
+      </div>
+      <section id="d-send" class="set-block" hidden>
+        <h3>Send a text or link</h3>
+        <div class="seg" id="d-to" role="group" aria-label="Send to"></div>
+        <label class="field">
+          <span>Text or link</span>
+          <textarea id="d-text" rows="3" maxlength="5000" placeholder="https://… or a note"></textarea>
+        </label>
+        <div class="row"><button id="d-go" class="btn primary" type="button">Send</button></div>
+      </section>
+    </div>
+  </dialog>
+
   <!-- Settings -->
   <dialog id="settings-dialog" class="sheet wide">
     <div class="sheet-inner">
@@ -174,7 +221,7 @@
           <div id="qr" class="qr" aria-label="QR code for phone setup"></div>
           <ol class="steps">
             <li>Connect your phone to the <b>same Wi-Fi</b> as this PC (or turn on your phone's hotspot and join it from this PC).</li>
-            <li><b>Android with the TaskBridge app:</b> just open it. Phone and PC find each other; press <b>Connect</b> on both.</li>
+            <li><b>Android with the Task String app:</b> just open it. Phone and PC find each other; press <b>Connect</b> on both.</li>
             <li><b>No app yet, or an iPhone:</b> scan this code with the phone's camera and follow the steps there.</li>
           </ol>
         </div>

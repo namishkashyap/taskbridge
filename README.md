@@ -24,6 +24,8 @@
 | **Local sync** | Syncs within a second or two when both are on the same Wi-Fi, a phone hotspot, USB tethering or a LAN. Nothing goes through the internet. |
 | **Opens by itself** | Starts when you sign in to your PC and shows today's list when you unlock it or open the lid (once a day, every time, or never). |
 | **Today view** | What's due today, what's **in progress since this morning**, what's overdue, what's pending, and the next 7 days. |
+| **Designs and themes** | Five designs and 72 themes, the same ones as on the wallpaper of String Wall. The phone can wear what the wall wears. |
+| **Your devices talk** | Changes arrive at once. Send a text or link from the phone to the PC, or back. |
 | **Voice input** | Tap the mic and say "Call the bank tomorrow at 11 a.m., urgent". Date, time and priority are filled in for you. |
 | **Android app** | **Finds your PC by itself**: press Connect on both and you're done. A **home-screen widget** with today's tasks, the **morning brief as a notification** at 10 AM (time set on the PC), **voice notes that work without internet**, **reminders** with *Done* and *In 10 minutes*, **share into the app** from WhatsApp, Gmail or Chrome, and read-aloud. |
 | **Repeating tasks** | "Gym every Monday", "pay rent on the 5th of every month". Finish one and the next appears, on every device. |
@@ -73,6 +75,7 @@ Each device saves changes locally first and syncs with the hub right after a cha
 taskbridge/
 ├── hub/server.py            the hub: sync server, HTTPS, auto-open, morning brief (Python 3.8+, stdlib only)
 ├── web/                     the app (same code on PC, phone browser and inside the Android app)
+├── brand/                   logos and the brand guideline
 ├── android/                 Android app: WebView shell, native bridge, widget, morning-brief alarm (Java, no Gradle)
 ├── packaging/windows/       Windows installer (NSIS) and the TaskBridge.exe launcher (C)
 ├── scripts/

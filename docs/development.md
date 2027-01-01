@@ -37,7 +37,8 @@ hub/server.py                 hub (sync API, static files, HTTPS + certificate a
 hub/nearby.py                 finding phones (UDP) and pairing by pressing Connect on both
 hub/winui.py                  Windows: icon near the clock, notifications, firewall check and rule
 web/
-  index.html, style.css       app shell and styles (light/dark)
+  index.html, style.css       app shell and styles
+  look.js                     designs, themes and the colours made from them
   app.js                      state, rendering, sync engine, voice input, settings
   voice.js                    voice notes in the Android app: microphone, when to stop, text to task
   voice-worker.js             runs the voice model (TinyASR, WebAssembly) away from the page
@@ -75,11 +76,14 @@ scripts/
   macos/install.sh            LaunchAgent
   linux/install.sh            XDG autostart + menu entry
   build/build_android.py      builds and signs the APK, fetches the voice model once into android/voice/ (and runs its JVM tests with --test)
+  build/build_brand.py        draws the logos and every icon
   build/build_windows.py      builds TaskBridge.exe and the installer
   build/build_release.py      builds the download zips into dist/
 tests/
   parser.test.js              parser cases (Node, no dependencies)
   voice.test.js               spoken notes to tasks (Node, no dependencies)
+  look.test.js                every theme can be read (Node, no dependencies)
+  page.test.js                designs, calendar and two devices in a real Chrome or Edge, against a real hub (Node 22+)
   test_hub.py                 hub unit/integration tests (unittest, no dependencies)
   android/BriefTest.java      Android app logic on a normal JVM
   android/NearbyTest.java     the app's discovery and pairing code (run by nearby_live.py)

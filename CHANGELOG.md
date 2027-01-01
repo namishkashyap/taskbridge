@@ -3,6 +3,24 @@
 All notable changes to TaskBridge are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.6.0 - 2027-01-01
+
+A new logo and a new app to go with it: five designs, the themes of String Wall, a calendar, and devices that hear from each other at once. Update the PC first; an app of 1.6.0 works with an older PC, without the new connection features.
+
+### Added
+- **Logo and brand guideline.** A string that turns into a tick, in `brand/`, with the guideline as a PDF. All icons are drawn by `scripts/build/build_brand.py`.
+- **Five designs**: String, Boxes, Day, List, and Earlier, which is the app as it was.
+- **72 themes, the same as on String Wall**, a light and a dark one that follow the phone, or your own colours. Letters, size, corners, ticks, cards and threads can be changed one by one. Every theme is tested for text that can be read.
+- **The phone wears what the wall wears**, and can send a theme to the wall (String Wall 0.7.0).
+- **Calendar** with the tasks of each day and the days a repeating task comes again. Tap a day, or an hour in Day, and the next task goes there.
+- **Send a text or link** from one device to another. The PC shows a Windows notification; the Android app shows one too, within about 15 minutes when it is closed.
+- **Your devices**, behind the sync status: who is connected and when the others were last here.
+- **Move all to today** for overdue tasks, and Today, Tomorrow, In a week and No date in the edit window.
+
+### Changed
+- Changes reach the other devices at once while the app is open, in place of every few seconds.
+- The widget, the status bar and the splash screen follow the chosen theme or the new colours.
+
 ## 1.5.0 - 2027-01-01
 
 Reminders, repeating tasks and sharing. Update the PC first: an older PC part drops the repeat.

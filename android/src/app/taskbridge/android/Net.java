@@ -327,4 +327,17 @@ final class Net {
             return null;
         }
     }
+
+    /** Texts other devices sent to this phone; null when the PC can't be reached or has an older version. */
+    static JSONArray sent(Context c) {
+        SharedPreferences p = Store.prefs(c);
+        try {
+            JSONObject h = new JSONObject().put("X-TaskBridge-Key", p.getString(Store.KEY, "")).put("Content-Type", "application/json");
+            JSONObject body = new JSONObject().put("deviceId", Nearby.deviceId(c)).put("deviceName", Nearby.deviceName(c));
+            JSONObject r = request(c, "POST", p.getString(Store.SERVER, "") + "/api/live", h, body.toString(), 5000, null);
+            return r.optInt("status") == 200 ? new JSONObject(r.optString("body")).optJSONArray("texts") : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
 }

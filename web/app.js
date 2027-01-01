@@ -23,31 +23,30 @@
     pause: svg('<rect x="7" y="5" width="3.5" height="14" rx="1"/><rect x="13.5" y="5" width="3.5" height="14" rx="1"/>', true),
     speaker: svg('<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6"/><path d="M18 6.5a8 8 0 0 1 0 11"/>'),
     close: svg('<path d="M6 6l12 12"/><path d="M18 6L6 18"/>'),
+    look: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17"/><path class="fill" d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/>'),
+    today: svg('<rect class="fill" x="4" y="7" width="16" height="13" rx="3"/><path d="M8.5 2v5M15.5 2v5"/><path d="M8.5 13.5l2.5 2.5 4.5-5"/>'),
+    month: svg('<rect class="fill" x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9.3 10v10M14.7 10v10"/>'),
+    all: svg('<path d="M6 3v18"/><circle class="fill" cx="6" cy="7" r="2"/><circle class="fill" cx="6" cy="13" r="2"/><path d="M11 7h9M11 13h9M11 19h5"/>'),
+    done: svg('<circle class="fill" cx="12" cy="12" r="8.5"/><path d="M8.2 12.3l2.6 2.6 5-5.4"/>'),
+    left: svg('<path d="M14.5 6l-6 6 6 6"/>'), right: svg('<path d="M9.5 6l6 6-6 6"/>'),
     empty: svg('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>'),
   };
 
-  // ---------------------------------------------------------------- colours of the wall
-  // String Wall opens this page with its own colours (#wall=...). They stay until the next time it does.
-  (function wearWall() {
-    const names = ['--bg', '--card', '--text', '--muted', '--line', '--accent', '--accent-ink', '--accent-soft'];
-    try {
-      const sent = new URLSearchParams(location.hash.slice(1)).get('wall');
-      if (sent !== null) {
-        localStorage.setItem('tb.wall', sent);
-        history.replaceState(null, '', location.pathname + location.search);
-      }
-      const c = (localStorage.getItem('tb.wall') || '').split(',');
-      if (c.length !== names.length || !c.every((x) => /^[0-9a-f]{6}$/i.test(x))) return;
-      const root = document.documentElement;
-      names.forEach((n, i) => root.style.setProperty(n, '#' + c[i]));
-      root.style.setProperty('--today', '#' + c[5]);
-      root.style.setProperty('--bar', '#' + c[0] + 'E0'); root.style.setProperty('--bar-strong', '#' + c[0] + 'EB');
-      root.style.setProperty('--check-ring', '#' + c[3]); root.style.setProperty('--accent-faint', '#' + c[5] + '66');
-      const [r, g, b] = [0, 2, 4].map((i) => parseInt(c[1].slice(i, i + 2), 16));
-      root.dataset.wall = r * 0.3 + g * 0.59 + b * 0.11 < 128 ? 'dark' : 'light';
-      document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { m.content = '#' + c[0]; });
-    } catch (e) { /* no storage: the usual colours */ }
-  })();
+  // The mark to tick a task off with, in the shape of the theme.
+  const RING = {
+    Square: '<rect class="ring" x="3" y="3" width="18" height="18" rx="5"/>', Round: '<circle class="ring" cx="12" cy="12" r="9.5"/>',
+    Hex: '<path class="ring" d="M12 2l8.7 5v10L12 22l-8.700-5V7z"/>',
+    Heart: '<path class="ring" d="M12 21C5 16 2.500 12.500 2.500 8.700A5 5 0 0 1 12 6.500a5 5 0 0 1 9.500 2.200C21.500 12.500 19 16 12 21z"/>',
+    Star: '<path class="ring" d="M12 1.800l3 6.500 7.100.8-5.300 4.800 1.500 7L12 17.400 5.700 20.900l1.500-7L1.900 9.100 9 8.300z"/>',
+    Flower: '<path class="ring" d="M12 6.200a4 4 0 0 1 7 3.300 4 4 0 0 1-1.300 7.400 4 4 0 0 1-5.700 4 4 4 0 0 1-5.700-4A4 4 0 0 1 5 9.500a4 4 0 0 1 7-3.300z"/>',
+  };
+  function tick(shape, status) {
+    if (shape === 'Code') return `<span class="tick-code">${status === 'done' ? '[x]' : status === 'doing' ? '[~]' : '[ ]'}</span>`;
+    return `<svg class="tick" viewBox="0 0 24 24" aria-hidden="true">${RING[shape] || RING.Square}<circle class="half" cx="12" cy="12" r="4"/><path class="yes" d="M7.800 12.300l3 3 5.400-6"/></svg>`;
+  }
+  const L = window.Looks;
+  const shape = () => document.documentElement.dataset.tick || 'Round';
+  const design = () => L.chosen.design;
 
   // ---------------------------------------------------------------- state
   const isLocalPC = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
@@ -204,7 +203,7 @@
       { title: 'In progress', cls: 'g-doing', items: open.filter((t) => t.status === 'doing').sort((a, b) => (a.startedAt || 0) - (b.startedAt || 0)) },
       { title: 'Overdue', cls: 'g-overdue', items: waiting.filter((t) => t.due && t.due < td).sort(byWhen) },
       { title: 'Today', cls: 'g-today', items: waiting.filter((t) => t.due === td).sort(byWhen) },
-      { title: 'Pending · no date', cls: 'g-pending', items: waiting.filter((t) => !t.due).sort(byWhen) },
+      { title: 'No date', cls: 'g-pending', items: waiting.filter((t) => !t.due).sort(byWhen) },
       { title: 'Next 7 days', cls: 'g-soon', items: waiting.filter((t) => t.due > td && t.due <= in7).sort(byWhen) },
       { title: 'Done today', cls: 'g-done', items: list.filter((t) => t.status === 'done' && t.doneAt && P.ymd(new Date(t.doneAt)) === td).sort((a, b) => b.doneAt - a.doneAt) },
     ];
@@ -245,32 +244,41 @@
     return [t.due ? P.formatDay(t.due) : '', t.time ? P.formatTime(t.time) : ''].filter(Boolean).join(' · ');
   }
 
-  function taskHtml(t) {
+  function taskHtml(t, later) {
     const td = todayStr();
     const overdue = t.status !== 'done' && t.due && t.due < td;
     const chips = [];
-    if (t.status === 'doing') chips.push(`<span class="chip doing">In progress · since ${esc(sinceText(t.startedAt))}</span>`);
-    if (t.due || t.time) chips.push(`<span class="chip${overdue ? ' overdue' : ''}${t.due === td ? ' today' : ''}">${esc(whenText(t))}</span>`);
+    if (t.status === 'doing') chips.push(`<span class="chip doing">In progress since ${esc(sinceText(t.startedAt))}</span>`);
+    const when = later ? (t.time ? P.formatTime(t.time) : '') : whenText(t);
+    if (when) chips.push(`<span class="chip${overdue ? ' overdue' : ''}${t.due === td && t.status !== 'done' ? ' today' : ''}">${esc(when)}</span>`);
     if (t.repeat && t.status !== 'done') chips.push(`<span class="chip">${esc(P.repeatText(t.repeat, t.due))}</span>`);
     if (t.priority === 'high') chips.push('<span class="chip high">High priority</span>');
     if (t.notes) chips.push('<span class="chip">Notes</span>');
     if (t.status === 'done' && t.doneAt) chips.push(`<span class="chip">Done ${esc(sinceText(t.doneAt))}</span>`);
     let action = '';
-    if (t.status === 'todo') action = `<button class="act start" data-act="start" type="button" aria-label="Start “${esc(t.title)}”">${ICON.play}<span>Start</span></button>`;
-    if (t.status === 'doing') action = `<button class="act pause" data-act="pause" type="button" aria-label="Pause “${esc(t.title)}”">${ICON.pause}<span>Pause</span></button>`;
+    if (t.status === 'todo' && !later) action = `<button class="act start" data-act="start" type="button" aria-label="Start “${esc(t.title)}”" title="Start">${ICON.play}</button>`;
+    if (t.status === 'doing') action = `<button class="act pause" data-act="pause" type="button" aria-label="Pause “${esc(t.title)}”" title="Pause">${ICON.pause}</button>`;
     const done = t.status === 'done';
-    return `<li class="task s-${t.status}${t.priority === 'high' ? ' is-high' : ''}${overdue ? ' is-overdue' : ''}" data-id="${esc(t.id)}">
-      <button class="check" data-act="toggle" type="button" role="checkbox" aria-checked="${done}" aria-label="${done ? 'Mark not done' : 'Mark done'}: ${esc(t.title)}">${ICON.check}</button>
-      <button class="body" data-act="edit" type="button"><span class="title">${esc(t.title)}</span>${chips.length ? `<span class="meta">${chips.join('')}</span>` : ''}</button>
-      ${action}
+    return `<li class="task on-card s-${t.status}${t.priority === 'high' ? ' is-high' : ''}${overdue ? ' is-overdue' : ''}${later ? ' later' : ''}" data-id="${esc(t.id)}"><span class="cord" aria-hidden="true"></span>
+      <button class="check" data-act="toggle" type="button" role="checkbox" aria-checked="${done}" aria-label="${done ? 'Mark not done' : 'Mark done'}: ${esc(t.title)}"${later ? ' disabled' : ''}>${tick(shape(), t.status)}</button>
+      <div class="slab"><button class="body" data-act="edit" type="button"><span class="title">${esc(t.title)}</span>${chips.length ? `<span class="meta">${chips.join('')}</span>` : ''}</button>
+      ${action}</div>
     </li>`;
+  }
+  function groupHtml(g) {
+    const late = g.cls === 'g-overdue' ? '<button class="link-btn" type="button" data-all-today>Move all to today</button>' : '';
+    return `<section class="group ${g.cls || ''}${design() === 'boxes' ? ' on-card' : ''}">
+        <h2 class="group-title"><span>${esc(g.title)}</span><span class="count">${g.items.length}</span>${late}</h2>
+        <ul class="tasks">${g.items.map((t) => taskHtml(t, g.later)).join('')}</ul>
+      </section>`;
   }
 
   function emptyHtml(view) {
     const msg = {
-      today: 'Nothing planned yet. Type below, or tap the mic and say something like <b>“Call the bank tomorrow at 11”</b>.',
-      all: 'No open tasks. Nice!',
+      today: 'Nothing planned for today. Write below, or tap the microphone and say <b>“Call the bank tomorrow at 11”</b>.',
+      all: 'No open tasks.',
       done: 'Finished tasks show up here.',
+      month: 'Nothing on this day. Write a task below and it goes here.',
     }[view];
     return `<div class="empty">${ICON.empty}<p>${msg}</p></div>`;
   }
@@ -327,29 +335,118 @@
     return s;
   }
 
-  function renderHero() {
+  const cords = '<span class="cord knot" aria-hidden="true"></span><span class="cord knot" aria-hidden="true"></span>';
+  const readBtn = `<button class="round" data-read type="button" aria-label="Read my day aloud" title="Read my day aloud">${ICON.speaker}</button>`;
+  let day = null;           // the day looked at in the calendar and in the Day design; null is today
+  let monthAt = null;       // the month on screen, as the first of it
+  let slot = null;          // a day or hour that was tapped: where the next task goes
+  const dayShown = () => day || todayStr();
+  const asDate = (ymd) => new Date(+ymd.slice(0, 4), +ymd.slice(5, 7) - 1, +ymd.slice(8, 10));
+  const longDay = (ymd) => asDate(ymd).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+
+  /** What is on each day from a to b: tasks, and the days a repeating task will come again. */
+  function daysOf(a, b) {
+    const out = new Map(), put = (d, t, later) => { if (d >= a && d <= b) { if (!out.has(d)) out.set(d, []); out.get(d).push({ t, later }); } };
+    active().forEach((t) => {
+      if (t.status === 'done') { if (t.due || t.doneAt) put(t.due || P.ymd(new Date(t.doneAt)), t, false); return; }
+      if (!t.due) return;
+      put(t.due, t, false);
+      let d = t.due;
+      for (let i = 0; t.repeat && i < 800; i++) { d = P.repeatAfter(t.repeat, t.due, d); if (!d || d > b) break; put(d, t, true); }
+    });
+    return out;
+  }
+  const pips = (list) => `<span class="pips">${(list || []).sort((x, y) => (x.t.status === 'done') - (y.t.status === 'done')).slice(0, 3)
+    .map((x) => `<i class="${x.t.status === 'done' ? 'done' : x.later ? 'later' : ''}"></i>`).join('')}</span>`;
+  const dayLabel = (ymd, list) => esc(`${longDay(ymd)}, ${plural((list || []).length, 'task')}`);
+  const names = (style) => Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(undefined, { weekday: style })); // 1 January 2024 was a Monday
+
+  function hangHtml() {
+    const d = new Date(), c = counts(), n = nextUp(), soon = n && n.due === todayStr() && n.time;
+    const rest = [c.today ? `${c.today} today` : 'Nothing due today', c.doing ? `${c.doing} in progress` : ''].filter(Boolean).map(esc).join('<br>');
+    return `<section class="hang" aria-label="Today">
+      <div class="box date on-strong">${cords}<span>${esc(d.toLocaleDateString(undefined, { weekday: 'long' }))}</span><small>${esc(d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }))}</small><b>${d.getDate()}</b></div>
+      <div class="box next on-soft">${cords}<h2>Next up</h2>${n ? `${soon ? `<p class="when">${esc(P.formatTime(n.time))}</p>` : ''}<button class="what" type="button" data-open="${esc(n.id)}">${esc(n.title)}</button>` : '<p>Nothing waiting</p>'}
+        <div class="rest"><span>${rest}${c.overdue ? `<br><b class="late">${c.overdue} overdue</b>` : ''}</span>${readBtn}</div></div>
+    </section>`;
+  }
+  function dayHtml() {
+    const td = todayStr(), at = dayShown(), first = P.addDays(asDate(at), -((asDate(at).getDay() + 6) % 7));
+    const week = Array.from({ length: 7 }, (_, i) => P.ymd(P.addDays(first, i))), has = daysOf(week[0], week[6]), short = names('short');
+    return `<section class="day-head"><h1>${esc(longDay(at))}</h1><div class="week">${week.map((d, i) => `<button type="button" data-day="${d}" aria-pressed="${d === at}" aria-label="${dayLabel(d, has.get(d))}"><span>${esc(short[i])}</span><b>${+d.slice(8)}</b>${pips(has.get(d))}</button>`).join('')}</div>
+      ${at !== td ? '<button class="link-btn" type="button" data-day="">Back to today</button>' : ''}</section>`;
+  }
+  function classicHtml() {
     const c = counts();
-    const h = new Date().getHours();
-    $('#hero').classList.toggle('morning', h >= 5 && h < 12);
-    $('#hello').textContent = greeting();
-    $('#today-date').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
-    $('#summary').textContent = briefSentence(false);
     const tile = (n, label, cls, full) => `<div class="stat ${cls}${n ? ' has' : ''}" title="${n} ${full}"><b>${n}</b><span>${label}</span></div>`;
-    $('#stats').innerHTML = tile(c.today, 'Today', 'st-today', 'due today') + tile(c.doing, 'Doing', 'st-doing', 'in progress')
-      + tile(c.overdue, 'Overdue', 'st-overdue', 'overdue') + tile(c.pending, 'No date', 'st-pending', 'with no date');
+    return `<section class="hero on-card"><p class="hello">${greeting()}</p><h1>${esc(longDay(todayStr()))}</h1><p class="summary">${esc(briefSentence(false))}</p>
+      <div class="stats">${tile(c.today, 'Today', 'st-today', 'due today')}${tile(c.doing, 'Doing', 'st-doing', 'in progress')}${tile(c.overdue, 'Overdue', 'st-overdue', 'overdue')}${tile(c.pending, 'No date', 'st-pending', 'with no date')}</div>
+      <div class="hero-actions"><button class="btn ghost small" data-read type="button">${ICON.speaker}<span>Read my day</span></button></div></section>`;
+  }
+  function monthHtml() {
+    const td = todayStr(), at = dayShown(), first = asDate(monthAt || (monthAt = at.slice(0, 8) + '01'));
+    const from = P.addDays(first, -((first.getDay() + 6) % 7)), rows = Math.ceil(((first.getDay() + 6) % 7 + new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate()) / 7);
+    const cells = Array.from({ length: rows * 7 }, (_, i) => P.ymd(P.addDays(from, i))), has = daysOf(cells[0], cells[cells.length - 1]);
+    return `<section class="month on-card"><div class="month-head"><h1>${esc(first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }))}</h1>
+        ${at !== td || monthAt !== td.slice(0, 8) + '01' ? '<button class="link-btn" type="button" data-day="">Today</button>' : ''}
+        <button class="icon-btn" type="button" data-month="-1" aria-label="Month before">${ICON.left}</button><button class="icon-btn" type="button" data-month="1" aria-label="Next month">${ICON.right}</button></div>
+      <div class="month-grid">${names('short').map((n) => `<span aria-hidden="true">${esc(n)}</span>`).join('')}${cells.map((d) => `<button type="button" class="cell${d.slice(0, 7) !== monthAt.slice(0, 7) ? ' out' : ''}${d === td ? ' is-today' : ''}" data-day="${d}" aria-pressed="${d === at}" aria-label="${dayLabel(d, has.get(d))}">${+d.slice(8)}${pips(has.get(d))}</button>`).join('')}</div></section>`;
+  }
+  let headShown = '';
+  function renderHero() {
+    const d = design();
+    const html = meta.view === 'month' ? monthHtml() : meta.view === 'today' && d === 'day' ? dayHtml()
+      : d === 'classic' ? classicHtml() : d === 'list' || d === 'day' || meta.view !== 'today' && innerWidth < 900
+        ? `<section class="list-head"><div><h1>${meta.view === 'all' ? 'All tasks' : meta.view === 'done' ? 'Done' : esc(longDay(todayStr()))}</h1><p>${esc(meta.view === 'done' ? `${plural(active().filter((t) => t.status === 'done').length, 'task')} finished` : briefSentence(false))}</p></div>${readBtn}</section>` : hangHtml();
+    if (html === headShown) return;
+    const was = document.activeElement, kept = was && $('#head').contains(was) ? ['day', 'month'].map((k) => (was.dataset[k] !== undefined ? `[data-${k}="${was.dataset[k]}"]` : '')).join('') : '';
+    headShown = html;
+    $('#head').innerHTML = html;
+    if (kept) { const again = $('#head ' + kept); if (again) again.focus({ preventScroll: true }); }
+  }
+
+  /** Day by the hour: what has a time stands at its hour, the rest comes first. */
+  function hoursHtml() {
+    const at = dayShown(), td = todayStr(), list = (daysOf(at, at).get(at) || []);
+    const plain = list.filter((x) => !x.t.time), timed = list.filter((x) => x.t.time).sort((a, b) => a.t.time.localeCompare(b.t.time));
+    const hour = (x) => +x.t.time.slice(0, 2), nowH = new Date().getHours();
+    const from = Math.min(8, ...timed.map(hour), at === td ? nowH : 8), to = Math.max(20, ...timed.map(hour), at === td ? nowH : 20);
+    const late = at === td ? todayGroups().filter((g) => g.cls === 'g-overdue' || g.cls === 'g-doing').map((g) => Object.assign({}, g, { items: g.items.filter((t) => t.due !== at) })) : [];
+    const any = { title: 'Any time', cls: '', items: plain.filter((x) => !x.later).map((x) => x.t) }, again = { title: 'Comes again', cls: '', later: true, items: plain.filter((x) => x.later).map((x) => x.t) };
+    const rows = [];
+    for (let h = from; h <= to; h++) {
+      const hm = String(h).padStart(2, '0') + ':00', here = timed.filter((x) => hour(x) === h);
+      rows.push(`<div class="hour"><span>${esc(P.formatTime(hm).replace(':00', ''))}</span><div class="slot">${here.length ? `<ul class="tasks">${here.map((x) => taskHtml(x.t, x.later)).join('')}</ul>` : `<button class="free" type="button" data-hour="${hm}">Add at ${esc(P.formatTime(hm))}</button>`}${at === td && h === nowH ? '<div class="now" role="img" aria-label="Now"></div>' : ''}</div></div>`);
+    }
+    return late.concat(any, again).filter((g) => g.items.length).map(groupHtml).join('') + `<section class="hours on-card" aria-label="By the hour">${rows.join('')}</section>`;
   }
 
   function renderList() {
     $$('.tabs [role=tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === meta.view)));
+    if (meta.view === 'today' && design() === 'day') { $('#list').innerHTML = hoursHtml(); return; }
+    if (meta.view === 'month') {
+      const at = dayShown(), list = (daysOf(at, at).get(at) || []).sort((a, b) => byWhen(a.t, b.t)), title = at === todayStr() ? 'Today' : longDay(at);
+      const g = [{ title, items: list.filter((x) => !x.later && x.t.status !== 'done').map((x) => x.t) }, { title: 'Comes again', later: true, items: list.filter((x) => x.later).map((x) => x.t) }, { title: 'Done', cls: 'g-done', items: list.filter((x) => x.t.status === 'done').map((x) => x.t) }].filter((x) => x.items.length);
+      $('#list').innerHTML = g.length ? g.map(groupHtml).join('') : `<h2 class="group-title"><span>${esc(title)}</span></h2>` + emptyHtml('month');
+      return;
+    }
     const groups = meta.view === 'all' ? allGroups() : meta.view === 'done' ? doneGroups() : todayGroups();
-    const html = groups.filter((g) => g.items.length).map((g) => `
-      <section class="group ${g.cls}">
-        <h2 class="group-title">${esc(g.title)} <span class="count">${g.items.length}</span></h2>
-        <ul class="tasks">${g.items.map(taskHtml).join('')}</ul>
-      </section>`).join('');
+    const html = groups.filter((g) => g.items.length).map(groupHtml).join('');
     const hasOpen = groups.some((g) => g.items.length && g.cls !== 'g-done');
     $('#list').innerHTML = (meta.view === 'today' && !hasOpen ? emptyHtml('today') : '') + (html || (meta.view !== 'today' ? emptyHtml(meta.view) : ''));
   }
+  $('#head').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if ('read' in b.dataset) { readDay(); return; }
+    if (b.dataset.open) { openEdit(b.dataset.open); return; }
+    if (b.dataset.month) { const m = asDate(monthAt); monthAt = P.ymd(new Date(m.getFullYear(), m.getMonth() + +b.dataset.month, 1)); renderHero(); return; }
+    if (b.dataset.day === undefined) return;
+    day = b.dataset.day && b.dataset.day !== todayStr() ? b.dataset.day : null;
+    monthAt = dayShown().slice(0, 8) + '01';
+    slot = day ? { due: day } : null;
+    renderHero(); renderList(); updatePreview();
+  });
 
   let syncState = 'idle';
   let lastError = '';
@@ -360,7 +457,9 @@
     if (s < 3600) return Math.round(s / 60) + ' min ago';
     return new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
   }
+  let pillState = '';
   function renderPill() {
+    if (pillState !== syncState) { pillState = syncState; if (syncState === 'ok') live(); }
     const n = dirty.size;
     const map = {
       idle: ['busy', 'Starting…'],
@@ -375,6 +474,7 @@
     pill.className = 'pill ' + cls;
     $('.pill-text', pill).textContent = text;
     pill.title = syncDetail();
+    if ($('#devices-dialog').open) renderDevices();
   }
   function syncDetail() {
     if (syncState === 'ok') return `Synced with your PC ${ago(meta.lastSyncAt)}.`;
@@ -482,13 +582,8 @@
       $('#nearby-card').innerHTML = html;
       $('#nearby-card').hidden = !html;
     }
-    const when = (s) => { const d = new Date(s * 1000); return (P.ymd(d) === todayStr() ? 'at ' : 'on ' + P.formatDay(P.ymd(d)) + ' at ')
-      + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
-    const el = $('#devices');
-    el.hidden = false;
-    el.innerHTML = near.devices.length
-      ? near.devices.slice(0, 3).map((d) => `<span class="dot ${d.online ? 'ok' : ''}"></span>${esc(d.name)} · ${d.online ? 'connected' : 'last synced ' + esc(when(d.lastSeen))}`).join('<br>')
-      : 'No phone connected yet. Open the TaskBridge app on your phone (same Wi-Fi) and it shows up here.';
+    board.devices = near.devices;
+    if ($('#devices-dialog').open) renderDevices();
   }
   $('#nearby-card').addEventListener('click', async (e) => {
     const b = e.target.closest('button');
@@ -533,6 +628,7 @@
   }
 
   function render() {
+    if (meta.view === 'month' && !monthAt) monthAt = dayShown().slice(0, 8) + '01';
     renderHero();
     renderList();
     renderPill();
@@ -694,8 +790,209 @@
       renderPill();
       renderPairCard();
       if (syncAgain) { syncAgain = false; setTimeout(sync, 300); }
+      if (syncState === 'ok') live();
     }
   }
+
+  // ---------------------------------------------------------------- live: news at once, the wall's look, texts between devices
+  const me = () => (isLocalPC ? 'pc' : meta.deviceId);
+  const board = { rev: 0, name: '', devices: [], texts: [], look: null, old: false };
+  const post = (path, body, ms) => fetchT(base() + path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-TaskBridge-Key': meta.key },
+    body: JSON.stringify(Object.assign({ deviceId: me(), deviceName: isLocalPC ? undefined : meta.deviceName }, body)) }, ms || 6000);
+  let liveOn = false;
+  /** Asks the PC to answer as soon as something is new. Ends when the page is hidden or the PC is gone. */
+  async function live() {
+    if (liveOn || board.old) return;
+    liveOn = true;
+    try {
+      while (!document.hidden && syncState === 'ok' && meta.key) {
+        const r = await post('/api/live', { rev: board.rev, wait: board.rev ? 20 : 0 }, 26000);
+        if (r.status === 404) { board.old = true; break; } // the PC has an older version: the page asks every few seconds, as before
+        if (!r.ok) break;
+        takeNews(await r.json());
+      }
+    } catch (e) { /* the next sync starts it again */ }
+    liveOn = false;
+    if (!document.hidden && syncState === 'ok' && !board.old) setTimeout(live, 3000);
+  }
+  function takeNews(n) {
+    const texts = JSON.stringify(board.texts);
+    Object.assign(board, { rev: n.rev || 1, name: n.name || '', devices: n.devices || [], texts: n.texts || [], look: n.look || null });
+    if (n.look) L.setWall(n.look);
+    if (n.epoch !== meta.epoch || n.seq !== meta.lastSeq) sync();
+    if (JSON.stringify(board.texts) !== texts) renderInbox();
+    if ($('#devices-dialog').open) renderDevices();
+  }
+  async function sendText(to, text) {
+    try { if ((await post('/api/send', { to, text })).ok) return true; } catch (e) { /* said below */ }
+    toast("Couldn't send it. Your PC has to be on and on the same Wi-Fi.", 7000);
+    return false;
+  }
+  function renderInbox() {
+    const el = $('#inbox');
+    if (NATIVE && NATIVE.sentSeen && !document.hidden) NATIVE.sentSeen(board.texts.map((t) => t.id).join(' '));
+    el.hidden = !board.texts.length;
+    el.innerHTML = board.texts.slice(-5).reverse().map((t) => {
+      const link = (t.text.match(/https?:\/\/[^\s<>"]+/) || [''])[0].replace(/[).,;!?]+$/, '');
+      return `<article class="sent on-soft" data-text="${esc(t.id)}"><p class="who">From ${esc(t.name)}, ${esc(sinceText(t.at))}</p><p>${esc(t.text)}</p>
+        <div class="row">${link ? `<a class="btn primary small" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open link</a>` : ''}<button class="btn small" type="button" data-do="copy">Copy</button><button class="btn small" type="button" data-do="task">Make a task</button><button class="btn small" type="button" data-do="gone">Remove</button></div></article>`;
+    }).join('');
+  }
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* plain http or an old browser */ }
+    const a = document.createElement('textarea');
+    a.value = text; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0';
+    document.body.append(a); a.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { /* not allowed */ }
+    a.remove();
+    return ok;
+  }
+  $('#inbox').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-do]');
+    if (!b) return;
+    const t = board.texts.find((x) => x.id === b.closest('[data-text]').dataset.text);
+    if (!t) return;
+    if (b.dataset.do === 'copy') { toast(await copyText(t.text) ? 'Copied' : 'The browser did not let me copy it.'); return; }
+    if (b.dataset.do === 'task') addTask(VoiceNote.fromShare(t.text, !VoiceNote.words(t.text), P.parseTask, new Date()));
+    board.texts = board.texts.filter((x) => x !== t);
+    renderInbox();
+    try { await post('/api/send/got', { ids: [t.id] }); } catch (err) { /* it comes back with the next news */ }
+  });
+
+  const devDlg = $('#devices-dialog');
+  let sendTo = '';
+  function renderDevices() {
+    const on = syncState === 'ok', rows = [];
+    const seen = (s) => { const d = new Date(s * 1000); return (P.ymd(d) === todayStr() ? 'today at ' : P.formatDay(P.ymd(d)) + ' at ') + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
+    const row = (name, live_, text) => rows.push(`<li><span class="dot ${live_ ? 'ok' : ''}"></span><b>${esc(name)}</b><small>${esc(text)}</small></li>`);
+    if (!isLocalPC) row(meta.deviceName, true, 'this device');
+    if (isLocalPC || on || board.name) row(board.name || 'Your PC', on, isLocalPC ? 'this PC' : on ? 'connected' : 'not reached');
+    const others = board.devices.filter((d) => d.id !== meta.deviceId);
+    others.forEach((d) => row(d.name, d.online && on, d.online && on ? 'connected' : 'last here ' + seen(d.lastSeen)));
+    $('#d-list').innerHTML = rows.join('');
+    $('#d-status').innerHTML = `<span class="dot ${$('#sync-pill').className.split(' ')[1] || ''}"></span><span>${esc(syncDetail())}</span>`;
+    $('#d-connect').hidden = !isLocalPC;
+    $('#d-connect').textContent = others.length ? 'Connect another phone' : 'Connect a phone';
+    const to = (isLocalPC ? [] : [['pc', board.name || 'Your PC']]).concat(others.slice(0, 4).map((d) => [d.id, d.name]));
+    $('#d-send').hidden = !on || !board.rev || !to.length;
+    if (!to.some(([id]) => id === sendTo)) sendTo = to.length ? to[0][0] : '';
+    const html = to.map(([id, name]) => `<button type="button" data-v="${esc(id)}" aria-pressed="${id === sendTo}">${esc(name)}</button>`).join('');
+    $('#d-to').hidden = to.length < 2;
+    $('#d-go').textContent = to.length === 1 ? `Send to ${to[0][1]}` : 'Send';
+    if ($('#d-to').innerHTML !== html) $('#d-to').innerHTML = html;
+  }
+  function openDevices() { renderDevices(); devDlg.showModal(); sync(); }
+  $('#d-to').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { sendTo = b.dataset.v; renderDevices(); } });
+  $('#d-sync').addEventListener('click', () => sync().then(renderDevices));
+  $('#d-connect').addEventListener('click', () => { devDlg.close(); openSettings(); });
+  $('#d-go').addEventListener('click', async () => {
+    const text = $('#d-text').value.trim();
+    if (!text) { $('#d-text').focus(); return; }
+    const to = $(`#d-to [data-v="${sendTo}"]`);
+    if (!await sendText(sendTo, text)) return;
+    $('#d-text').value = '';
+    devDlg.close();
+    toast(`Sent to ${to ? to.textContent : 'the other device'}`);
+  });
+
+  // ---------------------------------------------------------------- design and colours
+  const lookDlg = $('#look-dialog');
+  let lookPart = 'design', lookGroup = '';
+  const PICTURE = { // small pictures of the designs, in the colours that are on
+    string: '<i class="s1"></i><i class="s2"></i><i class="a" style="height:34px;line-height:34px">7</i><i class="b" style="left:62px;right:10px;width:auto;top:14px;height:34px"></i><i class="t" style="left:17px;top:54px;width:2px;height:36px;background:var(--page-accent)"></i><i class="l" style="left:30px;top:56px"></i><i class="l" style="left:30px;top:74px"></i>',
+    boxes: '<i class="s1"></i><i class="s2"></i><i class="a">7</i><i class="b"></i><i class="c"></i>',
+    day: '<i class="t" style="left:12px;top:14px;width:54px;height:6px;background:var(--page-text)"></i><i class="l" style="left:12px;top:30px;height:54px"></i><i class="t" style="left:20px;top:42px;width:10px"></i><i class="t" style="left:20px;top:58px;width:10px"></i><i class="t" style="left:20px;top:74px;width:10px"></i><i class="l" style="left:40px;right:20px;top:36px;background:var(--soft-base)"></i><i class="t" style="left:40px;right:20px;top:58px;background:var(--card-accent)"></i>',
+    list: '<i class="t" style="left:12px;top:16px;width:70px;height:10px;background:var(--page-text)"></i><i class="t" style="left:12px;top:42px;width:86px"></i><i class="t" style="left:12px;top:58px;width:64px"></i><i class="t" style="left:12px;top:74px;width:78px"></i>',
+    classic: '<i class="l" style="left:12px;top:12px;height:38px"></i><i class="t" style="left:20px;top:20px;width:50px;height:5px;background:var(--card-text)"></i><i class="b" style="left:20px;top:32px;width:20px;height:12px"></i><i class="b" style="left:44px;top:32px;width:20px;height:12px"></i><i class="l" style="left:12px;top:56px;height:30px"></i>',
+  };
+  const pick = (items, now, what, cls) => `<div class="pick ${cls || ''}" data-pick="${what}">${items.map(([v, label, mark]) => `<button type="button" data-v="${esc(v)}" aria-pressed="${String(v) === String(now)}"${mark ? ` class="mark" aria-label="${esc(label)}" title="${esc(label)}"` : ''}>${mark || esc(label)}</button>`).join('')}</div>`;
+  const range = (id, label, says, min, max, step, value, cls) => `<label class="range ${cls || ''}"><span><span>${label}</span><span data-says="${id}">${esc(says)}</span></span><input type="range" data-range="${id}" min="${min}" max="${max}" step="${step}" value="${value}"></label>`;
+  function renderLook() {
+    const c = L.chosen, now = L.current(), kit = L.kitOf(now), body = $('#l-body'), at = body.parentElement.parentElement.scrollTop;
+    setSeg('#l-part', lookPart);
+    if (lookPart === 'design') {
+      body.innerHTML = `<div class="samples">${L.DESIGNS.map(([id, name, what]) => `<button class="sample" type="button" data-design-is="${id}" aria-pressed="${c.design === id}"><span class="pic" aria-hidden="true">${PICTURE[id]}</span><b>${name}</b><small>${what}</small></button>`).join('')}</div>`;
+    } else if (lookPart === 'theme') {
+      const modes = [['wall', 'Like my wall'], ['auto', 'Light and dark'], ['one', 'One theme'], ['own', 'My colours']];
+      let html = pick(modes, c.mode, 'mode');
+      if (c.mode === 'wall') {
+        html += `<p class="muted">${L.wall ? `String Wall wears “${esc(L.wall.name)}”, and so does this app. When the wall changes, this changes with it.` : 'As soon as this device is connected to a PC with String Wall, it takes over the colours and letters of the wall.'}</p>${L.wall ? '<div class="samples"><button class="sample" type="button" data-theme="" aria-pressed="true"></button></div>' : ''}`;
+      } else if (c.mode === 'own') {
+        html += `${range('hue', 'Background', '', 0, 359, 1, c.own.hue, 'hue')}${range('accent', 'Accent', '', 0, 359, 1, c.own.accent, 'hue')}<label class="toggle"><input type="checkbox" data-own-dark ${c.own.dark ? 'checked' : ''}> Dark</label><div class="samples"><button class="sample" type="button" data-theme="" aria-pressed="true"></button></div>`;
+      } else {
+        const chosen = c.mode === 'auto' ? null : c.one;
+        if (!lookGroup) lookGroup = now.group || 'String';
+        html += (c.mode === 'auto' ? `<p class="muted">Light: ${esc(c.light)}. Dark: ${esc(c.dark)}. A light theme you choose is used by day, a dark one when the phone is dark.</p>` : '')
+          + pick(L.GROUPS, lookGroup, 'group', 'slide')
+          + `<div class="samples">${L.THEMES.filter((t) => t.group === lookGroup).map((t) => `<button class="sample" type="button" data-theme="${esc(t.name)}" aria-pressed="${chosen ? chosen === t.name : t.name === c.light || t.name === c.dark}"></button>`).join('')}</div>`;
+      }
+      if (c.mode !== 'wall' && c.mode !== 'own' && board.look) html += `<button class="btn" type="button" data-to-wall>Put “${esc(now.name)}” on my wall too</button>`;
+      body.innerHTML = html;
+      $$('[data-theme]', body).forEach((b) => {
+        const t = b.dataset.theme ? L.THEMES.find((x) => x.name === b.dataset.theme) : now;
+        b.innerHTML = `<span class="pic" aria-hidden="true"><i class="s1"></i><i class="s2"></i><i class="a">7</i><i class="b"></i><i class="c">Today</i></span><b>${esc(t.name)}</b>`;
+        L.wear($('.pic', b), t, t.kit);
+      });
+    } else {
+      const own = c.kit, mine = Object.keys(own).length || c.size !== 100 || c.close;
+      const mark = (k) => `<span aria-hidden="true">${tick(k, 'todo')}</span>`;
+      body.innerHTML = `<h3>Letters</h3>${pick(L.OPTIONS.letters.map((x) => [x, x]), kit.letters, 'letters')}
+        <h3>Size of the words</h3>${pick([[90, 'Small'], [100, 'Normal'], [112, 'Large'], [125, 'Largest']], c.size, 'size')}
+        ${range('corner', 'Corners', kit.corner + ' px', 0, 40, 2, kit.corner)}
+        <h3>Mark to tick off</h3>${pick(L.OPTIONS.tick.map((x) => [x, x, mark(x)]), kit.tick, 'tick')}
+        <h3>Cards</h3>${pick(L.OPTIONS.card, document.documentElement.dataset.card, 'card')}
+        <h3>What things hang on</h3>${pick(L.OPTIONS.thread, kit.thread, 'thread')}
+        <label class="toggle"><input type="checkbox" data-close-up ${c.close ? 'checked' : ''}> Less space between tasks</label>
+        ${mine ? '<button class="btn ghost" type="button" data-as-theme>Back to how the theme is made</button>' : ''}`;
+      $$('[data-pick="letters"] button', body).forEach((b) => { b.style.fontFamily = L.FONTS[b.dataset.v][0]; });
+    }
+    lookDlg.scrollTop = at;
+    lookDlg.style.setProperty('--picked', 'var(--card-accent)');
+  }
+  function openLook() { lookPart = 'design'; lookGroup = ''; renderLook(); lookDlg.showModal(); }
+  $('#look-btn').innerHTML = ICON.look;
+  $('#look-btn').addEventListener('click', openLook);
+  $('#l-close').addEventListener('click', () => lookDlg.close());
+  $('#d-close').addEventListener('click', () => devDlg.close());
+  [lookDlg, devDlg].forEach((d) => d.addEventListener('click', (e) => { if (e.target === d) d.close(); }));
+  $('#l-part').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { lookPart = b.dataset.v; renderLook(); lookDlg.scrollTop = 0; } });
+  $('#l-body').addEventListener('click', async (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const box = b.closest('[data-pick]'), d = b.dataset, back = box ? `[data-pick="${box.dataset.pick}"] [data-v="${d.v}"]` : d.theme ? `[data-theme="${d.theme}"]` : d.designIs ? `[data-design-is="${d.designIs}"]` : '';
+    if (d.designIs) L.set({ design: d.designIs });
+    else if (d.theme) {
+      const t = L.THEMES.find((x) => x.name === d.theme);
+      L.set(L.chosen.mode === 'auto' ? { [L.colours(t.colors).night ? 'dark' : 'light']: t.name } : { one: t.name });
+    } else if ('toWall' in d) {
+      try { if (!(await post('/api/look', { wish: L.current().name })).ok) throw new Error(); toast(`Your wall gets “${L.current().name}” in a few seconds`); } catch (x) { toast("Couldn't reach your PC."); }
+      return;
+    } else if ('asTheme' in d) L.set({ kit: {}, size: 100, close: false });
+    else if (box) {
+      const what = box.dataset.pick;
+      if (what === 'group') { lookGroup = d.v; }
+      else if (what === 'mode') { const was = L.current(); lookGroup = ''; L.set(Object.assign({ mode: d.v }, d.v === 'one' && L.chosen.mode !== 'own' && L.THEMES.some((t) => t.name === was.name) ? { one: was.name } : {})); }
+      else if (what === 'size') L.set({ size: +d.v });
+      else L.setKit(what, d.v);
+    } else return;
+    renderLook();
+    const again = back && $('#l-body ' + back);
+    if (again) { again.focus({ preventScroll: true }); if (again.parentElement.classList.contains('slide')) again.scrollIntoView({ block: 'nearest', inline: 'center' }); }
+  });
+  $('#l-body').addEventListener('input', (e) => {
+    const k = e.target.dataset.range;
+    if (k === 'corner') { L.setKit('corner', +e.target.value); $('[data-says="corner"]').textContent = e.target.value + ' px'; }
+    else if (k) {
+      L.set({ own: Object.assign({}, L.chosen.own, { [k]: +e.target.value }) });
+      const pic = $('#l-body .pic'); if (pic) L.wear(pic, L.current(), L.current().kit);
+    }
+  });
+  $('#l-body').addEventListener('change', (e) => {
+    if ('ownDark' in e.target.dataset) { L.set({ own: Object.assign({}, L.chosen.own, { dark: e.target.checked }) }); renderLook(); }
+    if ('closeUp' in e.target.dataset) L.set({ close: e.target.checked });
+  });
+  L.onchange = () => { headShown = ''; render(); if (lookDlg.open && lookPart === 'theme' && L.chosen.mode === 'wall') renderLook(); };
 
   // ---------------------------------------------------------------- composer + voice
   const input = $('#new-task');
@@ -703,7 +1000,20 @@
   if (window.matchMedia('(max-width: 560px)').matches) input.placeholder = 'Type a task or tap the mic…';
   const PLACEHOLDER = input.placeholder;
 
-  function updatePreview() { const v = input.value.trim(); showPreview(preview, v ? P.parseTask(v, new Date()) : null); }
+  // A day or hour that was tapped goes with the next task, unless its words name another.
+  const placed = (p) => (slot && !p.due && !p.time && !p.repeat ? Object.assign({}, p, { due: slot.due, time: slot.time || null })
+    : slot && slot.due && !p.due && p.time ? Object.assign({}, p, { due: slot.due }) : p);
+  function updatePreview() {
+    const v = input.value.trim();
+    showPreview(preview, v ? placed(P.parseTask(v, new Date())) : null);
+    if (slot) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.dataset.slot = ''; b.setAttribute('aria-label', `Goes to ${whenText(slot)}. Take away`);
+      b.innerHTML = `${esc(whenText(slot))}${ICON.close}`;
+      preview.prepend(b); preview.classList.add('on');
+    }
+  }
+  preview.addEventListener('click', (e) => { if (e.target.closest('[data-slot]')) { slot = null; updatePreview(); input.focus(); } });
   function showPreview(preview, p, always) {
     if (!p) { preview.innerHTML = ''; preview.classList.remove('on'); return; }
     const chips = [];
@@ -715,10 +1025,11 @@
     preview.classList.toggle('on', chips.length > 0 || !!always);
   }
 
-  function addFromText(text) { addTask(P.parseTask(text, new Date())); }
+  function addFromText(text) { addTask(placed(P.parseTask(text, new Date()))); }
   function addTask(p) {
     const t = createTask({ title: p.title.slice(0, 500), notes: (p.notes || '').slice(0, 5000), due: p.due, time: p.time, repeat: p.repeat || null, priority: p.priority, status: p.status });
     input.value = '';
+    if (slot && slot.time) slot = day ? { due: day } : null;
     updatePreview();
     if (meta.view === 'done') { meta.view = 'today'; persist(); render(); }
     const when = whenText(t);
@@ -775,6 +1086,7 @@
     $('#v-meter').style.display = stage === 'listening' ? '' : 'none';
     $('#v-edit').hidden = stage !== 'heard';
     $('#v-again').hidden = stage !== 'heard' || !!shared;
+    $('#v-send').hidden = stage !== 'heard' || !shared || syncState !== 'ok' || !board.rev;
     $('#v-label').textContent = shared ? 'What was shared' : 'What I heard';
     $('#v-ok').textContent = stage === 'heard' ? 'Add task' : 'Done';
     $('#v-ok').disabled = stage === 'reading';
@@ -822,6 +1134,10 @@
     addTask(task);
   });
   $('#v-again').addEventListener('click', hearNote);
+  $('#v-send').addEventListener('click', async () => {
+    const text = $('#v-text').value.trim();
+    if (text && await sendText('pc', text)) { vDlg.close(); toast('Sent to your PC'); }
+  });
   $('#v-close').addEventListener('click', () => vDlg.close());
   $('#v-text').addEventListener('input', () => showPreview($('#v-preview'), $('#v-text').value.trim() ? heardTask() : null, !!shared));
   vDlg.addEventListener('close', () => { if (ear) { ear.cancel(); ear = null; } shared = null; });
@@ -888,18 +1204,25 @@
   }
   $('#mic').addEventListener('click', startVoice);
 
-  // read the day aloud
-  $('#read-day').addEventListener('click', () => {
+  function readDay() {
     if (NATIVE) { NATIVE.speak(greeting() + '. ' + briefSentence(true), meta.voiceLang || ''); return; }
     if (!('speechSynthesis' in window)) { toast("This browser can't read aloud."); return; }
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(greeting() + '. ' + briefSentence(true));
     if (meta.voiceLang) u.lang = meta.voiceLang;
     speechSynthesis.speak(u);
-  });
+  }
 
   // ---------------------------------------------------------------- list interactions
   $('#list').addEventListener('click', (e) => {
+    if (e.target.closest('[data-all-today]')) {
+      const late = todayGroups()[1].items, was = late.map((t) => [t.id, t.due]);
+      late.forEach((t) => save(t, { due: todayStr() }));
+      toast(`Moved ${plural(was.length, 'task')} to today`, 6000, { label: 'Undo', fn: () => was.forEach(([id, due]) => save(tasks.get(id), { due })) });
+      return;
+    }
+    const free = e.target.closest('[data-hour]');
+    if (free) { slot = { due: dayShown(), time: free.dataset.hour }; updatePreview(); input.focus(); return; }
     const btn = e.target.closest('[data-act]');
     const li = e.target.closest('.task');
     if (!btn || !li) return;
@@ -920,8 +1243,10 @@
 
   $$('.tabs [role=tab]').forEach((b) => b.addEventListener('click', () => {
     meta.view = b.dataset.view;
-    persist();
-    renderList();
+    day = null; monthAt = null; slot = null;
+    persist(); // keeps the place for the next time
+    render(); updatePreview();
+    window.scrollTo(0, 0);
   }));
 
   // ---------------------------------------------------------------- edit dialog
@@ -953,6 +1278,12 @@
     editDlg.showModal();
   }
   // Links in the notes can be opened from here.
+  $('#e-quick').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    $('#e-due').value = b.dataset.days === '' ? '' : P.ymd(P.addDays(new Date(), +b.dataset.days));
+    if (b.dataset.days === '') { $('#e-time').value = ''; $('#e-repeat').value = ''; }
+  });
   function showLinks() {
     const links = [...new Set($('#e-notes').value.match(/https?:\/\/[^\s<>"]+/g) || [])].slice(0, 3).map((u) => u.replace(/[).,;!?]+$/, ''));
     $('#e-links').hidden = !links.length;
@@ -1197,6 +1528,7 @@
   };
   nativeEvents.share = (s) => { shares.push(s); nextShare(); };
   nativeEvents.task = (r) => { if (!document.querySelector('dialog[open]')) openEdit(r.id); };
+  nativeEvents.look = () => openLook();
   nativeEvents.resume = () => { nativeEvents.changed(); nativeCfgAt = 0; render(); sync(); }; // also re-read the brief time from the PC
   nativeEvents.voice = () => { if (!document.querySelector('dialog[open]')) nativeVoice(); };
   nativeEvents.add = () => { if (!document.querySelector('dialog[open]')) input.focus(); };
@@ -1234,7 +1566,7 @@
       if (!NATIVE) $('#pair-input').focus();
       return;
     }
-    sync().then(() => toast(syncDetail(), 7000));
+    openDevices();
   });
 
   function readPairFromUrl() {
@@ -1261,7 +1593,7 @@
   updateManifestLink();
   $('#mic').innerHTML = ICON.mic;
   $('#add').innerHTML = ICON.add;
-  $('#read-day').innerHTML = ICON.speaker + '<span>Read my day</span>';
+  $$('.tabs [role=tab]').forEach((b) => b.insertAdjacentHTML('afterbegin', ICON[b.dataset.view]));
 
   if (!NATIVE && 'serviceWorker' in navigator && window.isSecureContext) {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
@@ -1288,13 +1620,13 @@
   })();
 
   // The PC's own page checks its hub every 3 s, a phone every 8 s (only while it is on screen).
-  setInterval(() => { if (!document.hidden && syncState !== 'offline') sync(); }, isLocalPC ? 3000 : 8000);
+  setInterval(() => { if (!document.hidden && syncState !== 'offline' && (!liveOn || Date.now() - meta.lastSyncAt > 30000)) sync(); }, isLocalPC ? 3000 : 8000);
   setInterval(() => { if (!document.hidden && syncState === 'offline') sync(); }, isLocalPC ? 5000 : 30000);
   if (isLocalPC) { pollNearby(); setInterval(pollNearby, 2000); }
   setInterval(() => { renderHero(); renderPill(); }, 60000);
   window.addEventListener('online', () => sync());
   window.addEventListener('focus', () => sync());
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); sync(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); renderInbox(); sync().then(live); } });
   window.addEventListener('storage', (e) => {
     if (e.key && e.key.indexOf('tb.') === 0) { loadState(); render(); }
   });

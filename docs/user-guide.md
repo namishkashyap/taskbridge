@@ -7,7 +7,7 @@ TaskBridge is the same app on your PC and your phone. Everything below works on 
 - [Adding tasks by voice](#adding-tasks-by-voice)
 - [What you can say or type](#what-you-can-say-or-type)
 - [Working with tasks](#working-with-tasks)
-- [The sync pill](#the-sync-pill)
+- [Your devices](#your-devices)
 - [Morning brief and reminders](#morning-brief-and-reminders)
 - [Opening by itself on the PC](#opening-by-itself-on-the-pc)
 - [The Android app](#the-android-app)
@@ -16,7 +16,7 @@ TaskBridge is the same app on your PC and your phone. Everything below works on 
 
 ## The Today screen
 
-The app opens on **Today**. The top shows a greeting, the date, a one-line summary ("2 tasks due today, 1 in progress, 1 overdue…") and four counters: **Today**, **Doing**, **Overdue** and **No date**.
+The app opens on **Today**. The top shows the date and what comes next, with how much is due today, in progress and overdue.
 
 Below it, your open tasks are grouped:
 
@@ -25,20 +25,29 @@ Below it, your open tasks are grouped:
 | **In progress** | Tasks you pressed **Start** on, with the time you started ("since 9:40") |
 | **Overdue** | Not done, due before today |
 | **Today** | Due today, sorted by time |
-| **Pending · no date** | Open tasks without a date |
+| **No date** | Open tasks without a date |
 | **Next 7 days** | Due in the coming week |
 | **Done today** | What you finished today |
 
-Other tabs:
+The other tabs at the bottom:
 
-- **All tasks**: everything open, grouped by day, plus *No date*.
+- **Calendar**: the month, with a dot for each task and an open dot where a repeating task comes again. Tap a day to see it; the next task you write goes there.
+- **All**: everything open, grouped by day, plus *No date*.
 - **Done**: completed tasks, newest first.
 
-**Read my day** reads the summary out loud (uses your phone's or PC's built-in voice).
+The loudspeaker reads the summary out loud (uses your phone's or PC's built-in voice).
+
+## Designs and themes
+
+The half-filled circle at the top opens **Design and colours**.
+
+- **Design**: *String* (cards on a thread), *Boxes* (like the wall), *Day* (hour by hour; tap a free hour to add a task there), *List* (only the words) and *Earlier* (the app as it was before 1.6).
+- **Theme**: *Like my wall* takes over what String Wall wears and changes with it. *Light and dark* follows the phone. *One theme* stays. *My colours* makes one from two hues. **Put … on my wall too** sends the theme to String Wall.
+- **Details**: letters, size of the words, corners, the mark to tick off, cards, and what things hang on.
 
 ## Adding tasks
 
-Type in the box at the bottom and press **Enter** (or the **+** button).
+Type in the box at the bottom and press **Enter** (or the arrow).
 While you type, chips under the box show what TaskBridge understood, for example *Tomorrow · 11:00 AM* and *High priority*. The words it used for that are removed from the title.
 
 Every add, finish and delete shows a toast with **Undo**.
@@ -94,9 +103,11 @@ Understood words:
 
 Choose *Repeats* when you edit a task, or say it ("every Monday"). When you finish the task, the next one appears by itself on its next day; days you missed are skipped. Reopen the finished one and the next goes away again. A task on the 31st comes on the last day of shorter months. To stop the series, delete the open task or set *Repeats* to **Never**.
 
-## The sync pill
+## Your devices
 
-The pill at the top shows the sync state. Tap it to sync immediately.
+The sync status at the top opens **Your devices**: who is connected, and **Sync now**. Under **Send a text or link** you can send something to your PC or to another phone. It is shown at the top of the app there, with *Open link*, *Copy* and *Make a task*. The PC also shows a Windows notification. The Android app shows a notification when it is closed, within about 15 minutes. What nobody picks up is deleted after 7 days.
+
+In the Android app you can also share something from another app to Task String and press **Send to my PC**.
 
 | Pill | Meaning |
 |---|---|
@@ -106,7 +117,7 @@ The pill at the top shows the sync state. Tap it to sync immediately.
 | **Pair again** | The pairing code isn't accepted. Enter the code shown on the PC (Settings → Connect your phone). |
 | **This device only** | Not paired. The app works fully, just without sync. |
 
-Syncing happens right after every change, every 30 seconds while the app is open, and whenever you open or switch back to the app.
+While the app is open, changes arrive at once. It also syncs right after every change and whenever you open or switch back to the app.
 
 ## Morning brief and reminders
 

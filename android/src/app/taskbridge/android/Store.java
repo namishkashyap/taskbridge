@@ -39,6 +39,8 @@ final class Store {
     static final String REMIND_SHOWN = "remindShown"; // task id -> the moment it was reminded for
     static final String REMIND_LATER = "remindLater"; // task id -> when to remind again
     static final String CHANGES = "changes";        // tasks changed from a notification, until the page has them
+    static final String LOOK = "look";              // colours chosen in the page (Look.java)
+    static final String SENT_SEEN = "sentSeen";     // texts from other devices that were already told of
     static final String ASKED_NOTIF = "askedNotif";
 
     private Store() {

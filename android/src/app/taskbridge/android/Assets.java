@@ -31,6 +31,7 @@ final class Assets {
         if (p.endsWith(".js")) return "text/javascript";
         if (p.endsWith(".css")) return "text/css";
         if (p.endsWith(".svg")) return "image/svg+xml";
+        if (p.endsWith(".woff2")) return "font/woff2";
         if (p.endsWith(".png")) return "image/png";
         if (p.endsWith(".ico")) return "image/x-icon";
         if (p.endsWith(".json") || p.endsWith(".webmanifest")) return "application/json";

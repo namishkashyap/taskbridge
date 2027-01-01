@@ -28,7 +28,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
-/** The app: a full-screen WebView showing the same TaskBridge app as the PC, from the app's own files. */
+/** The app: a full-screen WebView showing the same Task String app as the PC, from the app's own files. */
 public final class MainActivity extends Activity {
     private static final int REQ_VOICE = 1;
     private static final int REQ_NOTIFY = 2;
@@ -76,6 +76,7 @@ public final class MainActivity extends Activity {
         });
         web = new WebView(this);
         setContentView(web);
+        if (Look.known(this)) Look.saved(this).wear(this, web);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);           // tasks live in localStorage, like in a browser
@@ -258,6 +259,15 @@ public final class MainActivity extends Activity {
     }
 
     // ------------------------------------------------------------------ lifecycle
+
+    void wearLook() {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (web != null) Look.saved(MainActivity.this).wear(MainActivity.this, web);
+            }
+        });
+    }
 
     void wantNearby(final boolean on) {
         runOnUiThread(new Runnable() {

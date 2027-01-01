@@ -11,6 +11,12 @@ TaskBridge includes or redistributes the following third-party software.
 
 The word "QR Code" is a registered trademark of DENSO WAVE INCORPORATED.
 
+## Lexend
+
+- Files: `web/fonts/lexend.woff2` (version 1.007, Latin letters only), and the outlined names in `brand/`
+- Copyright 2019 The Lexend Project Authors, <https://github.com/googlefonts/lexend>
+- License: SIL Open Font License 1.1, full text in `web/fonts/OFL.txt`
+
 ## TinyASR (Android app only)
 
 - Files: `assets/web/voice/` in the APK (`asr.wasm`, `asr-relaxed.wasm`, `model.bin`; not in this repository, downloaded by `scripts/build/build_android.py`)

@@ -8,6 +8,9 @@
     <string name="channel_connect_desc">Tells you when a PC with Task String is on the same Wi-Fi.</string>
     <string name="channel_remind">Reminders</string>
     <string name="channel_remind_desc">A task\'s time has come.</string>
+    <string name="channel_sent">From your other devices</string>
+    <string name="channel_sent_desc">Texts and links you send from your PC or another phone.</string>
+    <string name="open_link">Open link</string>
     <string name="done">Done</string>
     <string name="later">In 10 minutes</string>
     <string name="voice_prompt">Say your task</string>

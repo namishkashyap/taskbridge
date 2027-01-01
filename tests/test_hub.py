@@ -7,6 +7,7 @@ import socket
 import sys
 import tempfile
 import threading
+import time
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "hub"))
@@ -29,6 +30,7 @@ class HubTest(unittest.TestCase):
         S.DATA_DIR = cls.tmp.name
         S.load_config()
         S.STORE = S.Store(os.path.join(cls.tmp.name, "tasks.json"))
+        S.BOARD = S.Board()
         cls.httpd = S.HubServer(("127.0.0.1", 0), S.Handler)
         cls.port = cls.httpd.server_address[1]
         threading.Thread(target=cls.httpd.serve_forever, daemon=True).start()
@@ -88,6 +90,63 @@ class HubTest(unittest.TestCase):
         st, e, _ = self.sync(since=seq_after_v1)
         self.assertEqual([t["title"] for t in e["tasks"]], ["v2"])
         self.assertNotIn("_seq", e["tasks"][0])
+
+    def test_look_of_the_wall(self):
+        look = {"name": "Thread", "colors": ["ECE7DD", "#FFFDF8", "8e2f2a", "DFE6E4", "24211D", "A5352E"],
+                "kit": {"tick": "Round", "corner": 99, "bad": "a;b", "x": {"y": 1}}}
+        self.assertEqual(self.req("POST", "/api/look", {"look": look})[0], 401, "only with the code")
+        self.assertEqual(self.req("POST", "/api/look", {"look": look}, key=self.key)[0], 200)
+        st, v, _ = self.req("POST", "/api/live", {"deviceId": "phone-aaaa"}, key=self.key)
+        self.assertEqual((st, v["look"]["name"], v["look"]["colors"][2]), (200, "Thread", "8E2F2A"))
+        self.assertEqual(v["look"]["kit"], {"tick": "Round", "corner": 40}, "only plain words and a sane corner get through")
+        for bad in (None, {}, {"colors": ["zz"] * 6}, {"colors": ["FFFFFF"] * 5}, "x", {"colors": "FFFFFF"}):
+            self.assertEqual(self.req("POST", "/api/look", {"look": bad}, key=self.key)[0], 400)
+        self.assertEqual(self.req("POST", "/api/look", {"wish": "Kite"}, key=self.key)[0], 200)
+        self.assertEqual(self.sync()[1]["wish"]["name"], "Kite", "the wall hears of it with its next sync")
+        for bad in ("", "x" * 41, 5, None):
+            self.assertEqual(self.req("POST", "/api/look", {"wish": bad}, key=self.key)[0], 400)
+
+    def test_texts_between_devices(self):
+        send = lambda **b: self.req("POST", "/api/send", dict({"deviceId": "phone-aaaa", "deviceName": "Pixel", "to": "phone-bbbb", "text": "hi"}, **b), key=self.key)[0]
+        get = lambda did: self.req("POST", "/api/live", {"deviceId": did}, key=self.key)[1]["texts"]
+        self.assertEqual(send(text=" https://example.com "), 200)
+        self.assertEqual(send(text="x" * 9000), 200)
+        for bad in ({"text": ""}, {"text": "  "}, {"text": 3}, {"to": ""}, {"to": None}, {"to": "x" * 65}):
+            self.assertEqual(send(**bad), 400)
+        got = get("phone-bbbb")
+        self.assertEqual([len(t["text"]) for t in got], [19, 5000])
+        self.assertEqual(get("phone-aaaa"), [], "nobody else gets it")
+        self.assertEqual(S.Board().texts, S.BOARD.texts, "kept when the hub starts again")
+        self.req("POST", "/api/send/got", {"deviceId": "phone-aaaa", "ids": [got[0]["id"]]}, key=self.key)
+        self.assertEqual(len(get("phone-bbbb")), 2, "another device can't remove it")
+        self.req("POST", "/api/send/got", {"deviceId": "phone-bbbb", "ids": [got[0]["id"], 5, None]}, key=self.key)
+        self.assertEqual(len(get("phone-bbbb")), 1)
+        for _ in range(60):
+            send()
+        self.assertEqual(len(S.BOARD.texts), S.Board.KEEP)
+        self.assertEqual(self.req("POST", "/api/send", {"to": "pc", "text": "x"})[0], 401)
+
+    def test_live_answers_at_once(self):
+        rev = self.req("POST", "/api/live", {"deviceId": "phone-aaaa"}, key=self.key)[1]["rev"]
+        out = {}
+
+        def wait():
+            t0 = time.time()
+            out["v"] = self.req("POST", "/api/live", {"deviceId": "phone-aaaa", "rev": rev, "wait": 4}, key=self.key)[1]
+            out["s"] = time.time() - t0
+        th = threading.Thread(target=wait)
+        th.start()
+        time.sleep(0.5)
+        self.sync([task("live1", "now", 5000)])
+        th.join()
+        self.assertTrue(0.4 < out["s"] < 1.5, "answered when the task came, after %.2f s" % out["s"])
+        self.assertEqual(out["v"]["seq"], S.STORE.seq)
+        t0 = time.time()
+        self.req("POST", "/api/live", {"deviceId": "phone-aaaa", "rev": out["v"]["rev"], "wait": 1}, key=self.key)
+        self.assertTrue(0.9 < time.time() - t0 < 2.5, "nothing new: waits as long as asked")
+        for bad in ("x", None, True, -5):
+            self.assertEqual(self.req("POST", "/api/live", {"deviceId": "phone-aaaa", "rev": 1, "wait": bad}, key=self.key)[0], 200)
+        self.assertEqual(S.BOARD.waiting, 0)
 
     def test_restore_backup_gets_new_epoch(self):
         d = tempfile.mkdtemp(dir=self.tmp.name)
