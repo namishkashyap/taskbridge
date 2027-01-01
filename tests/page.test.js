@@ -12,7 +12,7 @@ let good = 0, bad = 0;
 const ok = (v, what) => { if (v) good++; else { bad++; console.log('FAIL', what); } };
 const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
-async function open(url, width) {
+async function open(url, width, before) {
   const t = await (await fetch(`http://127.0.0.1:${CDP}/json/new?about:blank`, { method: 'PUT' })).json();
   const ws = new WebSocket(t.webSocketDebuggerUrl), calls = new Map(), errors = [];
   await new Promise((r) => { ws.onopen = r; });
@@ -31,6 +31,7 @@ async function open(url, width) {
     shot: async (name) => { if (SHOTS) fs.writeFileSync(path.join(SHOTS, name + '.png'), Buffer.from((await call('Page.captureScreenshot')).data, 'base64')); },
   };
   await call('Runtime.enable'); await call('Page.enable'); await page.size(width);
+  if (before) await call('Page.addScriptToEvaluateOnNewDocument', { source: before });
   await call('Page.navigate', { url });
   await page.until('document.readyState === "complete" && !!document.querySelector("#head > *")');
   return page;
@@ -142,6 +143,47 @@ const LAYOUT = `(() => {
     await pc.js("document.querySelector('[data-view=all]').click(); [...document.querySelectorAll('.task .body')].find((b) => /^Train/.test(b.textContent)).click(); document.querySelector('#e-quick [data-days=\"7\"]').click(); document.querySelector('#edit-form .sheet-foot .primary').click(); 1"); await wait(700);
     ok((await stored('Train')).due === day(7), 'in a week');
 
+    // the app on the phone: its settings, page by page, with a stand-in for the Android part
+    const app = await open(`http://127.0.0.3:${PORT}/?app`, 375, `(() => {
+      const done = (id, r) => setTimeout(() => window.__tbNative.done(id, r), 5);
+      let u = { state: 'available', current: '1.9.0', version: '1.9.1', size: 35e6, channel: 'stable', auto: true, notes: 'Test', checkedAt: Date.now() };
+      window.asked = [];
+      window.TaskBridgeAndroid = { hello: () => JSON.stringify({ app: 'android', deviceName: 'Pixel', voice: true, saved: { server: location.origin, key: '${key}', tasks: [] } }),
+        http: (id, method, url, h, body) => fetch(url, { method, headers: JSON.parse(h), body: body || undefined }).then(async (r) => done(id, { status: r.status, body: await r.text() }), () => done(id, { error: 'network' })),
+        updates: (id, ask) => { const a = JSON.parse(ask); window.asked.push(a); Object.assign(u, 'auto' in a ? { auto: a.auto } : {}, a.channel ? { channel: a.channel } : {}, a.do === 'install' ? { state: 'downloading', progress: 40 } : {}); done(id, u); },
+        setBrief() {}, setLocalBrief() {}, setRemind() {}, setDevice() {}, saveSnapshot() {}, setLook() {}, sentSeen() {}, nearby() {}, speak(t) { window.spoken = t; }, changes: () => '[]', forget() {}, share() {}, refind: (id) => done(id, {}) };
+    })()`);
+    ok(await app.until("document.querySelectorAll('.task').length > 3", 8000), 'the app has the tasks');
+    await app.js("Looks.set({ mode: 'one', one: 'Thread' }); document.getElementById('settings-btn').click(); 1");
+    ok(await app.until("!document.getElementById('o-updates').hidden && /Brief at/.test(document.getElementById('h-brief').textContent)", 5000), 'the list says how things are');
+    await wait(300); await app.shot('set-home');
+    for (const p of ['sync', 'brief', 'voice', 'device', 'updates']) {
+      await app.js(`document.querySelector('[data-open="${p}"]').click(); 1`); await wait(300);
+      const wrong = await app.js(LAYOUT); ok(!wrong.length, 'settings ' + p + ': ' + wrong.join('; '));
+      await app.shot('set-' + p);
+      if (p === 'voice') ok(await app.js("document.getElementById('v-who').textContent === 'Built-in voice AI' && /English/.test(document.getElementById('s-voice-note').textContent)"), 'the built-in voice is used');
+      if (p === 'updates') {
+        ok(await app.js("document.getElementById('u-go').textContent === 'Update now'"), 'a new version can be had');
+        await app.js("document.querySelector('[name=u-channel][value=beta]').click(); 1"); await wait(100);
+        ok(await app.js("asked.some((a) => a.channel === 'beta')"), 'beta is chosen');
+        await app.js("document.getElementById('u-go').click(); 1"); await wait(100);
+        ok(await app.js("/Downloading 1.9.1/.test(document.getElementById('u-title').textContent) && !document.getElementById('u-bar-row').hidden"), 'the download is shown');
+      }
+      ok(await app.js("__tbNative.back() && document.getElementById('settings-dialog').open"), 'back goes to the list');
+    }
+    ok(await app.js("__tbNative.back() && !document.getElementById('settings-dialog').open && !__tbNative.back()"), 'and then closes it');
+    await app.js("document.querySelector('.task .body').click(); 1"); await wait(300);
+    { const wrong = await app.js(LAYOUT); ok(!wrong.length, 'a task: ' + wrong.join('; ')); } await app.shot('edit-phone');
+    await app.js("document.getElementById('edit-dialog').close(''); document.getElementById('look-btn').click(); 1"); await wait(300); await app.shot('look-phone');
+    await app.js("document.querySelector('#l-part [data-v=detail]').click(); 1"); await wait(200); await app.shot('look-detail'); await app.js("document.getElementById('look-dialog').close(); 1");
+    ok(!app.errors.length, 'no errors in the app: ' + app.errors[0]);
+    await app.call('Page.close');
+    await pc.call('Page.bringToFront');
+    await pc.js("document.getElementById('settings-btn').click(); 1"); await wait(500); await pc.shot('set-home-pc');
+    await pc.js("document.querySelector('[data-open=connect]').click(); 1"); await wait(300);
+    { const wrong = await pc.js(LAYOUT); ok(!wrong.length, 'connect: ' + wrong.join('; ')); } await pc.shot('set-connect-pc');
+    await pc.js("document.getElementById('settings-dialog').close(); 1");
+
     // two devices: the second one reaches the hub through another name, so it is not "this PC"
     phone = await open(`http://127.0.0.2:${PORT}/#pair=${key}`, 375);
     const reached = await phone.until("document.querySelectorAll('.task').length > 3", 8000);
@@ -159,7 +201,7 @@ const LAYOUT = `(() => {
         ok(await p.until("(document.querySelector('[data-view=all]').click(), !document.getElementById('by').hidden)", 5000), 'by date or by device');
         await p.js("document.querySelector('#by [data-v=\"1\"]').click(); 1");
         const parts = await p.js("[...document.querySelectorAll('#list .group')].map((g) => [g.querySelector('.group-title span').textContent, g.textContent])");
-        ok(parts.length === 3 && parts[0][1].includes(mine) && parts.slice(0, 2).every(([t]) => / · \d{4}$/.test(t)) && parts[2][0] === 'Other tasks', 'this device first, then the others: ' + parts.map((x) => x[0]).join(', '));
+        ok(parts.length >= 3 && parts[0][1].includes(mine) && parts.slice(0, -1).every(([t]) => / · \d{4}$/.test(t)) && parts[parts.length - 1][0] === 'Other tasks', 'this device first, then the others: ' + parts.map((x) => x[0]).join(', '));
         ok(parts.slice(1).every(([, t]) => !t.includes(mine)), 'each task once');
         const wrong = await p.js(LAYOUT); ok(!wrong.length, 'by device: ' + wrong.join('; '));
         await p.shot('by-device-' + (p === pc ? 'pc' : 'phone'));

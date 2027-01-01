@@ -196,6 +196,23 @@ final class Bridge {
         return Store.changes(activity).toString();
     }
 
+    /** Updates in Settings: {channel?, auto?, do?: check|install|allow}; answers how things are. */
+    @JavascriptInterface
+    public void updates(final String id, final String ask) {
+        pool.execute(new Runnable() {
+            @Override
+            public void run() {
+                JSONObject q;
+                try {
+                    q = new JSONObject(ask);
+                } catch (Exception e) {
+                    q = new JSONObject();
+                }
+                activity.reply(id, Updates.ask(activity, q));
+            }
+        });
+    }
+
     @JavascriptInterface
     public void share(final String name, final String text) {
         activity.runOnUiThread(new Runnable() {

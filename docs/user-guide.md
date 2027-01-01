@@ -61,7 +61,9 @@ Tap the **mic** button and speak. In a browser the task is added when you stop t
 | In-app mic | Uses the browser's speech recognition. In Chrome this needs internet (Google's speech service). Safari uses Apple's. Needs the secure `https://` address on the phone. |
 | Android app | Understands English, Spanish, Italian and Portuguese by itself, without internet. Pause for a moment (or press **Done**), check the text, day and time, then press **Add task**. In a longer note the first sentence becomes the task and the rest its notes. For other languages the mic opens the phone's own voice typing. |
 | Keyboard mic | The microphone key on Gboard or the iPhone keyboard works in the task box, often offline. Also works in basic mode. |
-| Language | Settings → **Voice language**: English (US/UK/India), Hindi, Punjabi, Urdu, Bengali, Tamil, Telugu and more. Dates and times are understood in English. |
+| Language | Settings → **Voice** → *I speak*: Automatic, English (US/UK/India), Spanish, Italian, Portuguese, Hindi, Punjabi, Urdu, Bengali, Tamil, Telugu and more. Dates and times are understood in English. |
+
+In the Android app you can also say what to do at once: *What do I have today?* or *tomorrow?* (it reads aloud), *Mark call the bank as done*, *Start call the bank*, *Show the calendar*, *Open settings*. A change can be undone in the message that follows. Nothing is deleted by voice.
 
 ## What you can say or type
 
@@ -118,7 +120,7 @@ In the Android app you can also share something from another app to Task String 
 | **Synced** / **Synced 3 min ago** | Up to date with your PC |
 | **2 to sync** | Changes waiting to be sent (normally gone in a second) |
 | **Offline · 2 saved here** | Can't reach your PC. Your changes are safe on this device and are sent automatically later. |
-| **Pair again** | The pairing code isn't accepted. Enter the code shown on the PC (Settings → Connect your phone). |
+| **Pair again** | The pairing code isn't accepted. Enter the code shown on the PC (Settings → Connect a phone). |
 | **This device only** | Not paired. The app works fully, just without sync. |
 
 While the app is open, changes arrive at once. It also syncs right after every change and whenever you open or switch back to the app.
@@ -183,9 +185,9 @@ The Android app is the same TaskBridge app, packed with your PC's files so it op
 | **Home-screen widget** | Long-press the home screen → Widgets → **TaskBridge · Today**. Shows today's summary and tasks (in progress, overdue, due today); tap it to open the app, tap **+** to add a task. It updates whenever the app syncs, every 30 minutes and just after midnight. |
 | **Voice** | See [Adding tasks by voice](#adding-tasks-by-voice). The microphone on the widget, or **Say a task** when you hold the app's icon, starts listening at once. **Read my day** uses the phone's text-to-speech voice; if the phone has none, TaskBridge says so (install **Speech Services by Google** from the Play Store). |
 | **Back button** | Closes an open dialog first; otherwise leaves the app. |
-| **Export** | Settings → Export tasks opens the share sheet (save to Files, Drive, email…). |
+| **Export** | Settings → This device → **Save a copy of all tasks** opens the share sheet (save to Files, Drive, email…). |
 
-The app talks only to your PC, and only on your home network (addresses like `192.168.x.x`, `10.x.x.x`, `172.16–31.x.x`, Tailscale's `100.64–127.x.x`, or `*.local`). It has no internet features of its own.
+The app talks only to your PC, and only on your home network (addresses like `192.168.x.x`, `10.x.x.x`, `172.16–31.x.x`, Tailscale's `100.64–127.x.x`, or `*.local`). The one exception is looking for a new version of itself (Settings → Updates), which can be turned off.
 
 Android 13 and newer ask whether TaskBridge may show notifications; allow it for the morning brief and reminders. Some phones (Xiaomi, Huawei, some Samsung modes) stop alarms of apps they consider unused. If the brief doesn't show up, set TaskBridge's battery usage to **Unrestricted**.
 
@@ -193,10 +195,13 @@ Android 13 and newer ask whether TaskBridge may show notifications; allow it for
 
 | Section | Settings |
 |---|---|
-| **Connect your phone** (PC only) | How to connect; QR code, pairing code and which PC address to use |
-| **Sync** | Status, pairing code, PC address (leave empty for automatic), **Sync now**, **Download everything again** |
-| **Morning brief & reminders** | See above |
-| **This device** | Device name, voice language, **Export tasks (JSON)**; in the Android app also **Morning brief as a notification on this phone** |
+| **Connect a phone** (PC only) | How to connect; QR code, pairing code and which PC address to use |
+| **Sync** | Status, **Sync now**, pairing code, PC address (leave empty for automatic), **Download everything again** |
+| **Morning brief and reminders** | See above; in the Android app also what this phone shows |
+| **Voice** | Who listens, your language, a try, and what you can say |
+| **Design and colours** | Designs, themes and details |
+| **This device** | Name, ID, **Save a copy of all tasks** |
+| **Updates** (Android and Windows) | This version, **Look now**, Stable or Beta, update by itself |
 
 ## Backups and export
 

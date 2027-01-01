@@ -149,7 +149,7 @@ final class Net {
             if (conn instanceof HttpsURLConnection) {
                 String pem = pemOverride != null ? pemOverride : Store.prefs(c).getString(Store.CA_PEM, "");
                 if (pem.isEmpty()) {
-                    return fail("untrusted", "This phone isn't paired with your PC yet. On the PC, open Settings → Connect your phone and scan the QR code.");
+                    return fail("untrusted", "This phone isn't paired with your PC yet. On the PC, open Settings → Connect a phone and scan the QR code.");
                 }
                 ((HttpsURLConnection) conn).setSSLSocketFactory(factoryFor(pem));
             }
@@ -182,7 +182,7 @@ final class Net {
             return fail("timeout", "Your PC did not answer in time.");
         } catch (SSLException e) {
             return fail("untrusted", "Your PC's security certificate doesn't match the one this phone was paired with. "
-                    + "Pair again: on the PC open Settings → Connect your phone and scan the QR code.");
+                    + "Pair again: on the PC open Settings → Connect a phone and scan the QR code.");
         } catch (IOException e) {
             return fail("network", "Can't reach your PC.");
         } catch (Exception e) {
@@ -243,7 +243,7 @@ final class Net {
         try {
             JSONObject ping = new JSONObject(r.optString("body"));
             if (!ping.optBoolean("paired")) {
-                return fail("badkey", "Your PC didn't accept that pairing code. Check the code under Settings → Connect your phone on the PC.");
+                return fail("badkey", "Your PC didn't accept that pairing code. Check the code under Settings → Connect a phone on the PC.");
             }
             if (name == null || name.isEmpty()) name = ping.optString("name");
         } catch (Exception e) {

@@ -331,6 +331,8 @@ public sealed class Engine : IDisposable
     public async Task<PairInfo?> PairAgain() => Pair = await Ask(HttpMethod.Get, "/api/pairinfo", null, Json.Default.PairInfo, 3) ?? Pair;
     public Task<HubConfig?> Config() => Ask(HttpMethod.Get, "/api/config", null, Json.Default.HubConfig);
     public Task<HubConfig?> SetConfig(string name, JsonNode value) => Ask(HttpMethod.Post, "/api/config", new JsonObject { [name] = value }, Json.Default.HubConfig);
+    /// <summary>Asks for a change {channel, auto, do} or, with none, only how things are.</summary>
+    public Task<UpdateState?> Updates(JsonObject ask) => Ask(HttpMethod.Post, "/api/update", ask, Json.Default.UpdateState);
     public Task<bool> StopHub() => Tell("/api/shutdown", []);
 
     public void Dispose() { stop.Cancel(); http.Dispose(); }

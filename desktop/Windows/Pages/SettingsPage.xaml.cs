@@ -28,6 +28,7 @@ public sealed partial class SettingsPage : UserControl
         Choose(Accent, App.Look.Accent);
         About.Text = $"Task String {App.Engine.Pair?.Version}. Everything stays on your own devices: this PC keeps the main copy and your phone keeps its own.";
         Show(await App.Engine.Config());
+        Updates([]);
     }
     void Show(HubConfig? c)
     {
@@ -54,6 +55,51 @@ public sealed partial class SettingsPage : UserControl
         App.Window.Say("It was not saved. The sync part of Task String does not answer.");
         Show(now);
     }
+
+    int asked;
+    async void Updates(JsonObject ask)
+    {
+        var mine = ++asked;
+        var u = await App.Engine.Updates(ask);
+        while (mine == asked)
+        {
+            Show(u);
+            if (u is not { Busy: true } || !IsLoaded) return;
+            await Task.Delay(700);
+            if (mine == asked) u = await App.Engine.Updates([]) ?? u;
+        }
+    }
+    void Show(UpdateState? u)
+    {
+        UpdatePart.Visibility = u is { State: not "off" } ? Visibility.Visible : Visibility.Collapsed;
+        if (u == null) return;
+        filling = true;
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => filling = false);
+        var size = u.Size is { } s ? $" · {s / 1e6:0} MB" : "";
+        var looked = u.CheckedAt > 0 ? " · looked " + DateTimeOffset.FromUnixTimeMilliseconds(u.CheckedAt).LocalDateTime.ToString("g") : "";
+        (UpdateRow.Header, var more, var go) = u.State switch
+        {
+            "checking" => ("Looking for a new version…", "", ""),
+            "available" => ($"Version {u.Version} is ready", (string.IsNullOrEmpty(u.Notes) ? "New version" : u.Notes) + size, "Update now"),
+            "downloading" => ($"Downloading {u.Version}", $"{u.Progress}%{size}", ""),
+            "installing" => ($"Installing {u.Version}", "This window closes for a moment", ""),
+            "error" => ("That did not work", u.Message ?? "", "Try again"),
+            _ => ("Task String is up to date", $"Version {u.Current}{looked}", "Look now"),
+        };
+        UpdateRow.Description = more;
+        UpdateGo.Content = go;
+        UpdateGo.Tag = u.State == "available" ? "install" : "check";
+        UpdateGo.Visibility = go == "" ? Visibility.Collapsed : Visibility.Visible;
+        UpdateGo.Style = u.State == "available" ? (Style)Application.Current.Resources["AccentButtonStyle"] : null;
+        UpdateBar.Visibility = u.Busy ? Visibility.Visible : Visibility.Collapsed;
+        UpdateBar.IsIndeterminate = u.State != "downloading";
+        UpdateBar.Value = u.Progress;
+        Choose(Channel, u.Channel);
+        Auto.IsOn = u.Auto;
+    }
+    void OnUpdate(object s, RoutedEventArgs e) => Updates(new() { ["do"] = (string)UpdateGo.Tag });
+    void OnChannel(object s, SelectionChangedEventArgs e) { if (!filling) Updates(new() { ["channel"] = Chosen(Channel), ["do"] = "check" }); }
+    void OnAuto(object s, RoutedEventArgs e) { if (!filling) Updates(new() { ["auto"] = Auto.IsOn }); }
 
     void OnTheme(object s, SelectionChangedEventArgs e) { if (!filling) App.Look.Set("theme", Chosen(Theme)); }
     void OnAccent(object s, SelectionChangedEventArgs e) { if (!filling) App.Look.Set("accent", Chosen(Accent)); }

@@ -1,0 +1,76 @@
+# main = stable, dev = beta. Every push to one of them is tested, built and released; the apps find it by themselves.
+# Needs the secrets ANDROID_KEYSTORE_B64 and ANDROID_KEYSTORE_PASSWORD once (scripts/windows/share-signing-key.ps1).
+name: Release
+
+on:
+  push:
+    branches: [main, dev]
+    paths-ignore: ["**.md", "docs/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    name: Build and release
+    needs: test
+    if: github.ref_name == 'main' || github.ref_name == 'dev'
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Is the signing key there?
+        env:
+          KEY: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEY" ] || [ -z "$PASSWORD" ]; then
+            echo "::error::The signing key is missing, so phones could not update. Run scripts/windows/share-signing-key.ps1 once on your PC."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: NSIS
+        run: test -f "/c/Program Files (x86)/NSIS/makensis.exe" || choco install nsis -y --no-progress
+      - name: Version
+        run: python scripts/build/release.py version "$GITHUB_REF_NAME"
+      - name: Signing key
+        env:
+          KEY: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          mkdir -p android/signing
+          printf '%s' "$KEY" | base64 -d > android/signing/release.jks
+          printf 'password=%s\nalias=taskbridge\n' "$PASSWORD" > android/signing/release.properties
+      - name: Android app
+        run: python scripts/build/build_android.py
+      - name: Windows app
+        run: python scripts/build/build_windows.py
+      - name: Mac app
+        run: python scripts/build/build_desktop.py mac
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/build/release.py list && python scripts/build/release.py publish

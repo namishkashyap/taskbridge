@@ -10,6 +10,8 @@
     <string name="channel_remind_desc">A task\'s time has come.</string>
     <string name="channel_sent">From your other devices</string>
     <string name="channel_sent_desc">Texts and links you send from your PC or another phone.</string>
+    <string name="channel_update">Updates</string>
+    <string name="channel_update_desc">Tells you when a new version of the app is ready.</string>
     <string name="open_link">Open link</string>
     <string name="done">Done</string>
     <string name="later">In 10 minutes</string>

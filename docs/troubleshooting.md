@@ -22,7 +22,7 @@ Start with the **sync pill** at the top of the app. Tap it: it syncs now and sho
 | Problem | Fix |
 |---|---|
 | **Offline** while at home | Is the PC on and TaskBridge running? (`python hub/server.py --info` on the PC tells you.) Are both on the **same** network? Guest Wi-Fi and routers with **AP/client isolation** block devices from seeing each other; use the main network or the phone's hotspot. |
-| **Pair again** | The pairing code isn't accepted (it was changed with `--new-key`, or mistyped). On the PC: Settings → Connect your phone → scan the QR code again, or type the code in the phone's Settings → Sync. |
+| **Pair again** | The pairing code isn't accepted (it was changed with `--new-key`, or mistyped). On the PC: Settings → Connect a phone → scan the QR code again, or type the code in the phone's Settings → Sync. |
 | Setup page's **Check** stays red | The certificate isn't trusted yet. Android: install it as a **CA certificate** (not a VPN/app or Wi-Fi certificate). iPhone: after installing the profile, also switch it on in Settings → General → About → **Certificate Trust Settings**. |
 | "Your connection is not private" | Same as above, or the PC's address changed and the phone opened an old one. Scan the QR code again. |
 | Worked yesterday, offline today | The PC probably got a new IP address. Give the PC a fixed address in your router (**DHCP reservation**), or enter the new address in the phone's Settings → **PC address**, e.g. `https://192.168.1.20:8766`. |

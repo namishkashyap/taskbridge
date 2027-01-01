@@ -21,6 +21,7 @@ an update over an existing app if it is signed with the same key.
 
 import argparse
 import hashlib
+import json
 import os
 import re
 import secrets
@@ -32,6 +33,8 @@ import urllib.request
 import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import build_release as R  # noqa: E402
 ANDROID = os.path.join(ROOT, "android")
 BUILD = os.path.join(ANDROID, "build")
 SIGNING = os.path.join(ANDROID, "signing")
@@ -75,10 +78,8 @@ def tool(name):
 
 
 def version():
-    with open(os.path.join(ROOT, "hub", "server.py"), encoding="utf-8") as f:
-        v = re.search(r'^VERSION = "([^"]+)"', f.read(), re.M).group(1)
-    a, b, c = (int(x) for x in v.split("."))
-    return v, a * 10000 + b * 100 + c
+    v = R.version()
+    return v, R.version_code(v)
 
 
 def ensure_keystore():
@@ -153,7 +154,7 @@ def compile_tests(out):
     jar = org_json()
     src = os.path.join(ANDROID, "src", "app", "taskbridge", "android")
     tests = os.path.join(ROOT, "tests", "android")
-    files = [os.path.join(src, f + ".java") for f in ("Brief", "Net", "Store", "Finder", "PairSession", "Nearby", "Repeat", "Reminders")]
+    files = [os.path.join(src, f + ".java") for f in ("Brief", "Net", "Store", "Finder", "PairSession", "Nearby", "Repeat", "Reminders", "Versions")]
     files += [os.path.join(tests, f) for f in sorted(os.listdir(tests)) if f.endswith(".java")]
     # android.jar only satisfies the compiler; the tested methods do not touch Android.
     run([tool("javac"), "-encoding", "UTF-8", "-cp", os.pathsep.join([jar, PLATFORM_JAR]), "-d", out] + files)
@@ -164,7 +165,7 @@ def test():
     """Run the app's logic tests on this JVM. (tests/nearby_live.py runs the ones that need a hub.)"""
     with tempfile.TemporaryDirectory() as out:
         cp = compile_tests(out)
-        for name in ("BriefTest", "ReminderTest"):
+        for name in ("BriefTest", "ReminderTest", "UpdatesTest"):
             r = subprocess.run(["java", "-cp", cp, "app.taskbridge.android." + name, os.path.join(ROOT, "tests", "repeat.json")],
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             print("\n".join(l for l in r.stdout.splitlines() if not l.startswith("Picked up ")))
@@ -203,6 +204,9 @@ def main():
     shutil.copytree(src_web, dst_web, ignore=lambda d, names: [n for n in names if n in WEB_SKIP and d == src_web])
 
     voice(os.path.join(dst_web, "voice"))
+    if R.release_info():
+        with open(os.path.join(assets, "release.json"), "w", encoding="utf-8") as f:
+            json.dump(R.release_info(), f)
 
     # 2. resources + manifest -> R.java and the base APK
     unsigned = os.path.join(BUILD, "unsigned.apk")

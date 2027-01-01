@@ -49,9 +49,10 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import nearby
+import updates
 import winui
 
-VERSION = "1.8.0"
+VERSION = "1.9.0"
 HUB_DIR = os.path.dirname(os.path.abspath(__file__))
 APP_DIR = os.path.dirname(HUB_DIR)          # project root: hub/, web/, data/, python/
 WEB_DIR = os.path.join(APP_DIR, "web")
@@ -1407,6 +1408,10 @@ class Handler(BaseHTTPRequestHandler):
             if DISCOVERY:
                 DISCOVERY.announce_now()
             return self._json(200, {"firewall": winui.firewall_state()}, cors=False)
+        if path == "/api/update":
+            if not self._is_local_request():
+                return self._json(403, {"error": "only from this PC"}, cors=False)
+            return self._json(200, UPDATES.ask(body if isinstance(body, dict) else {}), cors=False)
         if path == "/api/test-brief":
             ok, info = send_ntfy("Task String test - your tasks for today",
                                  brief_text(STORE.snapshot(), dt.date.today().isoformat()), "sunrise")
@@ -1622,6 +1627,9 @@ def stop_hub(port, timeout=15):
     return STOP_FAILED
 
 
+UPDATES = None
+
+
 def background_loop():
     known = None
     while True:
@@ -1636,6 +1644,8 @@ def background_loop():
                     DISCOVERY.announce_now()
             maybe_digest()
             maybe_remind()
+            if UPDATES:
+                UPDATES.tick()
         except Exception:
             logging.exception("background task failed")
         time.sleep(10)
@@ -1689,7 +1699,7 @@ def spawn_background_hub():
 
 
 def main():
-    global DATA_DIR, STORE, BOARD, CERTS, HTTPS_SERVER, TRAY, DISCOVERY
+    global UPDATES, DATA_DIR, STORE, BOARD, CERTS, HTTPS_SERVER, TRAY, DISCOVERY
     ap = argparse.ArgumentParser(description="Task String hub")
     ap.add_argument("--open", action="store_true", help="open the dashboard now")
     ap.add_argument("--no-open", action="store_true", help="never open the dashboard from this run")
@@ -1759,6 +1769,7 @@ def main():
 
     STORE = Store(os.path.join(DATA_DIR, "tasks.json"))
     BOARD = Board()
+    UPDATES = updates.Updates(APP_DIR, DATA_DIR, VERSION)
     DEVICES.update({k: v for k, v in (read_json(state_path(), {}).get("devices") or {}).items()
                     if isinstance(v, dict) and isinstance(v.get("lastSeen"), int) and isinstance(v.get("name"), str)})
     IDS.update(read_json(state_path(), {}).get("ids") or {})
@@ -1801,7 +1812,9 @@ def main():
     logging.info("Hub started on %d/%s, data in %s", port, CFG["httpsPort"], DATA_DIR)
     print_banner()
 
-    if args.open:
+    if UPDATES.was_open:
+        open_dashboard()
+    elif args.open:
         open_per_policy(force=True)
     elif not args.no_open:
         open_per_policy()

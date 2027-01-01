@@ -20,6 +20,7 @@ What goes in (installed to %LOCALAPPDATA%\\Programs\\TaskBridge):
 
 import argparse
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -94,7 +95,7 @@ def copy_python(stage, nupkg):
 
 
 def build_launcher(work, version):
-    nums = (version.split(".") + ["0", "0", "0"])[:3]
+    nums = [str(n) for n in R.version_parts(version)[:3]]
     rc = open(os.path.join(PKG, "launcher.rc.in"), encoding="utf-8").read()
     rc = (rc.replace("@ICON@", os.path.join(ROOT, "web", "icons", "taskbridge.ico").replace("\\", "/"))
             .replace("@MANIFEST@", os.path.join(PKG, "TaskBridge.exe.manifest").replace("\\", "/"))
@@ -129,7 +130,7 @@ def main():
         tool(t)
 
     version = R.version()
-    nums = (version.split(".") + ["0", "0", "0"])[:3]
+    nums = [str(n) for n in R.version_parts(version)[:3]]
     work = os.path.join(a.out, ".windows-build")
     stage = os.path.join(work, "TaskBridge")
     shutil.rmtree(work, ignore_errors=True)
@@ -148,6 +149,9 @@ def main():
     with open(os.path.join(stage, "installed"), "w", newline="\r\n") as f:
         f.write("This copy of TaskBridge was installed by the Windows installer.\n"
                 "Your tasks and settings are kept in %APPDATA%\\TaskBridge.\n")
+    if R.release_info():
+        with open(os.path.join(stage, "release.json"), "w", encoding="utf-8") as f:
+            json.dump(R.release_info(), f)
     apk = None if a.no_apk else find_apk(version)
     if apk:
         os.makedirs(os.path.join(stage, "android"))

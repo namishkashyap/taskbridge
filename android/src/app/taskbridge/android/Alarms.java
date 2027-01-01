@@ -257,6 +257,21 @@ final class Alarms {
             if (n.getId() == 4) nm.cancel(n.getTag(), 4);
     }
 
+    /** "Task String 1.9.1 is ready": the phone must be asked first, or the app is in use. */
+    static void showUpdate(Context c, String version) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        Intent open = new Intent(c, MainActivity.class).setAction(MainActivity.ACTION_UPDATE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        nm.notify(5, builder(c, nm, "update", R.string.channel_update, R.string.channel_update_desc, 2 /* IMPORTANCE_LOW */)
+                .setSmallIcon(R.drawable.ic_stat)
+                .setColor(Look.BRAND)
+                .setContentTitle("Task String " + version + " is ready")
+                .setContentText("Tap to update.")
+                .setContentIntent(PendingIntent.getActivity(c, 5, open, PendingIntent.FLAG_UPDATE_CURRENT | IMMUTABLE))
+                .setAutoCancel(true)
+                .build());
+    }
+
     static void showFound(Context c, String pc) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;

@@ -136,6 +136,22 @@ public sealed class PairInfo
     public List<Address> Addresses { get; set; } = [];
 }
 
+/// <summary>New versions, as the hub tells of them (hub/updates.py).</summary>
+public sealed class UpdateState
+{
+    public string State { get; set; } = "off";      // off, idle, checking, available, downloading, installing, error
+    public string Current { get; set; } = "";
+    public string? Version { get; set; }
+    public string? Notes { get; set; }
+    public string? Message { get; set; }
+    public long? Size { get; set; }
+    public int Progress { get; set; }
+    public string Channel { get; set; } = "stable";
+    public bool Auto { get; set; } = true;
+    public long CheckedAt { get; set; }
+    public bool Busy => State is "checking" or "downloading" or "installing";
+}
+
 public sealed class HubConfig
 {
     public string OpenOnSignIn { get; set; } = "daily";
@@ -154,6 +170,7 @@ public sealed class HubConfig
 [JsonSerializable(typeof(Nearby))]
 [JsonSerializable(typeof(PairInfo))]
 [JsonSerializable(typeof(HubConfig))]
+[JsonSerializable(typeof(UpdateState))]
 [JsonSerializable(typeof(List<TaskItem>))]
 public sealed partial class Json : JsonSerializerContext
 {

@@ -79,7 +79,7 @@ def build_mac(rid, out_dir, apk):
         add(app + "Info.plist", plistlib.dumps({
             "CFBundleName": "Task String", "CFBundleDisplayName": "Task String", "CFBundleIdentifier": "app.taskstring.mac",
             "CFBundleExecutable": "TaskString", "CFBundleIconFile": "TaskString", "CFBundlePackageType": "APPL",
-            "CFBundleShortVersionString": v, "CFBundleVersion": v, "CFBundleInfoDictionaryVersion": "6.0",
+            "CFBundleShortVersionString": "%d.%d.%d" % R.version_parts(v)[:3], "CFBundleVersion": "%d.%d.%d" % R.version_parts(v)[:3], "CFBundleInfoDictionaryVersion": "6.0",
             "LSMinimumSystemVersion": "14.0", "LSApplicationCategoryType": "public.app-category.productivity", "NSHighResolutionCapable": True,
             "NSLocalNetworkUsageDescription": "Your phone finds this Mac and syncs your tasks over your own Wi-Fi.",
         }))

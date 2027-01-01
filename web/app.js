@@ -29,6 +29,23 @@
     all: svg('<path d="M6 3v18"/><circle class="fill" cx="6" cy="7" r="2"/><circle class="fill" cx="6" cy="13" r="2"/><path d="M11 7h9M11 13h9M11 19h5"/>'),
     done: svg('<circle class="fill" cx="12" cy="12" r="8.5"/><path d="M8.2 12.3l2.6 2.6 5-5.4"/>'),
     left: svg('<path d="M14.5 6l-6 6 6 6"/>'), right: svg('<path d="M9.5 6l6 6-6 6"/>'),
+    back: svg('<path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/>'),
+    bell: svg('<path d="M6 10a6 6 0 0 1 12 0c0 5 2 6.500 2 6.500H4S6 15 6 10z"/><path d="M10 20a2.200 2.200 0 0 0 4 0"/>'),
+    clock: svg('<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/>'),
+    download: svg('<path d="M12 4v11"/><path d="M7.500 11L12 15.500 16.500 11"/><path d="M5 20h14"/>'),
+    flag: svg('<path d="M6 21V4"/><path d="M6 5h12l-2.500 4L18 13H6"/>'),
+    flask: svg('<path d="M9.500 3.500h5M10.500 3.500v6L5.500 18a1.700 1.700 0 0 0 1.500 2.500h10a1.700 1.700 0 0 0 1.500-2.500l-5-8.500v-6"/><path d="M8 15h8"/>'),
+    globe: svg('<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17"/><path d="M12 3.500c5 5 5 12 0 17c-5-5-5-12 0-17z"/>'),
+    key: svg('<circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2.500 2.500"/>'),
+    pc: svg('<rect x="4" y="5" width="16" height="11" rx="2"/><path d="M2.500 19.500h19"/>'),
+    phone: svg('<rect x="7" y="3" width="10" height="18" rx="2.500"/><path d="M11 18h2"/>'),
+    qr: svg('<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2M20 14v2M14 20h2M19 20h1"/>'),
+    send: svg('<path d="M20.500 3.500L10 14"/><path d="M20.500 3.500l-6.500 17-4-6.500-6.500-4z"/>'),
+    spark: svg('<path d="M12 3.500l2 6.500 6.500 2-6.500 2-2 6.500-2-6.500L3.500 12l6.500-2z"/>'),
+    sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/>'),
+    sync: svg('<path d="M4.500 10a8 8 0 0 1 14-3l1.500 2"/><path d="M20 4.500V9h-4.500"/><path d="M19.500 14a8 8 0 0 1-14 3L4 15"/><path d="M4 19.500V15h4.500"/>'),
+    tag: svg('<path d="M4 4.500h7.500l8 8-7 7-8-8z"/><path d="M8 8.500h.01"/>'),
+    update: svg('<circle cx="12" cy="12" r="8.500"/><path d="M12 16V8M8.500 11.300L12 8l3.500 3.300"/>'),
     empty: svg('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>'),
   };
 
@@ -66,7 +83,7 @@
   window.__tbNative = {
     done(id, result) { const cb = nativeWaiting.get(id); if (cb) { nativeWaiting.delete(id); cb(result || {}); } },
     event(name, data) { if (nativeEvents[name]) nativeEvents[name](data || {}); },
-    back() { const d = document.querySelector('dialog[open]'); if (d) { d.close(''); return true; } return false; },
+    back() { const d = document.querySelector('dialog[open]'); if (!d) return false; if (d.id === 'settings-dialog' && setPage !== 'home') showPage('home'); else d.close(''); return true; },
   };
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
@@ -492,7 +509,7 @@
   function syncDetail() {
     if (syncState === 'ok') return `Synced with your PC ${ago(meta.lastSyncAt)}.`;
     if (syncState === 'offline') return `${lastError || "Can't reach your PC"}. Everything is saved on this device and will sync automatically when it's on the same Wi-Fi/network as your PC.`;
-    if (syncState === 'badkey') return 'Your PC did not accept this pairing code. Enter the current code from the PC (Settings → Connect phone).';
+    if (syncState === 'badkey') return 'Your PC did not accept this pairing code. Enter the current code from the PC (Settings → Connect a phone).';
     if (syncState === 'unpaired') return 'Not connected to a PC yet - tasks are only on this device.';
     return 'Connecting to your PC…';
   }
@@ -632,8 +649,8 @@
       $('#pair-msg').textContent = syncState === 'badkey'
         ? 'Your PC did not accept the saved pairing code (maybe it was changed). Enter the code shown on your PC.'
         : NATIVE
-          ? 'Type the PC address and pairing code from Task String → Settings → Connect your phone on the PC. Or scan the QR code there with this phone\'s camera.'
-          : 'Enter the pairing code shown on your PC (Task String → Settings → Connect phone).';
+          ? 'Type the PC address and pairing code from Task String → Settings → Connect a phone on the PC. Or scan the QR code there with this phone\'s camera.'
+          : 'Enter the pairing code shown on your PC (Task String → Settings → Connect a phone).';
       if (NATIVE && meta.server && !$('#pair-host').value) {
         try { $('#pair-host').value = new URL(meta.server).hostname; } catch (e) { /* ignore */ }
       }
@@ -655,6 +672,7 @@
     el.innerHTML = `<span>${esc(msg)}</span>${action ? `<button type="button">${esc(action.label)}</button>` : ''}`;
     if (action) $('button', el).onclick = () => { action.fn(); hideToast(); };
     el.hidden = false;
+    if (el.showPopover) { el.popover = 'manual'; if (el.matches(':popover-open')) el.hidePopover(); el.showPopover(); } // above an open sheet
     requestAnimationFrame(() => el.classList.add('show'));
     clearTimeout(toastTimer);
     toastTimer = setTimeout(hideToast, ms || 4000);
@@ -880,11 +898,11 @@
     const on = syncState === 'ok', rows = [];
     const seen = (s) => { const d = new Date(s * 1000); return (P.ymd(d) === todayStr() ? 'today at ' : P.formatDay(P.ymd(d)) + ' at ') + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
     const code = (id) => (meta.ids.find((m) => m.id === id) || {}).code || '', named = (id, name) => (code(id) ? `${name} · ${code(id)}` : name);
-    const row = (id, name, live_, text) => rows.push(`<li><span class="dot ${live_ ? 'ok' : ''}"></span><b>${esc(name)}</b><span class="code">${code(id) ? 'ID ' + esc(code(id)) : ''}</span><small>${esc(text)}</small></li>`);
-    if (!isLocalPC) row(meta.deviceId, meta.deviceName, true, 'this device');
-    if (isLocalPC || on || board.name) row('pc', board.name || 'Your PC', on, isLocalPC ? 'this PC' : on ? 'connected' : 'not reached');
+    const row = (id, name, live_, text) => rows.push(`<li class="set-row"><i>${id === 'pc' ? ICON.pc : ICON.phone}</i><span class="set-text"><b>${esc(name)}</b><small>${live_ ? '<span class="dot ok"></span> ' : ''}${esc(text)}</small></span><span class="val code">${code(id) ? 'ID ' + esc(code(id)) : ''}</span></li>`);
+    if (!isLocalPC) row(meta.deviceId, meta.deviceName, true, 'This device');
+    if (isLocalPC || on || board.name) row('pc', board.name || 'Your PC', on, isLocalPC ? 'This PC' : on ? 'Connected' : 'Not reached');
     const others = board.devices.filter((d) => d.id !== meta.deviceId);
-    others.forEach((d) => row(d.id, d.name, d.online && on, d.online && on ? 'connected' : 'last here ' + seen(d.lastSeen)));
+    others.forEach((d) => row(d.id, d.name, d.online && on, d.online && on ? 'Connected' : 'Last here ' + seen(d.lastSeen)));
     $('#d-list').innerHTML = rows.join('');
     $('#d-status').innerHTML = `<span class="dot ${$('#sync-pill').className.split(' ')[1] || ''}"></span><span>${esc(syncDetail())}</span>`;
     $('#d-connect').hidden = !isLocalPC;
@@ -893,14 +911,14 @@
     $('#d-send').hidden = !on || !board.rev || !to.length;
     if (!to.some(([id]) => id === sendTo)) sendTo = to.length ? to[0][0] : '';
     const html = to.map(([id, name]) => `<button type="button" data-v="${esc(id)}" aria-pressed="${id === sendTo}">${esc(name)}</button>`).join('');
-    $('#d-to').hidden = to.length < 2;
+    $('#d-to-row').hidden = to.length < 2;
     $('#d-go').textContent = to.length === 1 ? `Send to ${to[0][1]}` : 'Send';
     if ($('#d-to').innerHTML !== html) $('#d-to').innerHTML = html;
   }
   function openDevices() { renderDevices(); devDlg.showModal(); sync(); }
   $('#d-to').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { sendTo = b.dataset.v; renderDevices(); } });
   $('#d-sync').addEventListener('click', () => sync().then(renderDevices));
-  $('#d-connect').addEventListener('click', () => { devDlg.close(); openSettings(); });
+  $('#d-connect').addEventListener('click', () => { devDlg.close(); openSettings('connect'); });
   $('#d-go').addEventListener('click', async () => {
     const text = $('#d-text').value.trim();
     if (!text) { $('#d-text').focus(); return; }
@@ -1098,6 +1116,7 @@
     $('#v-title').textContent = stage === 'listening' ? 'Listening' : stage === 'reading' ? 'One moment' : 'New task';
     $('#v-live').hidden = stage === 'heard' || !$('#v-live').textContent;
     $('#v-hint').hidden = stage !== 'listening' || !$('#v-live').hidden;
+    $('#v-by').hidden = !!shared;
     $('#v-meter').hidden = stage !== 'listening';
     $('#v-meter').style.display = stage === 'listening' ? '' : 'none';
     $('#v-edit').hidden = stage !== 'heard';
@@ -1119,6 +1138,7 @@
     voiceStage('listening');
     if (!vDlg.open) vDlg.showModal();
     $('#v-ok').focus();
+    $('#v-by span').textContent = `Built-in voice AI · ${VoiceNote.speaks(meta.voiceLang)} · no internet needed`;
     ear = VoiceNote.listen(meta.voiceLang, {
       text(all, sure) {
         live.textContent = sure;
@@ -1131,6 +1151,7 @@
       behind() { $('#v-hint').textContent = 'Keep talking. The words appear when you are done.'; $('#v-hint').hidden = false; },
       done(text) {
         ear = null;
+        if (obey(text)) { vDlg.close(); return; }
         $('#v-text').value = text;
         voiceStage('heard');
         showPreview($('#v-preview'), heardTask());
@@ -1141,6 +1162,25 @@
         toast(code === 'engine' || code === 'mic' ? `Voice did not start${why ? ' (' + why + ')' : ''}. Try again, or use the microphone key on your keyboard.` : voiceHelp(code), 8000);
       },
     });
+  }
+  /** What was said may be something to do at once and not a new task. Returns true when it was. */
+  function obey(text) {
+    const c = VoiceNote.command(text, active().filter((t) => t.status !== 'done'));
+    if (!c) return false;
+    if (c.do === 'read') { const say = c.day === 'tomorrow' ? tomorrowSentence() : briefSentence(true); toast(say, 9000); speak(say); }
+    else if (c.do === 'show') showView(c.view);
+    else if (c.do === 'settings') openSettings();
+    else if (!c.id) toast(`I did not find “${c.words}” in your open tasks.`, 6000);
+    else {
+      const was = tasks.get(c.id);
+      setStatus(c.id, c.do === 'start' ? 'doing' : 'done');
+      toast(`${c.do === 'start' ? 'Started' : 'Done'}: ${was.title}`, 7000, { label: 'Undo', fn: () => save(tasks.get(c.id), { status: was.status, startedAt: was.startedAt, doneAt: was.doneAt }) });
+    }
+    return true;
+  }
+  function tomorrowSentence() {
+    const d = P.ymd(P.addDays(new Date(), 1)), list = active().filter((t) => t.status !== 'done' && t.due === d).sort(byWhen);
+    return list.length ? `Tomorrow you have ${plural(list.length, 'task')}: ${list.slice(0, 6).map((t) => t.title + (t.time ? ' at ' + P.formatTime(t.time) : '')).join('; ')}.` : 'Nothing is planned for tomorrow.';
   }
   $('#v-ok').addEventListener('click', () => {
     if (vDlg.dataset.stage === 'listening') { if (ear) { voiceStage('reading'); ear.finish(); } return; }
@@ -1221,10 +1261,13 @@
   $('#mic').addEventListener('click', startVoice);
 
   function readDay() {
-    if (NATIVE) { NATIVE.speak(greeting() + '. ' + briefSentence(true), meta.voiceLang || ''); return; }
+    speak(greeting() + '. ' + briefSentence(true));
+  }
+  function speak(text) {
+    if (NATIVE) { NATIVE.speak(text, meta.voiceLang || ''); return; }
     if (!('speechSynthesis' in window)) { toast("This browser can't read aloud."); return; }
     speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(greeting() + '. ' + briefSentence(true));
+    const u = new SpeechSynthesisUtterance(text);
     if (meta.voiceLang) u.lang = meta.voiceLang;
     speechSynthesis.speak(u);
   }
@@ -1258,12 +1301,15 @@
   });
 
   $$('.tabs [role=tab]').forEach((b) => b.addEventListener('click', () => {
-    meta.view = b.dataset.view;
+    showView(b.dataset.view);
+  }));
+  function showView(view) {
+    meta.view = view;
     day = null; monthAt = null; slot = null;
     persist(); // keeps the place for the next time
     render(); updatePreview();
     window.scrollTo(0, 0);
-  }));
+  }
 
   // ---------------------------------------------------------------- edit dialog
   const editDlg = $('#edit-dialog');
@@ -1341,9 +1387,13 @@
   const setDlg = $('#settings-dialog');
   const LANGS = [['', 'Same as this device'], ['en-US', 'English (US)'], ['en-GB', 'English (UK)'], ['en-IN', 'English (India)'],
     ['hi-IN', 'Hindi'], ['pa-IN', 'Punjabi'], ['ur-PK', 'Urdu'], ['bn-IN', 'Bengali'], ['ta-IN', 'Tamil'], ['te-IN', 'Telugu'],
-    ['mr-IN', 'Marathi'], ['gu-IN', 'Gujarati'], ['es-ES', 'Spanish'], ['fr-FR', 'French'], ['de-DE', 'German'],
+    ['mr-IN', 'Marathi'], ['gu-IN', 'Gujarati'], ['es-ES', 'Spanish'], ['it-IT', 'Italian'], ['fr-FR', 'French'], ['de-DE', 'German'],
     ['pt-BR', 'Portuguese (Brazil)'], ['ar-SA', 'Arabic'], ['zh-CN', 'Chinese'], ['ja-JP', 'Japanese']];
-  $('#s-lang').innerHTML = LANGS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+  {
+    const opt = (l) => l.map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
+    const inside = ([v]) => /^(|en|es|it|pt)(-|$)/.test(v);
+    $('#s-lang').innerHTML = NATIVE ? `<optgroup label="Built-in voice AI">${opt(LANGS.filter(inside).map(([v, n]) => [v, v ? n : 'Automatic']))}</optgroup><optgroup label="The phone’s voice typing">${opt(LANGS.filter((l) => !inside(l)))}</optgroup>` : opt(LANGS);
+  }
 
   function renderQR(url) {
     try {
@@ -1357,8 +1407,6 @@
   }
 
   async function fillConnectBlock() {
-    const block = $('#connect-block');
-    block.hidden = !isLocalPC;
     if (!isLocalPC) return;
     await autoPairLocal();
     if (!pairInfo) {
@@ -1374,8 +1422,8 @@
     if (addrs.length) show();
     else $('#qr').innerHTML = '<p class="muted small">This PC is not on a Wi-Fi/LAN network right now.</p>';
     $('#s-https-note').textContent = pairInfo.https
-      ? `Secure mode is on. Your phone will use https://${addrs[0] ? addrs[0].ip : 'this-pc'}:${pairInfo.httpsPort}`
-      : 'Secure (https) mode is off, so the phone will use basic mode: no offline start and no mic button (keyboard mic still works).';
+      ? 'The connection is encrypted.'
+      : 'Secure mode is off: the phone page needs the PC to open, and has no microphone button.';
   }
 
   async function serverConfig(method, body) {
@@ -1401,7 +1449,7 @@
         el.disabled = false;
       });
       $('#c-test').disabled = false;
-      $('#brief-note').textContent = 'Saved on your PC. The brief goes out once a day at this time (if the PC is on).';
+      $('#brief-note').textContent = '';
       nativeBriefConfig(c);
       block.classList.remove('disabled');
     } catch (e) {
@@ -1420,42 +1468,129 @@
   }
 
   function fillSyncBlock() {
-    $('#s-sync-status').innerHTML = `<span class="dot ${$('#sync-pill').className.split(' ')[1] || ''}"></span> ${esc(syncDetail())}`
-      + (dirty.size ? ` <b>${dirty.size} change${dirty.size === 1 ? '' : 's'} waiting.</b>` : '');
+    $('#s-sync-status').innerHTML = `<span class="dot ${$('#sync-pill').className.split(' ')[1] || ''}"></span> ${esc(syncState === 'ok' && !isLocalPC ? 'Connected to ' + (board.name || 'your PC') : syncDetail())}`;
+    $('#s-sync-more').textContent = dirty.size ? `${dirty.size} change${dirty.size === 1 ? '' : 's'} waiting` : syncState === 'ok' && !isLocalPC ? syncDetail() : '';
     $('#s-key').value = meta.key ? prettyKey(meta.key) : '';
     $('#s-server').value = meta.server || '';
     $('#s-server').placeholder = NATIVE ? 'e.g. https://192.168.1.20:8766' : 'Automatic (' + location.host + ')';
   }
 
-  async function openSettings() {
-    $('#s-name').value = meta.deviceName;
+  // A list, and a page for each part of it.
+  let setPage = 'home';
+  function showPage(name) {
+    const from = setPage;
+    setPage = name;
+    $$('.set-page', setDlg).forEach((p) => { p.hidden = p.dataset.page !== name; });
+    $('#s-title').textContent = $(`.set-page[data-page="${name}"]`).dataset.title || 'Settings';
+    $('#s-back').hidden = name === 'home';
+    setDlg.scrollTop = 0;
+    if (name === 'home') { fillHome(); const b = $(`[data-open="${from}"]`); if (b && setDlg.open) b.focus({ preventScroll: true }); }
+    if (name === 'updates') updates({});
+  }
+  const builtIn = () => !!(NATIVE && nativeInfo.voice && VoiceNote.can(meta.voiceLang));
+  const voiceWho = () => (builtIn() ? 'Built-in voice AI' : NATIVE ? 'The phone’s own voice typing' : SR ? 'The browser’s voice typing' : 'Not in this browser');
+  function fillHome() {
+    $('#o-connect').hidden = !isLocalPC;
+    $('#h-sync').textContent = syncState === 'ok' ? (isLocalPC ? 'On' : 'Connected to ' + (board.name || 'your PC'))
+      : ({ offline: 'The PC is not reached. All is saved here', badkey: 'The pairing code is an old one', unpaired: 'Not connected to a PC' })[syncState] || 'Connecting…';
+    const t = $('#c-digestTime');
+    $('#h-brief').textContent = t.disabled || !t.value ? 'Set on your PC' : $('#c-digestEnabled').checked ? 'Brief at ' + P.formatTime(t.value) : 'Brief is off';
+    $('#h-voice').textContent = voiceWho() + (builtIn() ? ', works offline' : '');
+    $('#h-look').textContent = L.current().name;
+    $('#h-device').textContent = meta.deviceName;
+  }
+  function fillVoice() {
     $('#s-lang').value = meta.voiceLang || '';
+    if ($('#s-lang').value !== (meta.voiceLang || '')) $('#s-lang').value = '';
+    $('#v-who').textContent = voiceWho();
+    $('#s-voice-note').textContent = builtIn() ? `Ready in ${VoiceNote.speaks(meta.voiceLang)}. It is inside the app: no internet, and nothing you say leaves the phone`
+      : NATIVE ? (nativeInfo.voice && !VoiceNote.can('en') ? 'This phone is too old for the built-in voice AI' : 'For the built-in voice AI choose English, Spanish, Italian or Portuguese')
+        : !SR ? 'Use the microphone key on your keyboard'
+          : !window.isSecureContext ? 'Needs the secure (https) address' : 'Works best online';
+  }
+  async function openSettings(page) {
+    $('#s-name').value = meta.deviceName;
+    const mine = meta.ids.find((m) => m.id === (isLocalPC ? 'pc' : meta.deviceId));
+    $('#s-id-row').hidden = !mine;
+    $('#s-id').textContent = mine ? mine.code : '';
+    $('#n-group').hidden = $('#n-title').hidden = !NATIVE;
     $('#n-brief-row').hidden = !NATIVE;
     $('#n-remind-row').hidden = !NATIVE || !NATIVE.setRemind;
+    $('#ntfy-part').hidden = !!NATIVE;
     if (NATIVE) $('#n-remind').checked = nativeInfo.remind !== false;
     if (NATIVE) $('#n-brief').checked = nativeInfo.localBrief !== false;
-    $('#s-voice-note').textContent = NATIVE
-      ? (nativeInfo.voice ? 'English, Spanish, Italian and Portuguese are understood on this phone itself, without internet. Other languages use your phone’s own voice typing. ' : "Voice uses your phone's speech recognition. ") + 'Dates and times are understood in English.'
-      : !SR
-      ? 'This browser has no built-in voice input. Use the microphone key on your keyboard instead.'
-      : !window.isSecureContext
-        ? 'The mic button needs the secure (https) address. The keyboard microphone works anyway.'
-        : 'Voice works best online (Chrome uses Google speech, Safari uses Apple speech). Dates and times are understood in English.';
+    fillVoice();
     fillSyncBlock();
-    setDlg.showModal();
+    showPage(typeof page === 'string' ? page : 'home');
+    if (!setDlg.open) setDlg.showModal();
+    updates({});
     fillConnectBlock();
-    fillBriefBlock();
+    fillBriefBlock().then(fillHome);
   }
+  $('#s-back').innerHTML = ICON.back;
+  $('#s-back').addEventListener('click', () => showPage('home'));
+  $$('[data-open]', setDlg).forEach((b) => b.addEventListener('click', () => showPage(b.dataset.open)));
+  $('#h-look-row').addEventListener('click', () => { setDlg.close(); openLook(); });
+  $('#v-try').addEventListener('click', () => { setDlg.close(); startVoice(); });
+  $('#v-say').innerHTML = [['add', 'Call the bank tomorrow at 11', 'Adds a task'], ['speaker', 'What do I have today?', 'Reads your day aloud'], ['check', 'Mark call the bank as done', 'Ticks it off'],
+    ['play', 'Start call the bank', 'Puts it in progress'], ['month', 'Show the calendar', 'Opens it']].map(([i, say, what]) => `<div class="set-row"><i>${ICON[i]}</i><span class="set-text"><b>“${say}”</b><small>${what}</small></span></div>`).join('');
+
+  // ---------------------------------------------------------------- new versions (Updates.java on the phone, hub/updates.py on the PC)
+  let upd = null, updTimer = 0;
+  async function updates(ask) {
+    let u = null;
+    if (NATIVE && NATIVE.updates) u = await nativeCall('updates', JSON.stringify(ask));
+    else if (isLocalPC) { try { const r = await post('/api/update', ask); if (r.ok) u = await r.json(); } catch (e) { /* the hub is away, for an update perhaps */ } }
+    upd = u && u.state && u.state !== 'off' ? u : null;
+    fillUpdates();
+    clearTimeout(updTimer);
+    if (upd && setDlg.open && /^(checking|downloading|installing)$/.test(upd.state)) updTimer = setTimeout(() => updates({}), 700);
+  }
+  function fillUpdates() {
+    $('#o-updates').hidden = !upd;
+    if (!upd) { if (setPage === 'updates') showPage('home'); return; }
+    const s = upd.state, v = upd.version || '', size = upd.size ? ` · ${Math.round(upd.size / 1e6)} MB` : '';
+    const at = upd.checkedAt ? new Date(upd.checkedAt) : null;
+    const [title, more, go, act] = ({
+      checking: ['Looking for a new version…', '', '', ''],
+      available: [`Version ${v} is ready`, (upd.notes || 'New version') + size, 'Update now', 'install'],
+      downloading: [`Downloading ${v}`, `${upd.progress || 0}%${size}`, '', ''],
+      permission: [`Version ${v} is ready`, 'Android asks once if Task String may update itself', 'Allow', 'allow'],
+      installing: [`Installing ${v}`, 'Task String closes for a moment', '', ''],
+      error: ['That did not work', upd.message || 'Try again later', 'Try again', 'check'],
+    })[s] || ['Task String is up to date', `Version ${upd.current}${at ? ' · looked ' + (P.ymd(at) === todayStr() ? 'at ' + at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : P.formatDay(P.ymd(at))) : ''}`, 'Look now', 'check'];
+    $('#u-title').textContent = title;
+    $('#u-more').textContent = more;
+    $('#u-go').hidden = !go;
+    $('#u-go').textContent = go;
+    $('#u-go').dataset.act = act;
+    $('#u-go').classList.toggle('primary', act === 'install' || act === 'allow');
+    $('#u-bar-row').hidden = s !== 'downloading';
+    $('#u-bar').value = upd.progress || 0;
+    $$('[name="u-channel"]').forEach((r) => { r.checked = r.value === upd.channel; });
+    $('#u-auto').checked = !!upd.auto;
+    $('#u-auto-note').textContent = NATIVE ? 'On Wi-Fi, while you are not using the app' : 'While you are not using this PC';
+    $('#h-updates').textContent = s === 'available' || s === 'permission' ? title : `Version ${upd.current}${upd.channel === 'beta' ? ' · Beta' : ''}`;
+  }
+  $('#u-go').addEventListener('click', (e) => updates({ do: e.currentTarget.dataset.act }));
+  $('#u-auto').addEventListener('change', (e) => updates({ auto: e.target.checked }));
+  $$('[name="u-channel"]').forEach((r) => r.addEventListener('change', () => updates({ channel: r.value, do: 'check' })));
+  nativeEvents.update = (u) => {
+    upd = u; fillUpdates();
+    if (!setDlg.open && (u.state === 'available' || u.state === 'permission')) toast(`Task String ${u.version} is ready`, 9000, { label: 'Update', fn: () => openSettings('updates') });
+  };
+  nativeEvents.showUpdates = () => { if (!document.querySelector('dialog[open]')) openSettings('updates'); };
 
   $('#settings-btn').innerHTML = ICON.settings;
-  $('#settings-btn').addEventListener('click', openSettings);
+  $('#settings-btn').addEventListener('click', () => openSettings());
+  $$('[data-ic]').forEach((i) => { i.innerHTML = ICON[i.dataset.ic]; });
   $$('.close').forEach((b) => { b.innerHTML = ICON.close; });
   $('#s-close').addEventListener('click', () => setDlg.close());
   setDlg.addEventListener('click', (e) => { if (e.target === setDlg) setDlg.close(); });
   editDlg.addEventListener('click', (e) => { if (e.target === editDlg) editDlg.close(''); });
 
   $('#s-name').addEventListener('change', (e) => { meta.deviceName = e.target.value.trim() || nativeInfo.deviceName || guessDeviceName(); persist(); tellDevice(); });
-  $('#s-lang').addEventListener('change', (e) => { meta.voiceLang = e.target.value; persist(); });
+  $('#s-lang').addEventListener('change', (e) => { meta.voiceLang = e.target.value; persist(); fillVoice(); });
   $('#s-key').addEventListener('change', (e) => {
     const k = normKey(e.target.value);
     meta.key = k ? prettyKey(k) : '';
@@ -1545,7 +1680,7 @@
   nativeEvents.share = (s) => { shares.push(s); nextShare(); };
   nativeEvents.task = (r) => { if (!document.querySelector('dialog[open]')) openEdit(r.id); };
   nativeEvents.look = () => openLook();
-  nativeEvents.resume = () => { nativeEvents.changed(); nativeCfgAt = 0; render(); sync(); }; // also re-read the brief time from the PC
+  nativeEvents.resume = () => { if (setDlg.open) updates({}); nativeEvents.changed(); nativeCfgAt = 0; render(); sync(); }; // also re-read the brief time from the PC
   nativeEvents.voice = () => { if (!document.querySelector('dialog[open]')) nativeVoice(); };
   nativeEvents.add = () => { if (!document.querySelector('dialog[open]')) input.focus(); };
 
@@ -1555,7 +1690,7 @@
     if (k.length < 8) { toast('That code looks too short. It looks like ABCD-EFGH-JKMN.'); return; }
     if (NATIVE) {
       const host = $('#pair-host').value.trim();
-      if (!host) { toast("Enter your PC's address too. It's shown on the PC under Settings → Connect your phone.", 8000); $('#pair-host').focus(); return; }
+      if (!host) { toast("Enter your PC's address too. It's shown on the PC under Settings → Connect a phone.", 8000); $('#pair-host').focus(); return; }
       toast('Connecting…', 15000);
       const r = await nativeCall('pair', host, prettyKey(k));
       if (r.ok) { hideToast(); applyPairing(r); } else toast(r.message || "Couldn't connect to your PC.", 10000);
@@ -1574,7 +1709,7 @@
 
   $('#sync-pill').addEventListener('click', () => {
     if (syncState === 'unpaired' || syncState === 'badkey') {
-      if (isLocalPC) { openSettings(); return; }
+      if (isLocalPC) { openSettings('connect'); return; }
       meta.pairDismissed = false;
       tellDevice();
       renderPairCard();
@@ -1624,6 +1759,7 @@
     if (nativeInfo.say) setTimeout(nativeVoice, 300);
     if (nativeInfo.add) setTimeout(() => input.focus(), 300);
     if (nativeInfo.share) setTimeout(() => nativeEvents.share(nativeInfo.share), 0);
+    if (nativeInfo.updates) setTimeout(() => nativeEvents.showUpdates(), 0);
     if (nativeInfo.task) setTimeout(() => nativeEvents.task({ id: nativeInfo.task }), 0);
   }
   persist();

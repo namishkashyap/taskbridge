@@ -11,7 +11,9 @@
 | Morning brief and reminders | Sent to the ntfy address you enter | **Yes, only if you turn on ntfy** |
 | Voice input | Processed by the browser's speech service (Google in Chrome, Apple in Safari), or in the Android app on the phone itself (TinyASR: English, Spanish, Italian, Portuguese). Other languages in the app use the phone's speech recognizer | Android app in those four languages: no, and the sound is not kept. Otherwise it depends on the service: Chrome's and Safari's usually go online; Android's can run offline if offline speech is installed. The keyboard mic follows your keyboard's settings. |
 
-TaskBridge has no account, no analytics and no update checks.
+TaskBridge has no account and no analytics.
+
+**Updates.** The Android app and the installed Windows app read a small list from this project's GitHub releases about every 6 hours and download a new version from there. GitHub sees your internet address, as with any visit; nothing about you, your devices or your tasks is sent. The list must name a file of the same releases, and its size and SHA-256 must match. Android also refuses an app signed with another key. Who can push to this repository can change what is installed, so protect that GitHub account well. Settings → **Updates** → *Update by itself* turns the looking off. Copies you build without a GitHub address never look.
 
 ## Threat model
 
@@ -50,7 +52,7 @@ Out of scope:
 ## The Android app and the Windows installer
 
 - **APK signing.** `scripts/build/build_android.py` signs the APK (v1 + v2 + v3 signatures) with a key it creates on the first build in `android/signing/` (ignored by git). Android only installs an update over the installed app if it is signed with the **same key**, so keep that folder private and backed up. Losing it means uninstalling the app and pairing again (tasks come back from the PC).
-- **Android permissions:** Internet (to reach your PC), network state and Wi-Fi multicast (to find your PC on the Wi-Fi), notifications (morning brief, reminders), start at boot (to re-schedule them), exact alarms (so they come on the minute: `USE_EXACT_ALARM` on Android 13+, `SCHEDULE_EXACT_ALARM` on Android 12). Microphone, asked for at the first voice note and used only while the **Listening** sheet is open. No location, contacts or storage permission.
+- **Android permissions:** Internet (to reach your PC), network state and Wi-Fi multicast (to find your PC on the Wi-Fi), notifications (morning brief, reminders), start at boot (to re-schedule them), exact alarms (so they come on the minute: `USE_EXACT_ALARM` on Android 13+, `SCHEDULE_EXACT_ALARM` on Android 12). Installing apps, to update itself (Android asks you once; without it you get a notification and nothing else changes). Microphone, asked for at the first voice note and used only while the **Listening** sheet is open. No location, contacts or storage permission.
 - **Windows installer** installs per user, without administrator rights. The only elevated step is the optional firewall rule (Windows asks), which allows `python\pythonw.exe` on private and domain networks, and on public networks only for devices in the same local network. On a café or hotel Wi-Fi those are the other guests: they still need the pairing code, or your press on Connect. If you don't want that, quit TaskBridge from its icon near the clock while you are there.
 - The Windows Python in the installer is the official package from NuGet, with its SHA-256 pinned in `scripts/build/build_release.py`.
 

@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+"""
+What .github/workflows/release.yml does around the build. Branch main makes stable versions, branch dev makes betas.
+
+  python scripts/build/release.py version <main|dev>   works out the version and writes it into the files that hold it
+  python scripts/build/release.py list                 writes dist/update.json: what the apps look at (hub/updates.py, Updates.java)
+  python scripts/build/release.py publish              puts the files on GitHub; update.json last, so that no app finds half a release
+  python scripts/build/release.py set <version>        only writes a version into the files (by hand, for the next one)
+
+  stable  VERSION of hub/server.py, or the next free number when that was released already; its own release, v1.9.0
+  beta    <the next stable version>-beta.<commits since the last stable one>; always the same release, "beta"
+"""
+import glob
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import build_release as R  # noqa: E402
+
+ROOT = R.ROOT
+DIST = os.path.join(ROOT, "dist")
+HOLDERS = {     # file: what stands around the version
+    "hub/server.py": r'(?m)(^VERSION = ")[^"]+(")',
+    "package.json": r'(?m)(^  "version": ")[^"]+(")',
+    "web/sw.js": r"(const CACHE = 'taskbridge-v)[^']+(')",
+    "desktop/Directory.Build.props": r"(<Version>)[^<]+(</Version>)",
+}
+
+
+def sh(*cmd):
+    r = subprocess.run(cmd, cwd=ROOT, stdout=subprocess.PIPE, text=True)
+    if r.returncode:
+        sys.exit("FAILED: " + " ".join(cmd))
+    return r.stdout.strip()
+
+
+def next_version(branch, written, tags, commits):
+    """written: VERSION in the code; tags: every v* tag; commits: how many since the newest of them."""
+    done = sorted(R.version_parts(t[1:])[:3] for t in tags if re.fullmatch(r"v\d+\.\d+\.\d+", t))
+    v = R.version_parts(written)[:3]
+    if done and v <= done[-1]:
+        v = done[-1][:2] + (done[-1][2] + 1,)
+    if v[1] > 99 or v[2] > 99:
+        sys.exit("%d.%d.%d: the second and third number go up to 99" % v)
+    text = "%d.%d.%d" % v
+    return text if branch == "main" else "%s-beta.%d" % (text, max(1, min(commits, 998)))
+
+
+def set_version(v):
+    R.version_parts(v)
+    for path, where in HOLDERS.items():
+        full = os.path.join(ROOT, path)
+        with open(full, encoding="utf-8", newline="") as f:
+            old = f.read()
+        new, n = re.subn(where, lambda m: m.group(1) + v + m.group(2), old)
+        if n != 1:
+            sys.exit("No version in " + path)
+        with open(full, "w", encoding="utf-8", newline="") as f:
+            f.write(new)
+    print("Version", v)
+
+
+def notes(v):
+    """The first line of this version in CHANGELOG.md."""
+    with open(os.path.join(ROOT, "CHANGELOG.md"), encoding="utf-8") as f:
+        m = re.search(r"^## %s\b[^\n]*\n+([^#\n][^\n]*)" % re.escape(v.split("-")[0]), f.read(), re.M)
+    return m.group(1) if m else ""
+
+
+def files(v):
+    return {"android": "TaskBridge-%s.apk" % v, "windows": "TaskBridge-Setup-%s.exe" % v,
+            "mac-arm64": "Task-String-%s-Mac-Apple-silicon.zip" % v, "mac-x64": "Task-String-%s-Mac-Intel.zip" % v}
+
+
+def tag(v):
+    return "beta" if "-beta." in v else "v" + v
+
+
+def write_list():
+    v, info = R.version(), R.release_info()
+    out = {"channel": info["channel"], "version": v, "notes": notes(v), "files": {}}
+    for kind, name in files(v).items():
+        with open(os.path.join(DIST, name), "rb") as f:
+            data = f.read()
+        out["files"][kind] = {"name": name, "url": "%s/download/%s/%s" % (info["base"], tag(v), name), "size": len(data),
+                              "sha256": hashlib.sha256(data).hexdigest()}
+    with open(os.path.join(DIST, "update.json"), "w", encoding="utf-8") as f:
+        json.dump(out, f, indent=1)
+    print("Listed", ", ".join(files(v).values()))
+
+
+def publish():
+    v = R.version()
+    t, paths, head = tag(v), [os.path.join(DIST, n) for n in files(v).values()], sh("git", "rev-parse", "HEAD")
+    last = os.path.join(DIST, "update.json")
+    there = subprocess.run(["gh", "release", "view", t], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+    if t != "beta":
+        # A draft cannot be seen, so the apps find it only when every file is there.
+        sh("gh", "release", "create", t, "--draft", "--target", head, "--title", "Task String " + v, "--notes", notes(v) or "New version", *paths, last)
+        sh("gh", "release", "edit", t, "--draft=false", "--latest")
+    elif not there:
+        sh("gh", "release", "create", t, "--prerelease", "--target", head, "--title", "Task String beta", "--notes", "The newest test version: " + v, *paths, last)
+    else:
+        sh("gh", "release", "upload", t, "--clobber", *paths)
+        sh("gh", "release", "upload", t, "--clobber", last)
+        sh("gh", "release", "edit", t, "--prerelease", "--notes", "The newest test version: " + v)
+        keep = set(files(v).values()) | {"update.json"}
+        for name in sh("gh", "release", "view", t, "--json", "assets", "--jq", ".assets[].name").splitlines():
+            if name.replace(" ", ".") not in {k.replace(" ", ".") for k in keep}:
+                sh("gh", "release", "delete-asset", t, name, "--yes")
+    print("Released", v)
+
+
+def main():
+    what = sys.argv[1] if len(sys.argv) > 1 else ""
+    if what == "version" and len(sys.argv) == 3 and sys.argv[2] in ("main", "dev"):
+        tags = sh("git", "tag", "--list", "v*").split()
+        done = sorted((t for t in tags if re.fullmatch(r"v\d+\.\d+\.\d+", t)), key=lambda t: R.version_parts(t[1:]))
+        commits = int(sh("git", "rev-list", "--count", (done[-1] + ".." if done else "") + "HEAD"))
+        set_version(next_version(sys.argv[2], R.version(), tags, commits))
+    elif what == "set" and len(sys.argv) == 3:
+        set_version(sys.argv[2])
+    elif what == "list":
+        write_list()
+    elif what == "publish":
+        publish()
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main()

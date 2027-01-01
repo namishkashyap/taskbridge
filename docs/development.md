@@ -163,19 +163,29 @@ or `npm run build:all`.
 
 ### The Android signing key
 
-The first `build_android.py` run creates `android/signing/release.jks` (RSA 3072, valid 30 years) and `release.properties` with its random password. Both are ignored by git. **Back them up and keep them private.** Android installs an update over an existing app only if it's signed with the same key; with a different key, users must uninstall and pair again. To build releases on another machine or in CI, copy that folder there (in CI, from an encrypted secret). The CI workflow builds with a throw-away key, so its APK is for testing only.
+The first `build_android.py` run creates `android/signing/release.jks` (RSA 3072, valid 30 years) and `release.properties` with its random password. Both are ignored by git. **Back them up and keep them private.** Android installs an update over an existing app only if it's signed with the same key; with a different key, users must uninstall and pair again. To build releases on another machine or in CI, copy that folder there. GitHub gets it as a secret, see below.
 
 The Python package's SHA-256 is pinned in `build_release.py`; a different download is refused. To move to a newer Python, download the new `.nupkg`, verify it, and add its version and hash to `PINNED_PYTHON`.
 
 The bundled `python/` folder and `dist/` are not committed to git (see `.gitignore`).
 
-### Release checklist
+### Stable and beta
 
-1. Update `VERSION` in `hub/server.py` (the APK, installer and zips take their version from it), `version` in `package.json`, and `CACHE` in `web/sw.js` if the app shell changed.
-2. Add a section to `CHANGELOG.md`.
-3. Run all tests (including `build_android.py --test` and `npm run test:e2e`).
-4. `npm run build:all` with the real signing key in `android/signing/`.
-5. Tag the commit (`git tag v1.1.0 && git push --tags`) and attach the APK, the installer and the zips from `dist/` to a GitHub release.
+| Branch | Every push makes | Who gets it |
+|---|---|---|
+| `main` | a stable version: `VERSION`, or the next free number when that one is out already; a release of its own (`v1.9.0`) | everybody |
+| `dev` | a beta: `1.9.1-beta.<commits since the last stable one>`; always the same release, `beta` | who chose Beta in Settings → Updates |
+
+Work on `dev`; when a beta is good, merge `dev` into `main`. `.github/workflows/release.yml` runs all tests, sets the version, builds the APK, the installer and the Mac apps, and puts them on the releases page with `update.json`, the list the apps read (`hub/updates.py`, `Updates.java`). Changes to Markdown files alone release nothing.
+
+Once, on the PC that has `android/signing/`: run `scripts/windows/share-signing-key.ps1`. It stores the key as two encrypted secrets of the repository. Without them the release stops with a message. The releases must be public, because the apps read them without signing in.
+
+`release.json` tells a build where its updates are. It is made from the `origin` remote, so a copy without one never looks. To try an update, build two versions with `TASKSTRING_RELEASES=http://127.0.0.1:<port>/releases` and serve `latest/download/update.json` from there.
+
+### Before a new number
+
+1. `python3 scripts/build/release.py set 1.10.0` writes the version everywhere (not needed for the last digit: it goes up by itself).
+2. Add a section to `CHANGELOG.md`; its first sentence is shown in the apps.
 
 ## Coding guidelines
 

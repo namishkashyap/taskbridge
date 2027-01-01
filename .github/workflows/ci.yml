@@ -1,8 +1,9 @@
+# The tests. release.yml runs them before every release; pull requests run them alone.
 name: CI
 
 on:
-  push:
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
@@ -14,7 +15,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # A Mac costs ten times the minutes in a private repository, so it is only asked before a stable version.
+        os: ${{ fromJSON(github.ref_name == 'main' && '["ubuntu-latest","windows-latest","macos-latest"]' || '["ubuntu-latest","windows-latest"]') }}
         python: ["3.14"]
         include:
           - os: ubuntu-22.04      # oldest supported Python
@@ -27,10 +29,29 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Parser tests
-        run: node tests/parser.test.js && node tests/voice.test.js
+      - name: Parser, voice and look tests
+        run: node tests/parser.test.js && node tests/voice.test.js && node tests/look.test.js
       - name: Hub tests
         run: python -m unittest discover -s tests -v
+
+  page:
+    name: The page in a browser, both hubs, and what the desktop apps share
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - run: python scripts/build/build_android.py --test
+      - run: node tests/page.test.js
+      - run: python tests/hubs.py
+      - run: dotnet run --project desktop/Tests
 
   e2e:
     name: End-to-end (PC, phone browser, Android app page)
@@ -49,34 +70,3 @@ jobs:
         run: npm run test:e2e:sync
       - name: Android app page (bundled app + bridge) against the hub
         run: npm run test:e2e:android
-
-  release:
-    name: Build the Android app, Windows installer and zips
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.14"
-      - name: Install build tools (Android SDK platform 23, aapt, dx, apksigner, NSIS, MinGW)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y android-sdk-platform-23 aapt dalvik-exchange zipalign apksigner \
-            nsis gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64
-      - name: Android app logic tests (JVM)
-        run: python scripts/build/build_android.py --test
-      - name: Android app (APK)
-        # Signed with a throw-away key made for this run. Release builds must use your own key in
-        # android/signing/ (see docs/development.md), or phones can't update over the installed app.
-        run: python scripts/build/build_android.py
-      - name: Windows installer
-        run: python scripts/build/build_windows.py
-      - name: Zips
-        run: python scripts/build/build_release.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: taskbridge-downloads
-          path: |
-            dist/*.apk
-            dist/*.exe
-            dist/*.zip

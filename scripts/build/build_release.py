@@ -20,6 +20,7 @@ import hashlib
 import io
 import os
 import re
+import subprocess
 import sys
 import urllib.request
 import zipfile
@@ -53,6 +54,38 @@ def version():
     if not m:
         sys.exit("VERSION not found in hub/server.py")
     return m.group(1)
+
+
+VERSION_RE = re.compile(r"(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?")
+
+
+def version_parts(v):
+    """(major, minor, patch, beta number or 0)"""
+    m = VERSION_RE.fullmatch(v)
+    if not m:
+        sys.exit("Not a version: %s (1.9.0 or 1.9.0-beta.3)" % v)
+    return tuple(int(x or 0) for x in m.groups())
+
+
+def version_code(v):
+    """One number that grows with every version: a beta comes before the version it leads to. Android compares it."""
+    a, b, c, beta = version_parts(v)
+    return (a * 10000 + b * 100 + c) * 1000 + min(beta or 999, 999)
+
+
+def release_info():
+    """Where new versions of this copy come from (release.json), or None: then the app does not look for any.
+    The release build knows it from GitHub (GITHUB_REPOSITORY); a build on a PC from the git remote."""
+    repo = os.environ.get("GITHUB_REPOSITORY", "")
+    if not repo:
+        try:
+            url = subprocess.run(["git", "remote", "get-url", "origin"], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout.strip()
+        except OSError:
+            url = ""
+        m = re.search(r"github\.com[/:]([\w.-]+/[\w.-]+?)(?:\.git)?$", url)
+        repo = m.group(1) if m else ""
+    base = os.environ.get("TASKSTRING_RELEASES") or (repo and "https://github.com/%s/releases" % repo)   # the variable is for tests
+    return {"base": base, "channel": "beta" if version_parts(version())[3] else "stable"} if base else None
 
 
 def app_files():

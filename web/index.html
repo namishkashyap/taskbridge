@@ -39,7 +39,7 @@
       </div>
       <details id="pair-manual" class="only" open>
       <summary>Connect by hand instead</summary>
-      <p id="pair-msg">Enter the pairing code shown on your PC (Task String → Settings → Connect phone).</p>
+      <p id="pair-msg">Enter the pairing code shown on your PC (Task String → Settings → Connect a phone).</p>
       <input id="pair-host" class="pair-host" hidden autocomplete="off" spellcheck="false" inputmode="url"
              placeholder="PC address, e.g. 192.168.1.20" aria-label="PC address">
       <form id="pair-form" class="row">
@@ -90,6 +90,7 @@
         <h2 id="v-title">Listening</h2>
         <button id="v-close" class="icon-btn close" type="button" aria-label="Close without saving"></button>
       </header>
+      <p id="v-by" class="v-by"><i data-ic="spark"></i><span></span></p>
       <p id="v-hint" class="muted">Say it the way you would tell a person: “Call the bank tomorrow at 11 am”.</p>
       <p id="v-live" class="v-live" aria-live="polite" hidden></p>
       <label class="field" id="v-edit" hidden>
@@ -114,49 +115,34 @@
         <h2>Edit task</h2>
         <button class="icon-btn close" value="cancel" formnovalidate aria-label="Close"></button>
       </header>
-      <label class="field">
-        <span>Task</span>
-        <textarea id="e-title" rows="2" required maxlength="500"></textarea>
-      </label>
-      <label class="field">
-        <span>Notes</span>
-        <textarea id="e-notes" rows="3" maxlength="5000" placeholder="Optional"></textarea>
-      </label>
-      <p id="e-links" class="links" hidden></p>
-      <div class="field-row">
-        <label class="field">
-          <span>Date</span>
-          <input id="e-due" type="date">
-        </label>
-        <label class="field">
-          <span>Time</span>
-          <input id="e-time" type="time">
-        </label>
+      <div class="set-group">
+        <label class="set-row stack"><span>Task</span><textarea id="e-title" rows="2" required maxlength="500"></textarea></label>
+        <label class="set-row stack"><span>Notes</span><textarea id="e-notes" rows="2" maxlength="5000" placeholder="Add a note or a link"></textarea></label>
+        <p id="e-links" class="links set-row" hidden></p>
       </div>
-      <div class="quick" id="e-quick" aria-label="Move to">
-        <button type="button" data-days="0">Today</button>
-        <button type="button" data-days="1">Tomorrow</button>
-        <button type="button" data-days="7">In a week</button>
-        <button type="button" data-days="">No date</button>
-      </div>
-      <label class="field">
-        <span>Repeats</span>
-        <select id="e-repeat"></select>
-      </label>
-      <div class="field">
-        <span>Priority</span>
-        <div class="seg" id="e-priority">
-          <button type="button" data-v="normal">Normal</button>
-          <button type="button" data-v="high">High</button>
+      <div class="set-group">
+        <label class="set-row"><i data-ic="month"></i><span class="set-text"><b>Date</b></span><input id="e-due" type="date"></label>
+        <div class="set-row quick" id="e-quick" aria-label="Move to">
+          <button type="button" data-days="0">Today</button>
+          <button type="button" data-days="1">Tomorrow</button>
+          <button type="button" data-days="7">In a week</button>
+          <button type="button" data-days="">No date</button>
         </div>
+        <label class="set-row"><i data-ic="clock"></i><span class="set-text"><b>Time</b></span><input id="e-time" type="time"></label>
+        <label class="set-row"><i data-ic="sync"></i><span class="set-text"><b>Repeats</b></span><select id="e-repeat"></select></label>
       </div>
-      <div class="field">
-        <span>Status</span>
-        <div class="seg" id="e-status">
-          <button type="button" data-v="todo">To do</button>
-          <button type="button" data-v="doing">In progress</button>
-          <button type="button" data-v="done">Done</button>
-        </div>
+      <div class="set-group">
+        <div class="set-row"><i data-ic="flag"></i><span class="set-text"><b>Priority</b></span>
+          <div class="seg" id="e-priority">
+            <button type="button" data-v="normal">Normal</button>
+            <button type="button" data-v="high">High</button>
+          </div></div>
+        <div class="set-row wrap"><i data-ic="done"></i><span class="set-text"><b>Status</b></span>
+          <div class="seg" id="e-status">
+            <button type="button" data-v="todo">To do</button>
+            <button type="button" data-v="doing">In progress</button>
+            <button type="button" data-v="done">Done</button>
+          </div></div>
       </div>
       <footer class="sheet-foot">
         <button type="button" id="e-delete" class="btn danger-ghost">Delete</button>
@@ -191,120 +177,149 @@
         <button class="icon-btn close" id="d-close" type="button" aria-label="Close"></button>
       </header>
       <p id="d-status" class="status-line"></p>
-      <ul id="d-list" class="d-list"></ul>
+      <ul id="d-list" class="set-group d-list"></ul>
       <div class="row">
         <button id="d-sync" class="btn" type="button">Sync now</button>
         <button id="d-connect" class="btn" type="button" hidden>Connect</button>
       </div>
-      <section id="d-send" class="set-block" hidden>
+      <section id="d-send" hidden>
         <h3>Send a text or link</h3>
-        <div class="seg" id="d-to" role="group" aria-label="Send to"></div>
-        <label class="field">
-          <span>Text or link</span>
-          <textarea id="d-text" rows="3" maxlength="5000" placeholder="https://… or a note"></textarea>
-        </label>
-        <div class="row"><button id="d-go" class="btn primary" type="button">Send</button></div>
+        <div class="set-group">
+          <div class="set-row wrap" id="d-to-row"><div class="seg" id="d-to" role="group" aria-label="Send to"></div></div>
+          <label class="set-row stack"><span>Text or link</span><textarea id="d-text" rows="3" maxlength="5000" placeholder="https://… or a note"></textarea></label>
+        </div>
+        <button id="d-go" class="btn primary" type="button">Send</button>
       </section>
     </div>
   </dialog>
 
-  <!-- Settings -->
-  <dialog id="settings-dialog" class="sheet wide">
+  <!-- Settings: a list, and a page for each part of it -->
+  <dialog id="settings-dialog" class="sheet wide full" aria-labelledby="s-title">
     <div class="sheet-inner">
       <header class="sheet-head">
-        <h2>Settings</h2>
+        <button class="icon-btn" id="s-back" type="button" aria-label="Back to all settings" hidden></button>
+        <h2 id="s-title">Settings</h2>
         <button class="icon-btn close" id="s-close" type="button" aria-label="Close"></button>
       </header>
 
-      <section class="set-block" id="connect-block" hidden>
-        <h3>Connect your phone</h3>
-        <div class="connect">
-          <div id="qr" class="qr" aria-label="QR code for phone setup"></div>
-          <ol class="steps">
-            <li>Connect your phone to the <b>same Wi-Fi</b> as this PC (or turn on your phone's hotspot and join it from this PC).</li>
-            <li><b>Android with the Task String app:</b> just open it. Phone and PC find each other; press <b>Connect</b> on both.</li>
-            <li><b>No app yet, or an iPhone:</b> scan this code with the phone's camera and follow the steps there.</li>
-          </ol>
+      <div class="set-page" data-page="home">
+        <div class="set-group">
+          <button class="set-row" type="button" data-open="connect" id="o-connect" hidden><i data-ic="qr"></i><span class="set-text"><b>Connect a phone</b><small>Scan a code, or press Connect on both</small></span></button>
+          <button class="set-row" type="button" data-open="sync"><i data-ic="sync"></i><span class="set-text"><b>Sync</b><small id="h-sync"></small></span></button>
         </div>
-        <p class="muted small">Pairing code: <code id="s-key-show"></code> · Address
-          <select id="s-ip" aria-label="PC address"></select></p>
-        <p class="muted small" id="s-https-note"></p>
+        <div class="set-group">
+          <button class="set-row" type="button" data-open="brief"><i data-ic="bell"></i><span class="set-text"><b>Morning brief and reminders</b><small id="h-brief"></small></span></button>
+          <button class="set-row" type="button" data-open="voice"><i data-ic="mic"></i><span class="set-text"><b>Voice</b><small id="h-voice"></small></span></button>
+          <button class="set-row" type="button" id="h-look-row"><i data-ic="look"></i><span class="set-text"><b>Design and colours</b><small id="h-look"></small></span></button>
+        </div>
+        <div class="set-group">
+          <button class="set-row" type="button" data-open="device"><i data-ic="phone"></i><span class="set-text"><b>This device</b><small id="h-device"></small></span></button>
+          <button class="set-row" type="button" data-open="updates" id="o-updates" hidden><i data-ic="update"></i><span class="set-text"><b>Updates</b><small id="h-updates"></small></span></button>
+        </div>
+        <p class="set-note">Your tasks stay on your own devices. The PC keeps the main copy.</p>
+      </div>
+
+      <section class="set-page" data-page="connect" data-title="Connect a phone" id="connect-block" hidden>
+        <div class="set-group pad">
+          <div class="connect">
+            <div id="qr" class="qr" aria-label="QR code for phone setup"></div>
+            <ol class="steps">
+              <li>Put the phone on the <b>same Wi-Fi</b> as this PC.</li>
+              <li><b>Android with the app:</b> open it and press <b>Connect</b> on both.</li>
+              <li><b>No app yet, or an iPhone:</b> scan this code with the camera.</li>
+            </ol>
+          </div>
+        </div>
+        <div class="set-group">
+          <div class="set-row"><i data-ic="key"></i><span class="set-text"><b>Pairing code</b></span><code id="s-key-show"></code></div>
+          <label class="set-row"><i data-ic="pc"></i><span class="set-text"><b>PC address</b></span><select id="s-ip"></select></label>
+        </div>
+        <p class="set-note" id="s-https-note"></p>
       </section>
 
-      <section class="set-block">
-        <h3>Sync</h3>
-        <p id="s-sync-status" class="status-line"></p>
-        <div class="field-row">
-          <label class="field">
-            <span>Pairing code</span>
-            <input id="s-key" autocomplete="off" spellcheck="false" autocapitalize="characters">
-          </label>
-          <label class="field">
-            <span>PC address</span>
-            <input id="s-server" autocomplete="off" spellcheck="false" placeholder="Automatic">
-          </label>
+      <section class="set-page" data-page="sync" data-title="Sync" hidden>
+        <div class="set-group">
+          <div class="set-row"><i data-ic="pc"></i><span class="set-text"><b id="s-sync-status" class="status-line"></b><small id="s-sync-more"></small></span><button id="s-sync-now" class="btn" type="button">Sync now</button></div>
         </div>
-        <p class="muted small">Leave the address empty unless your PC's address changed. Example: https://192.168.1.20:8766</p>
-        <div class="row">
-          <button id="s-sync-now" class="btn" type="button">Sync now</button>
-          <button id="s-resync" class="btn ghost" type="button">Download everything again</button>
+        <h3>Connection</h3>
+        <div class="set-group">
+          <label class="set-row stack"><span>Pairing code</span><input id="s-key" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="ABCD-EFGH-JKMN"></label>
+          <label class="set-row stack"><span>PC address</span><input id="s-server" autocomplete="off" spellcheck="false" inputmode="url" placeholder="Automatic"></label>
+        </div>
+        <p class="set-note">The address is found by itself. Change it only if your PC is not found.</p>
+        <div class="set-group">
+          <button id="s-resync" class="set-row" type="button"><i data-ic="download"></i><span class="set-text"><b>Download everything again</b><small>Gets all tasks from the PC once more</small></span></button>
         </div>
       </section>
 
-      <section class="set-block" id="brief-block">
-        <h3>Morning brief &amp; reminders</h3>
-        <p class="muted small" id="brief-note">These settings live on your PC.</p>
-        <div class="field-row">
-          <label class="field">
-            <span>Brief time</span>
-            <input id="c-digestTime" type="time">
-          </label>
-          <label class="field">
-            <span>When I sign in / unlock my PC</span>
+      <section class="set-page" data-page="brief" data-title="Brief and reminders" id="brief-block" hidden>
+        <h3 id="n-title" hidden>On this phone</h3>
+        <div class="set-group" id="n-group" hidden>
+          <label class="set-row" id="n-brief-row" hidden><i data-ic="sun"></i><span class="set-text"><b>Show the morning brief</b><small>As a notification, once a day</small></span><input class="switch" type="checkbox" id="n-brief"></label>
+          <label class="set-row" id="n-remind-row" hidden><i data-ic="bell"></i><span class="set-text"><b>Remind me of tasks</b><small>When their time comes. Works without the PC</small></span><input class="switch" type="checkbox" id="n-remind"></label>
+        </div>
+        <h3>Morning brief</h3>
+        <div class="set-group">
+          <label class="set-row"><i data-ic="sun"></i><span class="set-text"><b>Morning brief</b><small>Your day in short</small></span><input class="switch" type="checkbox" id="c-digestEnabled"></label>
+          <label class="set-row"><i data-ic="clock"></i><span class="set-text"><b>Time</b></span><input id="c-digestTime" type="time"></label>
+        </div>
+        <h3>On the PC</h3>
+        <div class="set-group">
+          <label class="set-row"><i data-ic="pc"></i><span class="set-text"><b>When I sign in</b></span>
             <select id="c-openOnSignIn">
-              <option value="daily">Open Task String the first time each day</option>
-              <option value="always">Open Task String every time</option>
-              <option value="never">Don't open it</option>
-            </select>
-          </label>
+              <option value="daily">Open once a day</option>
+              <option value="always">Open every time</option>
+              <option value="never">Do not open</option>
+            </select></label>
+          <label class="set-row"><i data-ic="today"></i><span class="set-text"><b>Open at brief time too</b></span><input class="switch" type="checkbox" id="c-openDashboardAtDigest"></label>
         </div>
-        <label class="toggle"><input type="checkbox" id="c-digestEnabled"> Morning brief on</label>
-        <label class="toggle"><input type="checkbox" id="c-openDashboardAtDigest"> Also open Task String on the PC at brief time</label>
-        <label class="field">
-          <span>Phone notifications (optional, uses the free ntfy app)</span>
-          <input id="c-ntfyUrl" type="url" placeholder="https://ntfy.sh/your-own-secret-topic-name" spellcheck="false">
-        </label>
-        <label class="toggle"><input type="checkbox" id="c-remindTimedTasks"> Remind me when a task's time comes (needs ntfy)</label>
-        <div class="row">
-          <button id="c-test" class="btn ghost" type="button">Send a test brief</button>
-          <span id="c-saved" class="muted small" aria-live="polite"></span>
+        <div id="ntfy-part">
+          <h3>Notifications on an iPhone</h3>
+          <div class="set-group">
+            <label class="set-row stack"><span>Your ntfy address</span><input id="c-ntfyUrl" type="url" spellcheck="false"></label>
+            <label class="set-row"><i data-ic="bell"></i><span class="set-text"><b>Remind me of tasks there</b></span><input class="switch" type="checkbox" id="c-remindTimedTasks"></label>
+            <button id="c-test" class="set-row" type="button"><i data-ic="send"></i><span class="set-text"><b>Send a test brief</b></span></button>
+          </div>
+          <p class="set-note">Uses the free ntfy app. The Android app does not need it.</p>
+        </div>
+        <p class="set-note"><span id="brief-note"></span> <b id="c-saved" aria-live="polite"></b></p>
+      </section>
+
+      <section class="set-page" data-page="voice" data-title="Voice" hidden>
+        <div class="set-group">
+          <div class="set-row"><i data-ic="spark"></i><span class="set-text"><b id="v-who"></b><small id="s-voice-note"></small></span></div>
+          <label class="set-row"><i data-ic="globe"></i><span class="set-text"><b>I speak</b></span><select id="s-lang"></select></label>
+          <button class="set-row" type="button" id="v-try"><i data-ic="mic"></i><span class="set-text"><b>Try it now</b></span></button>
+        </div>
+        <h3>What you can say</h3>
+        <div class="set-group" id="v-say"></div>
+        <p class="set-note">Days and times are understood in English.</p>
+      </section>
+
+      <section class="set-page" data-page="device" data-title="This device" hidden>
+        <div class="set-group">
+          <label class="set-row stack"><span>Name</span><input id="s-name" maxlength="40"></label>
+          <div class="set-row" id="s-id-row" hidden><i data-ic="tag"></i><span class="set-text"><b>ID</b><small>Tells your devices apart. It is not a password</small></span><span class="val" id="s-id"></span></div>
+        </div>
+        <div class="set-group">
+          <button id="s-export" class="set-row" type="button"><i data-ic="download"></i><span class="set-text"><b>Save a copy of all tasks</b><small>One file that other programs can read (JSON)</small></span></button>
         </div>
       </section>
 
-      <section class="set-block">
-        <h3>This device</h3>
-        <div class="field-row">
-          <label class="field">
-            <span>Device name</span>
-            <input id="s-name" maxlength="40">
-          </label>
-          <label class="field">
-            <span>Voice language</span>
-            <select id="s-lang"></select>
-          </label>
+      <section class="set-page" data-page="updates" data-title="Updates" hidden>
+        <div class="set-group">
+          <div class="set-row"><i data-ic="update"></i><span class="set-text"><b id="u-title"></b><small id="u-more" aria-live="polite"></small></span><button id="u-go" class="btn" type="button"></button></div>
+          <div class="set-row" id="u-bar-row" hidden><progress id="u-bar" max="100" aria-label="Download"></progress></div>
         </div>
-        <p class="muted small" id="s-voice-note"></p>
-        <label class="toggle" id="n-brief-row" hidden><input type="checkbox" id="n-brief"> Morning brief as a
-          notification on this phone (at the brief time above)</label>
-        <label class="toggle" id="n-remind-row" hidden><input type="checkbox" id="n-remind"> Remind me on this phone when
-          a task's time comes (works without the PC)</label>
-        <div class="row">
-          <button id="s-export" class="btn ghost" type="button">Export tasks (JSON)</button>
+        <h3>Which versions</h3>
+        <div class="set-group" role="radiogroup" aria-label="Which versions">
+          <label class="set-row"><i data-ic="done"></i><span class="set-text"><b>Stable</b><small>Finished and tested</small></span><input class="dot-pick" type="radio" name="u-channel" value="stable"></label>
+          <label class="set-row"><i data-ic="flask"></i><span class="set-text"><b>Beta</b><small>New things first. May have mistakes</small></span><input class="dot-pick" type="radio" name="u-channel" value="beta"></label>
+        </div>
+        <div class="set-group">
+          <label class="set-row"><i data-ic="sync"></i><span class="set-text"><b>Update by itself</b><small id="u-auto-note"></small></span><input class="switch" type="checkbox" id="u-auto"></label>
         </div>
       </section>
-
-      <p class="muted small about">Task String keeps everything on your own devices. Your PC holds the master copy;
-        each device keeps its own copy so it works offline, and they catch up when they're on the same network.</p>
     </div>
   </dialog>
 

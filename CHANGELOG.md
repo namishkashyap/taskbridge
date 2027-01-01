@@ -3,6 +3,23 @@
 All notable changes to TaskBridge are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.9.0 - 2027-01-02
+
+Task String updates itself, listens with its own voice AI, and has new settings. Install this version once by hand; later ones come by themselves.
+
+### Added
+- **Updates by themselves** on Android and Windows, from the releases on GitHub. *Stable* gets finished versions, *Beta* gets new things first. Settings → **Updates** has the choice, a button to look now, and a switch. The PC updates while nobody uses it and the window is closed, the phone on Wi-Fi while the app is not open. Each file is checked against its SHA-256 before it is used, and nothing about you or your tasks is sent. Android asks once whether Task String may install apps.
+- **Spoken commands**, understood without internet: *What do I have today?*, *Mark call the bank as done*, *Start the invoice*, *Show the calendar*.
+- `main` makes stable versions and `dev` makes betas, on every push (`.github/workflows/release.yml`).
+
+### Changed
+- **Settings** is a short list now, with a page for each part: an icon, a few words and the switch beside them. A task, your devices and the voice sheet look the same way.
+- **The voice AI inside the Android app is the normal choice.** With *Automatic*, a phone in a language the AI does not know listens in English and no longer goes to Google's voice typing. Hindi, Punjabi and others still use the phone's voice typing when you choose them. The sheet says which one is listening.
+- An update no longer brings back a desktop shortcut, or opening at sign-in or unlock, that you had removed.
+
+### Good to know
+- The Mac app does not update itself yet.
+
 ## 1.8.0 - 2027-01-01
 
 Every device has its own number, and its tasks their own part. Update the PC first; older apps keep working with it.

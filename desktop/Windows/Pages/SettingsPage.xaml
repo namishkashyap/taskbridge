@@ -68,6 +68,29 @@
                 </c:SettingsCard>
             </StackPanel>
 
+            <StackPanel x:Name="UpdatePart" Visibility="Collapsed">
+                <TextBlock Text="Updates" Style="{StaticResource GroupTitle}" AutomationProperties.HeadingLevel="Level2" />
+                <StackPanel Spacing="4">
+                    <c:SettingsCard x:Name="UpdateRow" AutomationProperties.LiveSetting="Polite">
+                        <c:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE895;" /></c:SettingsCard.HeaderIcon>
+                        <StackPanel Orientation="Horizontal">
+                            <ProgressBar x:Name="UpdateBar" Width="200" AutomationProperties.Name="Download" />
+                            <Button x:Name="UpdateGo" Click="OnUpdate" />
+                        </StackPanel>
+                    </c:SettingsCard>
+                    <c:SettingsCard Header="Which versions" Description="Beta gets new things first and may have mistakes">
+                        <c:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE8FD;" /></c:SettingsCard.HeaderIcon>
+                        <ComboBox x:Name="Channel" MinWidth="200" SelectionChanged="OnChannel" AutomationProperties.Name="Which versions">
+                            <ComboBoxItem Content="Stable" Tag="stable" /><ComboBoxItem Content="Beta" Tag="beta" />
+                        </ComboBox>
+                    </c:SettingsCard>
+                    <c:SettingsCard Header="Update by itself" Description="While you are not using this PC and this window is closed">
+                        <c:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE777;" /></c:SettingsCard.HeaderIcon>
+                        <ToggleSwitch x:Name="Auto" Toggled="OnAuto" AutomationProperties.Name="Update by itself" />
+                    </c:SettingsCard>
+                </StackPanel>
+            </StackPanel>
+
             <TextBlock Text="Your tasks" Style="{StaticResource GroupTitle}" AutomationProperties.HeadingLevel="Level2" />
             <c:SettingsCard Header="Save a copy of all tasks" Description="One file that other programs can read (JSON)" IsClickEnabled="True" Click="OnExport">
                 <c:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE74E;" /></c:SettingsCard.HeaderIcon>

@@ -351,6 +351,7 @@ async function main() {
     assert.ok(native.state.spoken.length === 1 && /Good (morning|afternoon|evening)/.test(native.state.spoken[0]), 'spoken: ' + native.state.spoken);
     await page.click('#settings-btn');
     await page.waitForSelector('#settings-dialog[open]');
+    await page.click('[data-open="brief"]');
     assert.ok(await page.isVisible('#n-brief-row'), 'phone notification toggle shown in the app');
     await page.uncheck('#n-brief');
     assert.ok(native.state.briefs.some((b) => b.local === false));
@@ -359,6 +360,7 @@ async function main() {
     await page.$eval('#c-digestTime', (el) => { el.value = '07:30'; el.dispatchEvent(new Event('change')); });
     await page.waitForFunction(() => /Saved on your PC/.test(document.querySelector('#c-saved').textContent), null, { timeout: 10000 });
     assert.ok(native.state.briefs.some((b) => b.time === '07:30'), 'new brief time reached the app: ' + JSON.stringify(native.state.briefs));
+    assert.strictEqual(await page.evaluate(() => window.__tbNative.back()), true, 'back goes to the list of settings');
     assert.strictEqual(await page.evaluate(() => window.__tbNative.back()), true, 'back closes the open dialog');
     assert.ok(!(await page.isVisible('#settings-dialog[open]')));
     assert.strictEqual(await page.evaluate(() => window.__tbNative.back()), false, 'back with nothing open leaves the app');

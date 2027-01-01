@@ -35,13 +35,14 @@ public final class MainActivity extends Activity {
     private static final int REQ_MIC = 3;
     static final String ACTION_SAY = "app.taskbridge.android.SAY";
     static final String ACTION_TASK = "app.taskbridge.android.TASK";
+    static final String ACTION_UPDATE = "app.taskbridge.android.UPDATE";
     private static volatile MainActivity live;
     private static final String MIC = "android.permission.RECORD_AUDIO";
     private static final String NOTIFY = "android.permission.POST_NOTIFICATIONS";
 
     Nearby nearby;
     private boolean nearbyWanted;
-    private boolean visible;
+    private volatile boolean visible;
     private WebView web;
     private boolean pageReady;
     private JSONObject pendingPair;
@@ -49,6 +50,7 @@ public final class MainActivity extends Activity {
     private boolean pendingSay;
     private JSONObject pendingShare;
     private String pendingTask;
+    private boolean pendingUpdate;
     private String voiceId;
     private String micId;
     private TextToSpeech tts;
@@ -137,6 +139,17 @@ public final class MainActivity extends Activity {
         if (a != null) a.deliver(event, new JSONObject());
     }
 
+    static void tellPage(String event, JSONObject data) {
+        MainActivity a = live;
+        if (a != null) a.deliver(event, data);
+    }
+
+    /** Is somebody looking at the app? */
+    static boolean onScreen() {
+        MainActivity a = live;
+        return a != null && a.visible;
+    }
+
     // ------------------------------------------------------------------ intents (pairing link, widget +, share, reminder)
 
     @Override
@@ -161,6 +174,8 @@ public final class MainActivity extends Activity {
             deliver("add", new JSONObject());
         } else if (ACTION_SAY.equals(intent.getAction())) {
             deliver("voice", new JSONObject());
+        } else if (ACTION_UPDATE.equals(intent.getAction())) {
+            deliver("showUpdates", new JSONObject());
         } else if ((intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) {
             return; // opened from the recent apps: Android hands over the old text or task once more
         } else if (Intent.ACTION_SEND.equals(intent.getAction())) {
@@ -198,6 +213,7 @@ public final class MainActivity extends Activity {
                 if ("add".equals(name)) pendingAdd = true;
                 if ("voice".equals(name)) pendingSay = true;
                 if ("share".equals(name)) pendingShare = data;
+                if ("showUpdates".equals(name)) pendingUpdate = true;
                 if ("task".equals(name)) pendingTask = data.optString("id");
                 return;
             }
@@ -225,6 +241,7 @@ public final class MainActivity extends Activity {
             if (pendingSay) o.put("say", true);
             if (pendingShare != null) o.put("share", pendingShare);
             if (pendingTask != null) o.put("task", pendingTask);
+            if (pendingUpdate) o.put("updates", true);
             o.put("remind", Store.prefs(this).getBoolean(Store.REMIND, true));
             o.put("voice", Assets.has(this, "voice/model.bin"));
         } catch (Exception ignored) {
@@ -232,6 +249,7 @@ public final class MainActivity extends Activity {
         pendingPair = null;
         pendingAdd = false;
         pendingSay = false;
+        pendingUpdate = false;
         pendingShare = null;
         pendingTask = null;
         return o.toString();

@@ -16,17 +16,26 @@ import android.net.wifi.WifiManager;
 /**
  * Runs by itself about every 15 minutes (does nothing without Wi-Fi or another local network), also when the app is closed.
  * Paired: syncs with the PC, so the widget and the PC are up to date. Not paired: if a PC is found,
- * shows "... is available" (once a day per PC).
+ * shows "... is available" (once a day per PC). A second job looks for a new version of the app (Updates.java).
  */
 public final class SyncJob extends JobService {
-    private static final int ID = 20;
-    private volatile Thread worker;
+    private static final int ID = 20, UPDATE = 21;
+    private volatile Thread worker;     // of the sync; an update is not broken off
 
     static void schedule(Context c) {
         try {
             JobScheduler js = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
-            for (JobInfo j : js.getAllPendingJobs()) if (j.getId() == ID) return; // keep its rhythm
-            js.schedule(new JobInfo.Builder(ID, new ComponentName(c, SyncJob.class))
+            boolean sync = false, update = false; // keep their rhythm
+            for (JobInfo j : js.getAllPendingJobs()) {
+                sync |= j.getId() == ID;
+                update |= j.getId() == UPDATE;
+            }
+            if (!update) js.schedule(new JobInfo.Builder(UPDATE, new ComponentName(c, SyncJob.class))
+                    .setPeriodic(6 * 3600 * 1000L)
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_UNMETERED)
+                    .setPersisted(true)
+                    .build());
+            if (!sync) js.schedule(new JobInfo.Builder(ID, new ComponentName(c, SyncJob.class))
                     .setPeriodic(15 * 60 * 1000L)
                     // No network condition: Android would then wait for a network with internet, and a
                     // home network without internet is fine for us. work() checks for a local network.
@@ -39,25 +48,27 @@ public final class SyncJob extends JobService {
 
     @Override
     public boolean onStartJob(final JobParameters params) {
-        worker = new Thread(new Runnable() {
+        Thread t = new Thread(new Runnable() {
             @Override
             public void run() {
                 try {
-                    work(getApplicationContext());
+                    if (params.getJobId() == UPDATE) Updates.background(getApplicationContext());
+                    else work(getApplicationContext());
                 } catch (Exception e) {
                     android.util.Log.w("TaskBridge", "background sync failed", e);
                 }
                 jobFinished(params, false);
             }
         }, "sync-job");
-        worker.start();
+        if (params.getJobId() == ID) worker = t;
+        t.start();
         return true;
     }
 
     @Override
     public boolean onStopJob(JobParameters params) {
         Thread t = worker;
-        if (t != null) t.interrupt();
+        if (t != null && params.getJobId() == ID) t.interrupt();
         return false; // the next round comes anyway
     }
 

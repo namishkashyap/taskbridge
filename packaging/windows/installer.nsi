@@ -113,14 +113,6 @@ Function WriteTaskXml
   FileClose $0
 FunctionEnd
 
-Function .onInit
-  ${IfNot} ${AtLeastWin10}
-    MessageBox MB_OK|MB_ICONSTOP "TaskBridge needs Windows 10 or 11 (64-bit)."
-    Abort
-  ${EndIf}
-  SetShellVarContext current
-FunctionEnd
-
 ; After a silent install or update, start TaskBridge in the background, as at sign-in.
 ; (A normal install offers "Open TaskBridge now" on the last page instead.)
 Function .onInstSuccess
@@ -226,6 +218,31 @@ Section "Let my phone connect over Wi-Fi" SecFirewall
     ExecShellWait "runas" "$SYSDIR\cmd.exe" '/c "$1 delete rule name="${FW_RULE}" & $1 delete rule name=all dir=in program="$INSTDIR\python\pythonw.exe" & $2 profile=private,domain && $2 profile=public remoteip=localsubnet"' SW_HIDE
   ${EndIf}
 SectionEnd
+
+Function .onInit
+  ${IfNot} ${AtLeastWin10}
+    MessageBox MB_OK|MB_ICONSTOP "TaskBridge needs Windows 10 or 11 (64-bit)."
+    Abort
+  ${EndIf}
+  SetShellVarContext current
+  ; An update by itself keeps what was chosen: what is not there now was turned down or removed.
+  ${If} ${Silent}
+  ${AndIf} ${FileExists} "$INSTDIR\TaskBridge.exe"
+    ${IfNot} ${FileExists} "$SMSTARTUP\Task String.lnk"
+    ${AndIfNot} ${FileExists} "$SMSTARTUP\TaskBridge.lnk"
+      !insertmacro UnselectSection ${SecStartup}
+    ${EndIf}
+    ${IfNot} ${FileExists} "$DESKTOP\Task String.lnk"
+    ${AndIfNot} ${FileExists} "$DESKTOP\TaskBridge.lnk"
+      !insertmacro UnselectSection ${SecDesktop}
+    ${EndIf}
+    nsExec::Exec '"$SYSDIR\schtasks.exe" /Query /TN "${TASK_NAME}"'
+    Pop $0
+    ${If} $0 != 0
+      !insertmacro UnselectSection ${SecUnlock}
+    ${EndIf}
+  ${EndIf}
+FunctionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
   !insertmacro MUI_DESCRIPTION_TEXT ${SecApp} "The TaskBridge app with everything it needs, including the Android app for your phone."

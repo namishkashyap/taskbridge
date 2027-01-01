@@ -1,7 +1,7 @@
 // Run: node tests/voice.test.js - what was said, as a task (web/voice.js)
 const assert = require('assert');
 const { parseTask } = require('../web/parser.js');
-const { toTask, fromShare, words } = require('../web/voice.js');
+const { toTask, fromShare, words, command, speaks } = require('../web/voice.js');
 
 const NOW = new Date(2026, 11, 11, 8, 30); // Friday 11 Dec 2026, 08:30
 const T = (s) => toTask(s, parseTask, NOW);
@@ -37,3 +37,13 @@ const endless = 'word '.repeat(60).trim();
 assert.ok(M(endless).title.length <= 100 && M(endless).notes === endless);
 console.log('All share cases passed');
 console.log(`All ${cases.length} voice note cases passed`);
+// Things to do at once
+const open = [{ id: '1', title: 'Call the bank' }, { id: '2', title: 'Call mom' }, { id: '3', title: 'Send the invoice to Leo' }];
+const C = (s) => { const c = command(s, open); return c && [c.do, c.view || c.day || c.id].filter((x) => x !== undefined).join(' '); };
+const said = [['What do I have today?', 'read today'], ["What's tomorrow?", 'read tomorrow'], ['Read my day.', 'read today'], ['What is planned for tomorrow?', 'read tomorrow'], ['Show the calendar.', 'show month'], ['Open all tasks', 'show all'],
+  ['Please show me my done tasks', 'show done'], ['Open settings', 'settings'], ['Mark call the bank as done.', 'done 1'], ["I'm done with the invoice", 'done 3'], ['Tick off call mom', 'done 2'], ['Start call mom', 'start 2'],
+  ['Mark the garden fence as done', 'done '], ['Mark call as done', 'done '], ['Call the bank tomorrow at 11', null], ['Start the new website', null], ['Open a bank account', null], ['Show Anna the photos today', null], ['Finish the report', null],
+  ['Read the contract', null], ['What about the calendar for Leo', null]];
+for (const [s, want] of said) assert.strictEqual(C(s), want, s);
+assert.strictEqual(speaks(''), 'English'); assert.strictEqual(speaks('pt-BR'), 'Portuguese'); assert.strictEqual(speaks('hi-IN'), '');
+console.log(`All ${said.length} spoken commands passed`);
