@@ -8,7 +8,7 @@ You asked for:
 4. In the **morning (around 10–11 AM)** your phone shows **what's pending** and **what you started today**.
 5. You can **add tasks by voice**.
 
-All of this is possible. Below are the ways to do each part, what each choice costs you, and which one TaskBridge uses (marked **✅ built**).
+All of this is possible. Below are the ways to do each part, what each choice costs you, and which one Task String uses (marked **✅ built**).
 
 ---
 
@@ -18,20 +18,20 @@ Your home Wi-Fi **is** a local network (LAN). Two devices on the same Wi-Fi can 
 
 If there's no Wi-Fi router at all, you can still make a local network:
 
-| Situation | How the PC and phone connect | Works with TaskBridge? |
+| Situation | How the PC and phone connect | Works with Task String? |
 |---|---|---|
 | Home / office Wi-Fi | Both join the same Wi-Fi | ✅ Yes |
 | No Wi-Fi anywhere | Turn on the **phone's hotspot** and connect the laptop to it | ✅ Yes (no internet needed, no mobile data used for syncing) |
 | USB cable | Phone **USB tethering** → the laptop gets a network through the phone | ✅ Yes |
 | Ethernet cable at work | PC on cable, phone on Wi-Fi of the same router | ✅ Yes, if the network allows device-to-device traffic |
-| Different places (phone at work, PC at home) | Needs a bridge over the internet: **Tailscale** (free, private) or a cloud server | Possible: TaskBridge works through Tailscale (its addresses are allowed) |
+| Different places (phone at work, PC at home) | Needs a bridge over the internet: **Tailscale** (free, private) or a cloud server | Possible: Task String works through Tailscale (its addresses are allowed) |
 | Bluetooth only | Bluetooth network sharing (PAN) | Possible in theory, slow and fiddly; not recommended |
 
 ---
 
 ## 2. Four ways to build it
 
-### A. Offline-first web app + a small "hub" on your PC ✅ built (TaskBridge)
+### A. Offline-first web app + a small "hub" on your PC ✅ built (Task String)
 - The PC runs a small program (the hub) that keeps the master copy of your tasks.
 - The **same app** runs in the PC browser and on the phone. It's installed to the home screen like a normal app (a "PWA").
 - Each device keeps **its own copy**, so it works with no connection. When they're on the same network, they sync within seconds.
@@ -42,7 +42,7 @@ If there's no Wi-Fi router at all, you can still make a local network:
 Built with Flutter, React Native, or Kotlin + Swift.
 - **Adds:** a real **home-screen widget** showing today's tasks, true **scheduled notifications at 10 AM** without internet, offline voice recognition on the phone, **automatic discovery** of the PC on the network (no IP addresses), background sync.
 - **Cons:** several times more work. Android is easy to install from a file (APK). An **iPhone needs a Mac and a paid Apple developer account** ($99/year) to install your own app permanently.
-- **Done in 1.1.0 for Android:** TaskBridge's web app now ships inside a thin Android shell (plain Java, no Capacitor) that adds the widget, the 10 AM notification without internet, the phone's voice input, and pairing without a certificate. See [architecture.md](architecture.md#the-android-app).
+- **Done in 1.1.0 for Android:** Task String's web app now ships inside a thin Android shell (plain Java, no Capacitor) that adds the widget, the 10 AM notification without internet, the phone's voice input, and pairing without a certificate. See [architecture.md](architecture.md#the-android-app).
 
 ### C. Cloud sync (Firebase, Supabase, or your own server)
 - **Pros:** syncs **anywhere**, even when the PC is off; easy push notifications.
@@ -73,11 +73,11 @@ Built with Flutter, React Native, or Kotlin + Swift.
 |---|---|---|---|
 | **Today screen** as the app's home page | Open the app → "Good morning · 3 due today, 1 in progress, 1 overdue… Next up: …" plus lists | Nothing | ✅ built |
 | **"Read my day" button** | The phone reads your day out loud | Nothing | ✅ built |
-| **Notification at 10:00 from the Android app** | "Good morning · your tasks for today" with the list; tapping it opens the app | The TaskBridge Android app | ✅ built (1.1.0) |
+| **Notification at 10:00 from the Android app** | "Good morning · your tasks for today" with the list; tapping it opens the app | The Task String Android app | ✅ built (1.1.0) |
 | **Push notification at 10:00 via ntfy** | Same, for iPhone or while away from home | Free **ntfy** app on the phone, internet on the PC (or run your own ntfy server at home) | ✅ built (optional) |
 | **Reminder when a task's time comes** | "Call bank – 11:00" notification, with **Done** and **In 10 minutes** | The Android app (1.5.0), or ntfy as above | ✅ built |
 | **Phone automation opens the app at 10:00** | iPhone: Shortcuts → Automation → Time of Day → Open App. Android: Modes & Routines (Samsung), MacroDroid, or Tasker | Nothing extra | Works today (set up on the phone) |
-| **Home-screen widget** | Always visible, no tap | The TaskBridge Android app | ✅ built for Android (1.1.0); iPhone would need a native app |
+| **Home-screen widget** | Always visible, no tap | The Task String Android app | ✅ built for Android (1.1.0); iPhone would need a native app |
 
 "Started today" is tracked: pressing **Start** on a task records when you started it, and the Today screen shows an **In progress · since 9:40** section.
 
@@ -117,7 +117,7 @@ What the voice and typing parser understands: *today, tonight, tomorrow (morning
 
 ## 8. Suggested roadmap
 
-1. Try TaskBridge for a week on your PC and phone.
+1. Try Task String for a week on your PC and phone.
 2. Add **recurring tasks** ("every Monday").
 3. Add a simple **"add task" API** so Siri Shortcuts / Google Assistant routines can add tasks by voice from the lock screen.
 4. ~~Wrap the app for **Android** to get a widget and offline notifications.~~ Done in 1.1.0.

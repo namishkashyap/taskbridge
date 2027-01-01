@@ -1,4 +1,4 @@
-using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -21,6 +21,7 @@ sealed partial class App : Application
     /// <summary>Why the sync part could not start; empty when it runs.</summary>
     public static string Trouble { get; private set; } = "";
     static HubServer? hub;
+    static Updates? updates;
     static string[] said = [];
 
     public static int Run(string[] args)
@@ -45,12 +46,18 @@ sealed partial class App : Application
         Look.Wear();
         ActualThemeVariantChanged += (_, _) => Look.Wear();
         Window = new MainWindow();
-        if (!said.Contains("--signin") || MayOpen()) Show(); 
+        if (!said.Contains("--quiet") && (!said.Contains("--signin") || MayOpen())) Show();
         // A click on the Dock brings a closed window back.
         if (this.TryGetFeature<IActivatableLifetime>() is { } dock) dock.Activated += (_, e) => { if (e.Kind == ActivationKind.Reopen) Show(); };
         life.ShutdownRequested += (_, _) => Window.Leaving = true;
-        life.Exit += (_, _) => { Engine.Dispose(); if (hub != null) Task.Run(async () => await hub.DisposeAsync()).Wait(4000); };
+        life.Exit += (_, _) => { updates?.Dispose(); Engine.Dispose(); if (hub != null) Task.Run(async () => await hub.DisposeAsync()).Wait(4000); };
         if (!Unseen) MenuBar(life);
+        updates = new(Mac.CanStartAtLogin ? Program.Find("release.json") : "", Program.Data, Program.Version, RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "mac-arm64" : "mac-x64")
+        {
+            Quiet = () => Mac.Unused >= Updates.Idle && Dispatcher.UIThread.Invoke(() => !Window.IsVisible),
+            Install = (zip, v, show) => { Mac.Replace(zip, v, show); Dispatcher.UIThread.Post(() => life.TryShutdown()); },
+        };
+        updates.Start();
         _ = Begin();
         base.OnFrameworkInitializationCompleted();
     }
@@ -66,6 +73,7 @@ sealed partial class App : Application
         if (hub != null) { await hub.DisposeAsync(); hub = null; }
         var h = Program.NewHub();
         h.Notify = (title, text) => { if (!Unseen) Mac.Notify(title, text); };
+        h.Updates = updates;
         h.Open = () => Dispatcher.UIThread.Post(Show);
         try { await Task.Run(h.Start); hub = h; Trouble = ""; }
         catch (Exception e) { Note(e); Trouble = e is IOException ? "Another program uses the address that Task String needs" : e.Message; await h.DisposeAsync(); }

@@ -36,7 +36,6 @@ public sealed partial class MainWindow : Window
         PutInPlace();
         AppWindow.Closing += (_, _) => KeepPlace();
         Closed += (_, _) => engine.Dispose();
-        App.Look.Changed();
 
         engine.Changed += Fill;
         engine.NewsCame += Tell;

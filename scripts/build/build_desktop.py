@@ -10,6 +10,7 @@ The Mac app is not signed with an Apple developer account, so macOS asks before 
 """
 
 import argparse
+import json
 import os
 import plistlib
 import shutil
@@ -87,6 +88,8 @@ def build_mac(rid, out_dir, apk):
         add_file(app + "Resources/TaskString.icns", os.path.join(ROOT, "desktop", "Mac", "TaskString.icns"))
         for name in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
             add_file(app + "Resources/" + name, os.path.join(ROOT, name))
+        if R.release_info():        # where new versions come from
+            add(app + "Resources/release.json", json.dumps(R.release_info()).encode())
         if apk:
             add_file(app + "Resources/TaskBridge.apk", apk)
         for base, where in ((work, "MacOS/"), (os.path.join(ROOT, "web"), "Resources/web/")):

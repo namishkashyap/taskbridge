@@ -15,7 +15,7 @@ labels: bug
 2.
 
 **Setup**
-- TaskBridge version (`python hub/server.py --version`):
+- Task String version (`python hub/server.py --version`):
 - PC: Windows / macOS / Linux, version:
 - Browser:
 - Phone and browser (if relevant):

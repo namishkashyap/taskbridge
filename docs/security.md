@@ -11,13 +11,13 @@
 | Morning brief and reminders | Sent to the ntfy address you enter | **Yes, only if you turn on ntfy** |
 | Voice input | Processed by the browser's speech service (Google in Chrome, Apple in Safari), or in the Android app on the phone itself (TinyASR: English, Spanish, Italian, Portuguese). Other languages in the app use the phone's speech recognizer | Android app in those four languages: no, and the sound is not kept. Otherwise it depends on the service: Chrome's and Safari's usually go online; Android's can run offline if offline speech is installed. The keyboard mic follows your keyboard's settings. |
 
-TaskBridge has no account and no analytics.
+Task String has no account and no analytics.
 
-**Updates.** The Android app and the installed Windows app read a small list from this project's GitHub releases about every 6 hours and download a new version from there. GitHub sees your internet address, as with any visit; nothing about you, your devices or your tasks is sent. The list must name a file of the same releases, and its size and SHA-256 must match. Android also refuses an app signed with another key. Who can push to this repository can change what is installed, so protect that GitHub account well. Settings → **Updates** → *Update by itself* turns the looking off. Copies you build without a GitHub address never look.
+**Updates.** The Android app, the installed Windows app and the Mac app read a small list from this project's GitHub releases about every 6 hours and download a new version from there. GitHub sees your internet address, as with any visit; nothing about you, your devices or your tasks is sent. The list must name a file of the same releases, and its size and SHA-256 must match. Android also refuses an app signed with another key. Who can push to this repository can change what is installed, so protect that GitHub account well. Settings → **Updates** → *Update by itself* turns the looking off. Copies you build without a GitHub address never look.
 
 ## Threat model
 
-TaskBridge is designed for a home or small-office network. It protects against:
+Task String is designed for a home or small-office network. It protects against:
 
 | Threat | Protection |
 |---|---|
@@ -38,7 +38,7 @@ Out of scope:
 
 - Someone with access to your **PC account** can read `data/` (tasks, pairing code, CA key). Use a password on your PC account.
 - Someone with your **unlocked phone** can open the app.
-- **Being visible.** Everyone on the same network can see that this PC runs TaskBridge, with its computer name and version. While the Android app is looking for a PC (when it's open and not connected, about every 15 minutes in the background until you connect, and when a connected PC stops answering), it sends the phone's name, for example "Pixel 8", to the Wi-Fi it's on. **Use on this device only for now** stops the background search.
+- **Being visible.** Everyone on the same network can see that this PC runs Task String, with its computer name and version. While the Android app is looking for a PC (when it's open and not connected, about every 15 minutes in the background until you connect, and when a connected PC stops answering), it sends the phone's name, for example "Pixel 8", to the Wi-Fi it's on. **Use on this device only for now** stops the background search.
 - **Basic mode** and the PC-local address use plain HTTP. On the PC that's `localhost` only. In basic mode, the pairing code and tasks cross your Wi-Fi unencrypted, protected only by your Wi-Fi's own encryption.
 - Data in the browser's storage on each device is not separately encrypted (Android encrypts app storage when the phone is locked with a PIN).
 - The Android app and the Windows installer are **not code-signed by a known publisher**, so Android (Play Protect) and Windows (SmartScreen) warn before installing. Only install them from your own build or your own PC's setup page.
@@ -53,7 +53,7 @@ Out of scope:
 
 - **APK signing.** `scripts/build/build_android.py` signs the APK (v1 + v2 + v3 signatures) with a key it creates on the first build in `android/signing/` (ignored by git). Android only installs an update over the installed app if it is signed with the **same key**, so keep that folder private and backed up. Losing it means uninstalling the app and pairing again (tasks come back from the PC).
 - **Android permissions:** Internet (to reach your PC), network state and Wi-Fi multicast (to find your PC on the Wi-Fi), notifications (morning brief, reminders), start at boot (to re-schedule them), exact alarms (so they come on the minute: `USE_EXACT_ALARM` on Android 13+, `SCHEDULE_EXACT_ALARM` on Android 12). Installing apps, to update itself (Android asks you once; without it you get a notification and nothing else changes). Microphone, asked for at the first voice note and used only while the **Listening** sheet is open. No location, contacts or storage permission.
-- **Windows installer** installs per user, without administrator rights. The only elevated step is the optional firewall rule (Windows asks), which allows `python\pythonw.exe` on private and domain networks, and on public networks only for devices in the same local network. On a café or hotel Wi-Fi those are the other guests: they still need the pairing code, or your press on Connect. If you don't want that, quit TaskBridge from its icon near the clock while you are there.
+- **Windows installer** installs per user, without administrator rights. The only elevated step is the optional firewall rule (Windows asks), which allows `python\pythonw.exe` on private and domain networks, and on public networks only for devices in the same local network. On a café or hotel Wi-Fi those are the other guests: they still need the pairing code, or your press on Connect. If you don't want that, quit Task String from its icon near the clock while you are there.
 - The Windows Python in the installer is the official package from NuGet, with its SHA-256 pinned in `scripts/build/build_release.py`.
 
 ## Good practice

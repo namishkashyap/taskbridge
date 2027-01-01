@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Notification icon: the string and its bead (white, as Android requires) -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2.6" android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:pathData="M18.6,1.5V7.4C18.6,11.2 14.8,15.8 11,19.6L6.4,15" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M3.3,15a2.7,2.7 0,1 0,5.4 0a2.7,2.7 0,1 0,-5.4 0z" />
+<!-- The mark of the app, drawn by scripts/build/build_brand.py. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp"
+    android:viewportWidth="400" android:viewportHeight="400">
+    <group android:translateX="-56.0" android:translateY="-56.0">
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="40" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M164,124H348a64,64 0,0 1,64,64V352a64,64 0,0 1,-64,64H164a64,64 0,0 1,-64,-64V188a64,64 0,0 1,64,-64Z" />
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="40" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M176,92V152M336,92V152" />
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="40" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M184 280L238 334L330 236" />
+    </group>
 </vector>

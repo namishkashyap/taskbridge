@@ -4,10 +4,10 @@ Most settings are changed in the app (**Settings**). This page lists everything,
 
 In this page, **`<data>`** is the data folder:
 
-| How TaskBridge was installed | Data folder |
+| How Task String was installed | Data folder |
 |---|---|
 | Windows installer | `%APPDATA%\TaskBridge` (for example `C:\Users\you\AppData\Roaming\TaskBridge`) |
-| Zip download / source checkout | `data\` inside the TaskBridge folder |
+| Zip download / source checkout | `data\` inside the Task String folder |
 | Any, with `TASKBRIDGE_DATA` set | That folder |
 
 ## Where settings live
@@ -64,7 +64,7 @@ With the Windows installer, use the launcher instead (it runs the bundled Python
 | `--no-open` | Start without ever opening a window from this run |
 | `--detach` | Make sure a hub is running in the background, open the dashboard per policy, then exit. Used by the auto-start shortcut and the unlock/wake task. |
 | `--info` | Print the addresses, phone setup link and pairing code, then exit |
-| `--stop` | Stop the hub running on this PC. Exit code **0**: stopped, or wasn't running. **1**: it didn't stop. **3**: a *different* copy of TaskBridge (another data folder, so another pairing code) is running on the port and can't be stopped from here. The Windows installer uses this before updating. |
+| `--stop` | Stop the hub running on this PC. Exit code **0**: stopped, or wasn't running. **1**: it didn't stop. **3**: a *different* copy of Task String (another data folder, so another pairing code) is running on the port and can't be stopped from here. The Windows installer uses this before updating. |
 | `--new-key` | Make a new pairing code. Restart the hub; every device must pair again. |
 | `--restore FILE` | Put a backup (for example `<data>/backups/tasks-2026-12-01.json`) back as the task list. Stop the hub first. The replaced file is kept as `backups/pre-restore-<time>.json`. Devices then send the hub everything they have, and the newest version of each task wins, so restoring recovers lost tasks without deleting newer work. |
 | `--version` | Print the version |
@@ -96,7 +96,7 @@ A copy is treated as installed when an `installed` file sits next to `hub/` (the
 └── taskbridge.log     log file (rotates at 512 KB, 2 old files kept)
 ```
 
-`data/` is excluded from git. Back the data folder up like any personal file. Copying it to a new PC (before TaskBridge's first start there) moves everything, including pairings.
+`data/` is excluded from git. Back the data folder up like any personal file. Copying it to a new PC (before Task String's first start there) moves everything, including pairings.
 
 ## Ports and firewall
 
@@ -106,4 +106,4 @@ A copy is treated as installed when an `installed` file sits next to `hub/` (the
 | 8766 | HTTPS | Phones (the Android app and the home-screen app) |
 | 8767 | UDP | The Android app looking for the PC. The hub also sends a short message to the local network every 5 seconds: its name, ports, version and certificate fingerprint. |
 
-They listen on all network interfaces. On Windows, the installer's "Let my phone connect over Wi-Fi" option (or the firewall button on TaskBridge's page) adds inbound rules named **TaskBridge** for `python\pythonw.exe`: private and domain networks, and on public networks only devices in the same local network. The uninstaller removes them. To change a port, edit `config.json` and restart the hub; phones need the new address (scan the QR code again).
+They listen on all network interfaces. On Windows, the installer's "Let my phone connect over Wi-Fi" option (or the firewall button on Task String's page) adds inbound rules named **Task String** for `python\pythonw.exe`: private and domain networks, and on public networks only devices in the same local network. The uninstaller removes them. To change a port, edit `config.json` and restart the hub; phones need the new address (scan the QR code again).

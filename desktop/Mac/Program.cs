@@ -5,13 +5,14 @@ namespace TaskString.Mac;
 
 static class Program
 {
-    public static readonly string Version = typeof(Program).Assembly.GetName().Version!.ToString(3);
+    /// <summary>1.9.0, or 1.9.1-beta.4.</summary>
+    public static readonly string Version = typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
     public static readonly string Data = Environment.GetEnvironmentVariable("TASKBRIDGE_DATA") is { Length: > 0 } d ? d
         : OperatingSystem.IsMacOS() ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "TaskBridge")
         : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TaskBridge-desktop");
 
     /// <summary>The page for phones: in the app's Resources, or the project's own web folder when it runs from there.</summary>
-    static string Find(string name)
+    public static string Find(string name)
     {
         var at = AppContext.BaseDirectory;
         foreach (var p in new[] { Path.Combine(at, "..", "Resources", name), Path.Combine(at, name) }) if (Path.Exists(p)) return Path.GetFullPath(p);

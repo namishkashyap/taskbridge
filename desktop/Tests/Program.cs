@@ -49,6 +49,9 @@ Is(Words.TimeText("18:30").Replace(" ", " ").ToLower(), "06.30 pm", "a time to r
 Is(Words.RepeatText("w135"), "Every Mon, Wed and Fri", "repeat in words");
 Is(Words.RepeatText("1w", "2026-12-14"), "Every Monday", "weekly in words");
 
+// ---- new versions of the Mac app ----
+await UpdatesTest.Run(Is);
+
 // ---- two apps and a hub ----
 var dir = Path.Combine(Path.GetTempPath(), "task-string-test-" + Guid.NewGuid().ToString("N")[..8]);
 Directory.CreateDirectory(dir);

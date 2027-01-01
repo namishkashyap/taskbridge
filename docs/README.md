@@ -1,4 +1,4 @@
-# TaskBridge documentation
+# Task String documentation
 
 ## For users
 

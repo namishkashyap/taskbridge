@@ -1,6 +1,6 @@
 # User guide
 
-TaskBridge is the same app on your PC and your phone. Everything below works on both. The Android app adds a few phone-only extras, described in [The Android app](#the-android-app).
+Task String is the same app on your PC and your phone. Everything below works on both. The Android app adds a few phone-only extras, described in [The Android app](#the-android-app).
 
 - [The Today screen](#the-today-screen)
 - [Adding tasks](#adding-tasks)
@@ -48,7 +48,7 @@ The half-filled circle at the top opens **Design and colours**.
 ## Adding tasks
 
 Type in the box at the bottom and press **Enter** (or the arrow).
-While you type, chips under the box show what TaskBridge understood, for example *Tomorrow · 11:00 AM* and *High priority*. The words it used for that are removed from the title.
+While you type, chips under the box show what Task String understood, for example *Tomorrow · 11:00 AM* and *High priority*. The words it used for that are removed from the title.
 
 Every add, finish and delete shows a toast with **Undo**.
 
@@ -135,7 +135,7 @@ With the **Android app**, the brief shows as a notification on the phone at the 
 |---|---|---|
 | Brief time | 10:00 | When the morning brief is sent |
 | Morning brief on | on | Send the brief once a day at the brief time. If the PC was asleep then, it is sent when the PC wakes, up to 3 hours late; after that it is skipped for the day. |
-| Also open TaskBridge on the PC at brief time | off | Opens the dashboard on the PC at brief time too |
+| Also open Task String on the PC at brief time | off | Opens the dashboard on the PC at brief time too |
 | Phone notifications (ntfy address) | empty | Where to push the brief and reminders |
 | Remind me when a task's time comes | on | A notification at the time of each timed task due today (sent up to 30 minutes late if the PC was asleep). Needs ntfy; the Android app has its own reminders, so you don't need both. |
 
@@ -152,11 +152,11 @@ The brief looks like this:
 
 1. Install the free **ntfy** app (Android or iPhone).
 2. Subscribe to a long, hard-to-guess topic name, for example `taskbridge-k3j9x2q7`.
-3. In TaskBridge settings, enter `https://ntfy.sh/taskbridge-k3j9x2q7` and tap **Send a test brief**.
+3. In Task String settings, enter `https://ntfy.sh/taskbridge-k3j9x2q7` and tap **Send a test brief**.
 
-Tapping a notification opens TaskBridge. This uses the internet (ntfy.sh); topic names are public, so make yours hard to guess, or run your own ntfy server at home.
+Tapping a notification opens Task String. This uses the internet (ntfy.sh); topic names are public, so make yours hard to guess, or run your own ntfy server at home.
 
-**No-setup alternative:** let the phone open TaskBridge at 10:00 by itself. iPhone: Shortcuts → Automation → Time of Day → Open App. Android: Modes & Routines (Samsung), MacroDroid or Tasker.
+**No-setup alternative:** let the phone open Task String at 10:00 by itself. iPhone: Shortcuts → Automation → Time of Day → Open App. Android: Modes & Routines (Samsung), MacroDroid or Tasker.
 
 ## Opening by itself on the PC
 
@@ -166,13 +166,13 @@ Setting **When I sign in / unlock my PC**:
 |---|---|
 | First time each day (default) | Opens once a day, the first time you sign in, unlock or wake the PC |
 | Every time | Opens on every sign-in, unlock and wake |
-| Never | The hub still runs and syncs; open TaskBridge from the desktop shortcut |
+| Never | The hub still runs and syncs; open Task String from the desktop shortcut |
 
-On Chrome or Edge, TaskBridge opens in its own app window. Otherwise it opens in your default browser.
+On Chrome or Edge, Task String opens in its own app window. Otherwise it opens in your default browser.
 
 ## The Android app
 
-The Android app is the same TaskBridge app, packed with your PC's files so it opens instantly and works offline. It adds:
+The Android app is the same Task String app, packed with your PC's files so it opens instantly and works offline. It adds:
 
 | Feature | How it works |
 |---|---|
@@ -182,14 +182,14 @@ The Android app is the same TaskBridge app, packed with your PC's files so it op
 | **Morning brief notification** | At the brief time set on the PC (default 10:00), on the minute, the phone shows *"Good morning · your tasks for today"* with what's due, in progress and overdue. If the phone is on your Wi-Fi it first gets the latest tasks from the PC; otherwise it uses what it last synced. If the phone was off at the brief time it shows the brief when it's turned on, up to 3 hours late. Switch it off for this phone in Settings → This device → **Morning brief as a notification on this phone**. Turning off the brief on the PC turns it off everywhere. |
 | **Reminders** | A task with a time shows a notification at that time, also without the PC or internet. **Done** finishes it; **In 10 minutes** reminds you again. If the phone was off, it is shown when it is turned on, up to 6 hours late. Switch it off in Settings → This device. |
 | **Share into the app** | In WhatsApp, Gmail, Chrome or any other app: **Share** → **Task String**. Check the task, then press **Add task**. "Can we meet tomorrow at 5pm?" becomes a task for tomorrow at 5 PM with the message in its notes; a page becomes a task with its link. |
-| **Home-screen widget** | Long-press the home screen → Widgets → **TaskBridge · Today**. Shows today's summary and tasks (in progress, overdue, due today); tap it to open the app, tap **+** to add a task. It updates whenever the app syncs, every 30 minutes and just after midnight. |
-| **Voice** | See [Adding tasks by voice](#adding-tasks-by-voice). The microphone on the widget, or **Say a task** when you hold the app's icon, starts listening at once. **Read my day** uses the phone's text-to-speech voice; if the phone has none, TaskBridge says so (install **Speech Services by Google** from the Play Store). |
+| **Home-screen widget** | Long-press the home screen → Widgets → **Task String · Today**. Shows today's summary and tasks (in progress, overdue, due today); tap it to open the app, tap **+** to add a task. It updates whenever the app syncs, every 30 minutes and just after midnight. |
+| **Voice** | See [Adding tasks by voice](#adding-tasks-by-voice). The microphone on the widget, or **Say a task** when you hold the app's icon, starts listening at once. **Read my day** uses the phone's text-to-speech voice; if the phone has none, Task String says so (install **Speech Services by Google** from the Play Store). |
 | **Back button** | Closes an open dialog first; otherwise leaves the app. |
 | **Export** | Settings → This device → **Save a copy of all tasks** opens the share sheet (save to Files, Drive, email…). |
 
 The app talks only to your PC, and only on your home network (addresses like `192.168.x.x`, `10.x.x.x`, `172.16–31.x.x`, Tailscale's `100.64–127.x.x`, or `*.local`). The one exception is looking for a new version of itself (Settings → Updates), which can be turned off.
 
-Android 13 and newer ask whether TaskBridge may show notifications; allow it for the morning brief and reminders. Some phones (Xiaomi, Huawei, some Samsung modes) stop alarms of apps they consider unused. If the brief doesn't show up, set TaskBridge's battery usage to **Unrestricted**.
+Android 13 and newer ask whether Task String may show notifications; allow it for the morning brief and reminders. Some phones (Xiaomi, Huawei, some Samsung modes) stop alarms of apps they consider unused. If the brief doesn't show up, set Task String's battery usage to **Unrestricted**.
 
 ## Settings reference
 
@@ -201,11 +201,11 @@ Android 13 and newer ask whether TaskBridge may show notifications; allow it for
 | **Voice** | Who listens, your language, a try, and what you can say |
 | **Design and colours** | Designs, themes and details |
 | **This device** | Name, ID, **Save a copy of all tasks** |
-| **Updates** (Android and Windows) | This version, **Look now**, Stable or Beta, update by itself |
+| **Updates** (the apps) | This version, **Look now**, Stable or Beta, update by itself |
 
 ## Backups and export
 
-- The hub keeps a **daily backup** of all tasks in `backups/` in the data folder (the last 14 days). The data folder is `%APPDATA%\TaskBridge` for the Windows installer, otherwise `data/` in the TaskBridge folder (see [configuration.md](configuration.md#the-data-folder)).
-- To recover from a backup, stop TaskBridge and run `python hub/server.py --restore <data folder>/backups/tasks-<date>.json`, then start it again. Your devices merge back anything newer they still have. With the Windows installer: `"%LOCALAPPDATA%\Programs\TaskBridge\python\python.exe" "%LOCALAPPDATA%\Programs\TaskBridge\hub\server.py" --restore "%APPDATA%\TaskBridge\backups\tasks-<date>.json"`.
+- The hub keeps a **daily backup** of all tasks in `backups/` in the data folder (the last 14 days). The data folder is `%APPDATA%\TaskBridge` for the Windows installer, otherwise `data/` in the Task String folder (see [configuration.md](configuration.md#the-data-folder)).
+- To recover from a backup, stop Task String and run `python hub/server.py --restore <data folder>/backups/tasks-<date>.json`, then start it again. Your devices merge back anything newer they still have. With the Windows installer: `"%LOCALAPPDATA%\Programs\TaskBridge\python\python.exe" "%LOCALAPPDATA%\Programs\TaskBridge\hub\server.py" --restore "%APPDATA%\TaskBridge\backups\tasks-<date>.json"`.
 - **Export tasks (JSON)** in Settings downloads your tasks from the device you're on.
 - To move to a new PC, copy the whole data folder to the new installation before its first start. Devices stay paired.

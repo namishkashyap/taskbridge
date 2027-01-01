@@ -176,11 +176,17 @@ The bundled `python/` folder and `dist/` are not committed to git (see `.gitigno
 | `main` | a stable version: `VERSION`, or the next free number when that one is out already; a release of its own (`v1.9.0`) | everybody |
 | `dev` | a beta: `1.9.1-beta.<commits since the last stable one>`; always the same release, `beta` | who chose Beta in Settings → Updates |
 
-Work on `dev`; when a beta is good, merge `dev` into `main`. `.github/workflows/release.yml` runs all tests, sets the version, builds the APK, the installer and the Mac apps, and puts them on the releases page with `update.json`, the list the apps read (`hub/updates.py`, `Updates.java`). Changes to Markdown files alone release nothing.
+Work on `dev`; when a beta is good, merge `dev` into `main`. `.github/workflows/release.yml` runs all tests, sets the version, builds the APK, the installer and the Mac apps, and puts them on the releases page with `update.json`, the list the apps read (`hub/updates.py`, `desktop/Hub/Updates.cs`, `Updates.java`). Changes to Markdown files alone release nothing.
 
 Once, on the PC that has `android/signing/`: run `scripts/windows/share-signing-key.ps1`. It stores the key as two encrypted secrets of the repository. Without them the release stops with a message. The releases must be public, because the apps read them without signing in.
 
 `release.json` tells a build where its updates are. It is made from the `origin` remote, so a copy without one never looks. To try an update, build two versions with `TASKSTRING_RELEASES=http://127.0.0.1:<port>/releases` and serve `latest/download/update.json` from there.
+
+The Mac app cannot use an installer: it unpacks the new app beside itself, ends, and a small script changes the two over (`desktop/Mac/System.cs`). `tests/mac_update.py` does that for real on GitHub's Mac before every release.
+
+### Pictures
+
+`python3 scripts/build/build_brand.py` draws the logo into every app; `node scripts/build/build_pictures.js` takes the screenshots and the banner of the README with invented tasks. GitHub shows `docs/images/banner.png` in link previews only after it is set by hand: repository → Settings → Social preview.
 
 ### Before a new number
 

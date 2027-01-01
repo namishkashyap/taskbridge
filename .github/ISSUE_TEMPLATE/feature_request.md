@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: Suggest an idea for TaskBridge
+about: Suggest an idea for Task String
 labels: enhancement
 ---
 

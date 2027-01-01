@@ -1,4 +1,4 @@
-# Contributing to TaskBridge
+# Contributing to Task String
 
 Thanks for helping! Bug reports, ideas and pull requests are all welcome.
 
@@ -11,7 +11,7 @@ Security problems: please follow [SECURITY.md](SECURITY.md) instead of opening a
 ## Making a change
 
 1. Fork the repository and create a branch: `git checkout -b fix/short-description`.
-2. Read [docs/development.md](docs/development.md) to run TaskBridge from source.
+2. Read [docs/development.md](docs/development.md) to run Task String from source.
 3. Make your change. Keep the hub standard-library-only and the app dependency-free.
 4. Add or update tests:
    - parser behaviour → `tests/parser.test.js`

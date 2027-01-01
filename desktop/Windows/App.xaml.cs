@@ -64,6 +64,7 @@ public partial class App : Application
         Look = new Look(Path.Combine(data, "desktop-look.json"));
         Look.Dress(this);
         Window = new MainWindow();
+        Look.Changed();       // the window wears the saved theme, which needs it to be there
         if (Unseen) Window.AppWindow.Show(false); else Window.Activate();
         var ui = DispatcherQueue.GetForCurrentThread();
         new Thread(() => { while (show.WaitOne()) ui.TryEnqueue(Window.ComeForward); }) { IsBackground = true }.Start();

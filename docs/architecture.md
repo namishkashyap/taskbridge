@@ -1,6 +1,6 @@
 # Architecture
 
-TaskBridge is an **offline-first web app** plus a small **hub** that runs on the PC. On Android the same web app runs inside a thin native app that adds a widget, notifications and pinned HTTPS. There is no cloud service.
+Task String is an **offline-first web app** plus a small **hub** that runs on the PC. On Android the same web app runs inside a thin native app that adds a widget, notifications and pinned HTTPS. There is no cloud service.
 
 ## Components
 

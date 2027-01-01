@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Core\TaskString.Core.csproj" />
+    <ProjectReference Include="..\Hub\TaskString.Hub.csproj" />
   </ItemGroup>
 </Project>

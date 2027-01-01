@@ -50,6 +50,8 @@ public sealed partial class HubServer(string data, string web, string? apk, stri
     public Action<string, string> Notify { get; set; } = (_, _) => { };
     /// <summary>The window should show itself.</summary>
     public Action Open { get; set; } = () => { };
+    /// <summary>New versions of this app; nothing when it cannot replace itself.</summary>
+    public Updates? Updates { get; set; }
     public CancellationToken Stopped => stop.Token;
     public int Port => (int)(Cfg("httpPort").Whole() ?? 8765);
     int SafePort => (int)(Cfg("httpsPort").Whole() ?? 8766);
@@ -404,7 +406,7 @@ public sealed partial class HubServer(string data, string web, string? apk, stri
         var body = any as JsonObject ?? [];
         if (pairing) { await Pair(c, path, body); return; }
         var local = Here(c);
-        if (path is "/api/shutdown" or "/api/nearby/answer" or "/api/firewall" && !local) { await Json(c, 403, Error("only from this PC"), false); return; }
+        if (path is "/api/shutdown" or "/api/nearby/answer" or "/api/firewall" or "/api/update" && !local) { await Json(c, 403, Error("only from this PC"), false); return; }
         switch (path)
         {
             case "/api/sync":
@@ -426,6 +428,7 @@ public sealed partial class HubServer(string data, string web, string? apk, stri
                 await Json(c, a != null ? 200 : 404, a ?? Error("gone"), false);
                 return;
             case "/api/firewall": discovery?.Now(); await Json(c, 200, new JsonObject { ["firewall"] = "unknown" }, false); return;
+            case "/api/update": await Json(c, 200, Updates?.Ask(body) ?? new JsonObject { ["state"] = "off", ["current"] = version }, false); return;
             case "/api/test-brief":
                 var (ok, info) = await Ntfy("Task String test - your tasks for today", BriefText(store.All(), Day(DateTime.Now)), "sunrise");
                 await Json(c, 200, new JsonObject { ["ok"] = ok, ["info"] = info });

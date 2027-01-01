@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -73,6 +74,13 @@ def notes(v):
 
 
 def files(v):
+    """What people download. A stable version has a page of its own, so its files need no number and links to the latest keep working."""
+    n = "-" + v if "-beta." in v else ""
+    return {"android": "Task-String%s-Android.apk" % n, "windows": "Task-String%s-Windows-Setup.exe" % n,
+            "mac-arm64": "Task-String%s-Mac-Apple-silicon.zip" % n, "mac-x64": "Task-String%s-Mac-Intel.zip" % n}
+
+
+def built(v):
     return {"android": "TaskBridge-%s.apk" % v, "windows": "TaskBridge-Setup-%s.exe" % v,
             "mac-arm64": "Task-String-%s-Mac-Apple-silicon.zip" % v, "mac-x64": "Task-String-%s-Mac-Intel.zip" % v}
 
@@ -85,6 +93,8 @@ def write_list():
     v, info = R.version(), R.release_info()
     out = {"channel": info["channel"], "version": v, "notes": notes(v), "files": {}}
     for kind, name in files(v).items():
+        if built(v)[kind] != name:
+            shutil.copyfile(os.path.join(DIST, built(v)[kind]), os.path.join(DIST, name))
         with open(os.path.join(DIST, name), "rb") as f:
             data = f.read()
         out["files"][kind] = {"name": name, "url": "%s/download/%s/%s" % (info["base"], tag(v), name), "size": len(data),

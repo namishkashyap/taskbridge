@@ -269,6 +269,12 @@ sealed class SettingsPage : UserControl
     readonly TimePicker briefTime = new() { ClockIdentifier = CultureInfo.CurrentCulture.DateTimeFormat.ShortTimePattern.Contains('H') ? "24HourClock" : "12HourClock" };
     readonly TextBox ntfy = new() { Width = 280, PlaceholderText = "https://ntfy.sh/your-secret-topic" };
     readonly TextBlock about = Ui.Text("", "quiet", TextWrapping.Wrap);
+    readonly ComboBox channel = Box(("stable", "Stable"), ("beta", "Beta"));
+    readonly ToggleSwitch auto = Switch();
+    readonly TextBlock updateName = Ui.Text("", "", TextWrapping.Wrap), updateMore = Ui.Text("", "quiet", TextWrapping.Wrap);
+    readonly ProgressBar updateBar = new() { Margin = new(0, 8, 0, 0) };
+    readonly Button updateGo;
+    readonly Control updatePart;
     readonly List<Control> ofHub;
     readonly Control briefAt, briefOpen, remindRow;
     bool filling = true;
@@ -303,6 +309,12 @@ sealed class SettingsPage : UserControl
         briefOpen = Line("Also open Task String on this Mac then", "", openAt);
         var phone = Line("Notifications through ntfy", "For an iPhone. The Android app does not need it. Leave it empty to turn it off", ntfy);
         remindRow = Line("Remind me through ntfy when a task's time comes", "", remind);
+        updateGo = Ui.Button("", () => Updates(new() { ["do"] = (string)updateGo!.Tag! }));
+        var said = Ui.Column(0, updateName, updateMore, updateBar);
+        said.VerticalAlignment = VerticalAlignment.Center;
+        updatePart = Ui.Column(0, Ui.Text("Updates", "group"), Ui.Column(4, Ui.Card(Ui.Columns("*,Auto", 16, said, updateGo)),
+            Line("Which versions", "Beta gets new things first and may have mistakes", channel), Line("Update by itself", "While you are not using this Mac and this window is closed", auto)));
+        updatePart.IsVisible = false;
         ofHub = [open, first, briefAt, briefOpen, phone, remindRow];
         Content = new ScrollViewer
         {
@@ -316,11 +328,14 @@ sealed class SettingsPage : UserControl
                     Ui.Text("When it opens", "group"), Ui.Column(4, Line("Start with this Mac", "Task String waits in the menu bar, so your phone always finds it", login), open,
                         Line("The page in the browser", "It has the String designs and all 74 themes", Ui.Button("Open", () => App.Visit(new(App.Url))))),
                     Ui.Text("Morning brief and reminders", "group"), Ui.Column(4, first, briefAt, briefOpen, phone, remindRow),
+                    updatePart,
                     Ui.Text("Your tasks", "group"), Line("Save a copy of all tasks", "One file that other programs can read (JSON)", Ui.Button("Save", Export)),
                     about.At(0, 24, 0, 0),
                 },
             },
         };
+        channel.SelectionChanged += (_, _) => { if (!filling) Updates(new() { ["channel"] = Chosen(channel), ["do"] = "check" }); };
+        auto.IsCheckedChanged += (_, _) => { if (!filling) Updates(new() { ["auto"] = auto.IsChecked == true }); };
         theme.SelectionChanged += (_, _) => { if (!filling) App.Look["theme"] = Chosen(theme); };
         accent.SelectionChanged += (_, _) => { if (!filling) App.Look["accent"] = Chosen(accent); };
         signIn.SelectionChanged += (_, _) => Keep("openOnSignIn", Chosen(signIn));
@@ -350,6 +365,46 @@ sealed class SettingsPage : UserControl
         login.IsChecked = Mac.StartsAtLogin; login.IsEnabled = Mac.CanStartAtLogin;
         about.Text = $"Task String {Program.Version}. Everything stays on your own devices: this Mac keeps the main copy and your phone keeps its own.";
         Show(await App.Engine.Config());
+        Updates([]);
+    }
+    int asked;
+    async void Updates(JsonObject ask)
+    {
+        var mine = ++asked;
+        var u = await App.Engine.Updates(ask);
+        while (mine == asked)
+        {
+            Show(u);
+            if (u is not { Busy: true } || TopLevel.GetTopLevel(this) == null) return;
+            await Task.Delay(700);
+            if (mine == asked) u = await App.Engine.Updates([]) ?? u;
+        }
+    }
+    void Show(UpdateState? u)
+    {
+        updatePart.IsVisible = u is { State: not "off" };
+        if (u == null) return;
+        var was = filling;
+        filling = true;
+        var size = u.Size is { } s ? $" · {s / 1e6:0} MB" : "";
+        var looked = u.CheckedAt > 0 ? " · looked " + DateTimeOffset.FromUnixTimeMilliseconds(u.CheckedAt).LocalDateTime.ToString("g") : "";
+        (updateName.Text, updateMore.Text, var go) = u.State switch
+        {
+            "checking" => ("Looking for a new version…", "", ""),
+            "available" => ($"Version {u.Version} is ready", (string.IsNullOrEmpty(u.Notes) ? "New version" : u.Notes) + size, "Update now"),
+            "downloading" => ($"Downloading {u.Version}", $"{u.Progress}%{size}", ""),
+            "installing" => ($"Installing {u.Version}", "This window closes for a moment", ""),
+            "error" => ("That did not work", u.Message ?? "", "Try again"),
+            _ => ("Task String is up to date", $"Version {u.Current}{looked}", "Look now"),
+        };
+        updateMore.IsVisible = updateMore.Text != "";
+        updateGo.Content = go; updateGo.IsVisible = go != "";
+        updateGo.Tag = u.State == "available" ? "install" : "check";
+        updateGo.Classes.Set("accent", u.State == "available");
+        updateBar.IsVisible = u.Busy; updateBar.IsIndeterminate = u.State != "downloading"; updateBar.Value = u.Progress;
+        Choose(channel, u.Channel);
+        auto.IsChecked = u.Auto;
+        filling = was;
     }
     void Show(HubConfig? c)
     {

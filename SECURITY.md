@@ -15,4 +15,4 @@ Include what you found, how to reproduce it, and what an attacker could do with 
 
 ## Scope
 
-How TaskBridge protects your data, and what it does not protect against, is described in [docs/security.md](docs/security.md).
+How Task String protects your data, and what it does not protect against, is described in [docs/security.md](docs/security.md).

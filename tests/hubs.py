@@ -185,6 +185,8 @@ def main():
                       {"ntfyUrl": "ftp://x"}, {"ntfyUrl": "http://a b"}, {"ntfyUrl": ""}, {"remindTimedTasks": False, "syncKey": "X", "httpPort": 1}, {"appWindow": False}, {}):
                 ask("POST", "/api/config", c)
             ask("POST", "/api/test-brief", {})
+            ask("POST", "/api/update", {}, headers={"Host": "192.168.1.5"})
+            same(*[json.loads(h.ask("POST", "/api/update", {})[2])["state"] for h in two], "a copy that cannot replace itself does not look")
             # the board
             look = {"name": "Night" * 20, "colors": ["#0a0b0c", "111111", "222222", "333333", "444444", "abcdef"], "kit": {"corner": 99, "font": "Serif", "bad key": "x", "n": 5, "card": "two words"}}
             for b in ({"look": look}, {"look": dict(look, colors=look["colors"][:5])}, {"look": dict(look, colors=["red"] * 6)}, {"look": None}, {"wish": "Peony"}, {"wish": ""}, {"wish": "x" * 41}, {}):

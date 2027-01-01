@@ -1672,7 +1672,7 @@ def print_banner():
     say("  Pairing code:      %s  (only needed to connect by hand)" % info["key"])
     say("  Data folder:       %s" % DATA_DIR)
     say("  -------------------------------------------------------------")
-    say("  Android phone: open the TaskBridge app on the same Wi-Fi. It finds this PC by itself.")
+    say("  Android phone: open the Task String app on the same Wi-Fi. It finds this PC by itself.")
     say("  iPhone: open the app on this PC -> Settings -> Connect a phone -> scan the QR code.")
     say("  Keep this running (the installer can start it automatically at sign-in).")
     say("")
