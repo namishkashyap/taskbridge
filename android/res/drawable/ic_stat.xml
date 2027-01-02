@@ -2,9 +2,5 @@
 <!-- The mark of the app, drawn by scripts/build/build_brand.py. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp"
     android:viewportWidth="400" android:viewportHeight="400">
-    <group android:translateX="-56.0" android:translateY="-56.0">
-        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="40" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M164,124H348a64,64 0,0 1,64,64V352a64,64 0,0 1,-64,64H164a64,64 0,0 1,-64,-64V188a64,64 0,0 1,64,-64Z" />
-        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="40" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M176,92V152M336,92V152" />
-        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="40" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M184 280L238 334L330 236" />
-    </group>
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="42.9" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M44 140.7C106.4 148.5 168.8 195.3 215.6 257.7C254.6 312.3 223.4 359.1 172.7 351.3C118.1 343.5 106.4 288.9 149.3 249.9C215.6 195.3 278 125.1 356 47.1" />
 </vector>

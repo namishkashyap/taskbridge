@@ -13,7 +13,7 @@ Task String updates itself, listens with its own voice AI, and has a new logo an
 - `main` makes stable versions and `dev` makes betas. GitHub tests every push; one command on the PC builds and releases it (`scripts/build/release.py`).
 
 ### Changed
-- **A new logo:** a calendar page with its day ticked off, on every device, in the same colours as before. Everything you see now says Task String.
+- **A new logo:** one string that ties itself into a tick, on every device, in the same red as before. Everything you see now says Task String.
 - **Settings** is a short list now, with a page for each part: an icon, a few words and the switch beside them. A task, your devices and the voice sheet look the same way.
 - **The voice AI inside the Android app is the normal choice.** With *Automatic*, a phone in a language the AI does not know listens in English and no longer goes to Google's voice typing. Hindi, Punjabi and others still use the phone's voice typing when you choose them. The sheet says which one is listening.
 - An update no longer brings back a desktop shortcut, or opening at sign-in or unlock, that you had removed.
