@@ -59,8 +59,8 @@ The files are not signed with a paid Microsoft or Apple certificate, so the syst
 
 <table>
   <tr>
-    <td width="25%"><img src="docs/images/app-today.png" alt="Today: what is in progress, overdue and due"></td>
-    <td width="25%"><img src="docs/images/app-calendar.png" alt="Calendar: dots show how full each day is"></td>
+    <td width="25%"><img src="docs/images/app-today.png" alt="Today: the day on one string, with its free time"></td>
+    <td width="25%"><img src="docs/images/app-calendar.png" alt="Calendar: a taller wave is a busier day"></td>
     <td width="25%"><img src="docs/images/app-night.png" alt="The same list in a dark theme"></td>
     <td width="25%"><img src="docs/images/app-settings.png" alt="Settings"></td>
   </tr>
@@ -83,7 +83,8 @@ The files are not signed with a paid Microsoft or Apple certificate, so the syst
 - **Repeating tasks.** *"Gym every Monday"*, *"pay rent on the 5th of every month"*.
 - **Android extras.** Home-screen widget, morning brief, reminders with *Done* and *In 10 minutes*, sharing into the app.
 - **Your devices talk.** Send a text or a link from the phone to the computer, or back.
-- **Five designs and more than 70 themes,** and your own colours.
+- **Free time.** Your day is one string that shows how much of it is free, and finds a time for a task that has none.
+- **Six designs and more than 70 themes,** and your own colours.
 - **Updates by themselves,** stable or beta.
 
 ## How it works

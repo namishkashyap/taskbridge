@@ -172,6 +172,9 @@ def main():
             s(task("c", 5, due="24.12.2026", time="9:30", repeat="0d", priority=1, status="x", startedAt=True, doneAt="5", createdAt=0, deleted="yes", device=5, extra=1))
             for r in ("w0123456", "99d", "100d", "1m31", "1m32", "2y", "1m0", "w7", "w", "1w2"):
                 s(task("r" + r, 7, repeat=r, due="2026-01-01\n"))
+            for m in (1, 90, 1440, 1441, 0, -5, 7.9, "30", True, None):
+                s(task("m%s" % m, 7, mins=m))
+            s(task("k", 5, mins=45)); s(task("k", 6)); s(task("k", 7, mins=None))      # one that leaves it out does not take it away
             s("x", None, 5, [], {"id": ""}, {"id": "x" * 65, "updatedAt": 1}, {"id": "n"}, {"id": "n", "updatedAt": "1"}, {"id": "n", "updatedAt": 1e15}, {"id": "n", "updatedAt": True})
             s(task("a", 2000, deleted=True), deviceId="ph1", deviceName="  My\tphone  ")
             s(task("p1", 5, device="ph1"), task("p2", 5, device="else"), task("p3", 5, by="ph7"), task("p4", 5, by=5), deviceId="ph1", deviceName="Phone")

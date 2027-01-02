@@ -34,6 +34,8 @@ public sealed class Look
     public string Theme => Get("theme", "system");
     /// <summary>windows, string or wall</summary>
     public string Accent => Get("accent", "windows");
+    /// <summary>From when to when the day goes, for the free time.</summary>
+    public (int From, int To) Day => Free.Day(Get("day", ""));
     /// <summary>x,y,width,height</summary>
     public string Place { get => Get("place", ""); set { if (value != Place) Set("place", value); } }
 

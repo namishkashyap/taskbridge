@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace TaskString.Core;
 
-public sealed record Parsed(string Title, string? Due, string? Time, string Priority, string Status, string? Repeat);
+public sealed record Parsed(string Title, string? Due, string? Time, string Priority, string Status, string? Repeat, int? Mins = null);
 
 /// <summary>
 /// Turns what you type into a task, and dates into words. The same rules as web/parser.js, which explains them;
@@ -170,6 +170,18 @@ public static class Words
         if (Take(@"\b(?:urgent(?:ly)?|asap|a\.s\.a\.p\.?|high priority|top priority|important)\b")) priority = "high";
         if (Take(@"!{2,}|(?:^|\s)!(?=\s)")) priority = "high";
 
+        // How long it takes: "for 2 hours", "for half an hour". Only before a day, a time or the end: "for 2 hour exam" stays.
+        int? mins = null;
+        Take(@"\b(?:for|takes|taking)\s+(?:about\s+)?(?:(half an hour)|(\d{1,2}(?:[.,]5)?|" + NumWords + @"|an?)\s*(?:hours?|hrs?|h)\b(?:\s*(?:and\s+)?(?:(a half)|(\d{1,2})\s*(?:minutes?|mins?|m))\b)?|(\d{1,3}|" + NumWords + @")\s*(?:minutes?|mins?|m))\b"
+            + @"(?=\s*[.,;!?]*\s*$|\s*,|\s+(?:\d|(?:at|on|by|from|before|after|around|in|today|tonight|tomorrow|tmrw|tmr|this|next|every|each|daily|weekly|monthly|starting|" + string.Join("|", Weekdays) + @")\b))", m =>
+        {
+            double Hours(string s) => s.ToLowerInvariant() is "a" or "an" ? 1 : char.IsDigit(s[0]) ? double.Parse(s.Replace(',', '.'), CultureInfo.InvariantCulture) : Num(s);
+            var n = m.Groups[1].Success ? 30 : m.Groups[2].Success ? (int)(Hours(m.Groups[2].Value) * 60) + (m.Groups[3].Success ? 30 : m.Groups[4].Success ? Num(m.Groups[4].Value) : 0) : Num(m.Groups[5].Value);
+            if (n is < 1 or > 1440) return false;
+            mins = n;
+            return true;
+        });
+
         // ---- repeats. An end ("every day until Friday") is not something a task can have, so those words stay in the title.
         if (!R(@"\b(?:until|till)\b").IsMatch(text))
         {
@@ -300,7 +312,7 @@ public static class Words
             title = R(@"^[\s,.;:\-]+|[\s,.;:\-]+$").Replace(title, "");
         }
         if (title.Length == 0) title = original;
-        return new Parsed(Cap(title), due, time, priority, status, repeat);
+        return new Parsed(Cap(title), due, time, priority, status, repeat, mins);
     }
 
     // ---- dates in words, the way this computer writes them ----

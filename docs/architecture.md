@@ -48,6 +48,7 @@ One task:
   "time": "11:00",
   "priority": "normal",
   "repeat": null,
+  "mins": null,
   "status": "todo",
   "startedAt": null,
   "doneAt": null,
@@ -66,6 +67,7 @@ One task:
 | `priority` | `normal` or `high` |
 | `status` | `todo`, `doing` (in progress) or `done` |
 | `repeat` | `null`, or the rule: `2d` every 2 days, `1w` weekly, `w135` on Mon, Wed and Fri (0 is Sunday), `1m31` monthly on the 31st or the last day, `1y29` yearly. The device that finishes the task adds the next one, with the id `<first id>~<YYYYMMDD>`, so two devices make the same task. `tests/repeat.json` holds the shared test cases. |
+| `mins` | How long it takes, 1 to 1440 minutes, or `null`. A change that leaves the field out (an app from before 1.10) keeps what the hub has. Free time is never stored: each device works it out from the tasks and its own hours of the day, in `web/free.js` and `desktop/Core/Free.cs`, held to the same cases in `tests/free.json`. |
 | `startedAt`, `doneAt` | Epoch milliseconds, set when started / finished |
 | `updatedAt` | Epoch milliseconds of the last change, in hub-adjusted time. Drives conflict resolution. |
 | `deleted` | Tombstone: deleted tasks are kept with `deleted: true` so the deletion syncs everywhere |

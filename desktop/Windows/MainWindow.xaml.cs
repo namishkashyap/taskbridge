@@ -100,7 +100,7 @@ public sealed partial class MainWindow : Window
 
     void Go(string tag)
     {
-        view = tag;
+        view = tag; slot = null;
         if (tag != "find" && Find.Text != "") Find.Text = "";
         Page.Content = tag switch
         {
@@ -137,7 +137,9 @@ public sealed partial class MainWindow : Window
 
     // ---------------------------------------------------------------- writing a task
     string? Day => view == "calendar" ? calendar?.Picked : null;
-    Parsed Read() => Edits.On(Words.Parse(Entry.Text.Trim(), DateTime.Now), Day, Entry.Text.Trim());
+    string? slot;       // a free time that was picked for the next task
+    Parsed Read() => Edits.At(Edits.On(Words.Parse(Entry.Text.Trim(), DateTime.Now), Day, Entry.Text.Trim()), slot);
+    public void PutAt(string time) { slot = time; Hint(); Entry.Focus(FocusState.Programmatic); }
 
     void OnNew(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs e)
     {
@@ -152,7 +154,7 @@ public sealed partial class MainWindow : Window
     /// <summary>Says what the words will become, before the task is added.</summary>
     public void Hint()
     {
-        Entry.PlaceholderText = Day is { } d && d != today ? $"Add a task for {Words.LongDay(d)}" : "Add a task, for example: Call the bank tomorrow at 11";
+        Entry.PlaceholderText = slot != null ? $"Add a task for {Words.TimeText(slot)}" : Day is { } d && d != today ? $"Add a task for {Words.LongDay(d)}" : "Add a task, for example: Call the bank tomorrow at 11";
         Hints.Children.Clear();
         if (Entry.Text.Trim() != "")
         {
@@ -165,6 +167,7 @@ public sealed partial class MainWindow : Window
                 Hints.Children.Add(s);
             }
             if (p.Due != null) Put("\uE787", Words.When(p.Due, p.Time));
+            if (p.Mins is { } long_) Put("\uE916", Free.SpanText(long_));
             if (p.Repeat != null) Put("\uE8EE", Words.RepeatText(p.Repeat, p.Due));
             if (p.Priority == "high") Put("\uE7C1", "High priority");
             if (p.Status == "doing") Put("\uE768", "Starts now");
@@ -176,7 +179,8 @@ public sealed partial class MainWindow : Window
         Entry.Focus(FocusState.Programmatic);
         if (Entry.Text.Trim() == "") return;
         var t = engine.Add(Read());
-        Entry.Text = "";
+        slot = null;
+        Entry.Text = ""; Hint();
         if (view is "done" or "find") Open("today");
         Added(t);
     }

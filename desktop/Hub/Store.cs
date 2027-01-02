@@ -86,7 +86,7 @@ sealed partial class Store
         return new JsonObject
         {
             ["id"] = id, ["title"] = Short(t["title"], 500), ["notes"] = Short(t["notes"], 5000), ["due"] = Form("due", DateForm()), ["time"] = Form("time", TimeForm()),
-            ["repeat"] = Form("repeat", RepeatForm()), ["priority"] = t["priority"].Str() == "high" ? "high" : "normal",
+            ["repeat"] = Form("repeat", RepeatForm()), ["mins"] = Num(t["mins"]) is > 0 and <= 1440 and var m ? m : null, ["priority"] = t["priority"].Str() == "high" ? "high" : "normal",
             ["status"] = t["status"].Str() is "todo" or "doing" or "done" ? t["status"].Str() : "todo", ["startedAt"] = Num(t["startedAt"]), ["doneAt"] = Num(t["doneAt"]),
             ["createdAt"] = Num(t["createdAt"]) is > 0 and var c ? c : at, ["updatedAt"] = at, ["deleted"] = t["deleted"].Yes(), ["device"] = Short(t["device"], 64),
             ["by"] = t["by"].Str()?.Cut(64),     // who added it; null: not said, see Sync
@@ -121,6 +121,7 @@ sealed partial class Store
                 asked.Add(id);
                 if (tasks.TryGetValue(id, out var cur) && !Newer(t, cur)) continue;
                 t["by"] = AddedBy(t, cur, did, asId);
+                if (cur != null && !raw!.AsObject().ContainsKey("mins")) t["mins"] = cur["mins"]?.DeepClone();     // an app from before 1.10 leaves it out
                 t["_seq"] = ++Seq;
                 tasks[id] = t;
                 changed = true;

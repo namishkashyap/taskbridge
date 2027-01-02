@@ -99,6 +99,7 @@
     if (text.length <= 90 || parts.length < 2) return Object.assign(parse(text, when), { notes: '' });
     const first = parse(parts[0], when), rest = parts.slice(1).join(' '), all = parse(rest, when);
     if (!first.due) { first.due = all.due; first.time = all.time; first.repeat = all.repeat; }
+    if (!first.mins) first.mins = all.mins;
     if (all.priority === 'high') first.priority = 'high';
     return Object.assign(first, { notes: rest });
   }
@@ -110,7 +111,7 @@
   /** Something shared from another app, as a task. A page keeps its own name; in a message, days and times count. */
   function fromShare(said, isPage, parse, when) {
     const text = said.trim(), rest = words(text), links = text.match(LINK) || [];
-    const none = { due: null, time: null, repeat: null, priority: 'normal', status: 'todo' };
+    const none = { due: null, time: null, repeat: null, mins: null, priority: 'normal', status: 'todo' };
     let t;
     if (!rest) {
       let host = 'this link';

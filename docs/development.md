@@ -40,6 +40,7 @@ hub/nearby.py                 finding phones (UDP) and pairing by pressing Conne
 hub/winui.py                  Windows: icon near the clock, notifications, firewall check and rule
 web/
   index.html, style.css       app shell and styles
+  free.js                     free time, where a task fits, and the waves
   look.js                     designs, themes and the colours made from them
   app.js                      state, rendering, sync engine, voice input, settings
   voice.js                    voice notes in the Android app: microphone, when to stop, text to task
@@ -83,6 +84,7 @@ scripts/
   build/build_release.py      builds the download zips into dist/
 tests/
   parser.test.js              parser cases (Node, no dependencies)
+  free.test.js                free time and where a task fits (Node, no dependencies)
   voice.test.js               spoken notes to tasks (Node, no dependencies)
   look.test.js                every theme can be read (Node, no dependencies)
   page.test.js                designs, calendar and two devices in a real Chrome or Edge, against a real hub (Node 22+)

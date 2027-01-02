@@ -26,22 +26,24 @@ public sealed class TaskRow : Row
     public bool CanTick { get; init; }
     public string When { get; init; } = "";
     public string Repeat { get; init; } = "";
+    public string Takes { get; init; } = "";
     public string Doing { get; init; } = "";
     public string Finished { get; init; } = "";
     public bool Overdue { get; init; }
 
     public bool HasWhen => When != "" && !Overdue;
     public bool HasLate => When != "" && Overdue;
+    public bool HasTakes => Takes != "";
     public bool HasRepeat => Repeat != "";
     public bool HasDoing => Doing != "";
     public bool HasFinished => Finished != "";
     public bool HasHigh => Task.High && !Done;
     public bool HasNotes => Task.Notes != "";
-    public bool HasMeta => When + Repeat + Doing + Finished != "" || HasNotes || HasHigh;
+    public bool HasMeta => When + Takes + Repeat + Doing + Finished != "" || HasNotes || HasHigh;
     public bool CanStart => CanTick && Task.Status == "todo";
     public bool CanPause => Task.Doing;
     public double Ink => Done || !CanTick ? .72 : 1;
-    public string Spoken => string.Join(", ", new[] { Title, Doing, Overdue ? "Overdue, " + When : When, Repeat, Task.High ? "High priority" : "", Finished }.Where(x => x != ""));
+    public string Spoken => string.Join(", ", new[] { Title, Doing, Overdue ? "Overdue, " + When : When, Takes, Repeat, Task.High ? "High priority" : "", Finished }.Where(x => x != ""));
     public string TickName => (Done ? "Mark not done: " : "Mark done: ") + Title;
     public string StartName => "Start " + Title;
     public string PauseName => "Pause " + Title;
@@ -55,7 +57,7 @@ public sealed class TaskRow : Row
         var repeat = t.Done ? "" : Words.RepeatText(t.Repeat, t.Due);
         return new()
         {
-            Key = group + "/" + t.Id, Task = t, CanTick = !later, Overdue = late, When = when, Doing = doing, Finished = done, Repeat = repeat,
+            Key = group + "/" + t.Id, Task = t, CanTick = !later, Overdue = late, When = when, Doing = doing, Finished = done, Repeat = repeat, Takes = t.Mins is { } m && !t.Done ? Free.SpanText(m) : "",
             Seen = $"{t.UpdatedAt}{when}{doing}{done}{late}",
         };
     }

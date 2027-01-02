@@ -22,6 +22,10 @@ sealed class EditWindow : Window
         var time = new TimePicker { ClockIdentifier = CultureInfo.CurrentCulture.DateTimeFormat.ShortTimePattern.Contains('H') ? "24HourClock" : "12HourClock", SelectedTime = t.Time == null ? null : TimeSpan.ParseExact(t.Time, @"hh\:mm", CultureInfo.InvariantCulture) };
         var repeats = Edits.Repeats(t.Repeat);
         var repeat = new ComboBox { ItemsSource = repeats.Select(r => r.Label).ToList(), SelectedIndex = repeats.FindIndex(r => r.Value == Edits.Bare(t.Repeat)) };
+        var lengths = Edits.Lengths(t.Mins);
+        var takes = new ComboBox { ItemsSource = lengths.Select(l => l.Label).ToList(), SelectedIndex = lengths.FindIndex(l => l.Value == t.Mins) };
+        var places = new MenuFlyout();
+        var find = new Button { Content = "Find a time", VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center };
         var status = new ComboBox { ItemsSource = new[] { "To do", "In progress", "Done" }, SelectedIndex = t.Done ? 2 : t.Doing ? 1 : 0 };
         var high = new CheckBox { Content = "High priority", IsChecked = t.High };
 
@@ -31,6 +35,20 @@ sealed class EditWindow : Window
             foreach (var u in Edits.Links(notes.Text ?? "")) links.Children.Add(Ui.Button("Open " + Edits.Host(u), () => App.Visit(u), "link"));
             links.IsVisible = links.Children.Count > 0;
         }
+        find.Click += (_, _) =>
+        {
+            places.Items.Clear();
+            var (from, to) = Free.Day(App.Look["day"]);
+            var need = lengths[Math.Max(0, takes.SelectedIndex)].Value ?? Free.Usual;
+            foreach (var p in Free.PlacesFor(App.Engine.Active, need, DateTime.Now, from, to, t.Id))
+            {
+                var item = new MenuItem { Header = $"{Words.When(p.Day, Free.ToHm(p.Start))} to {Free.Clock(p.End)}. {p.Why}" };
+                item.Click += (_, _) => { date.SelectedDate = Words.Day(p.Day); time.SelectedTime = TimeSpan.FromMinutes(p.Start); };
+                places.Items.Add(item);
+            }
+            if (places.Items.Count == 0) places.Items.Add(new MenuItem { Header = $"No free {Free.SpanText(need)} in the next two weeks", IsEnabled = false });
+            places.ShowAt(find);
+        };
         void Save()
         {
             App.Engine.Change(t.Id, x =>
@@ -39,6 +57,7 @@ sealed class EditWindow : Window
                 x.Notes = (notes.Text ?? "").Trim().ReplaceLineEndings("\n");
                 x.Priority = high.IsChecked == true ? "high" : "normal";
                 Edits.Plan(x, date.SelectedDate is { } d ? Words.Ymd(d) : null, time.SelectedTime?.ToString(@"hh\:mm", CultureInfo.InvariantCulture), repeats[Math.Max(0, repeat.SelectedIndex)].Value);
+                x.Mins = lengths[Math.Max(0, takes.SelectedIndex)].Value;
                 App.Engine.Apply(x, status.SelectedIndex switch { 2 => "done", 1 => "doing", _ => "todo" });
             });
             Close();
@@ -62,6 +81,7 @@ sealed class EditWindow : Window
             {
                 Content = Ui.Column(16, Ui.Field("Task", title), Ui.Column(8, Ui.Field("Notes", notes), links),
                     Ui.Column(8, Ui.Columns("*,244", 12, Ui.Field("Date", date), Ui.Field("Time", time)), quick),
+                    Ui.Columns("*,*", 12, Ui.Field("Takes", takes), find),
                     Ui.Columns("*,*", 12, Ui.Field("Repeats", repeat), Ui.Field("Status", status)), high).At(24, 24, 24, 16),
             },
             Ui.Columns("*,Auto,Auto", 8, delete, cancel, save).At(16, 8, 24, 24));

@@ -20,6 +20,7 @@ sealed class TasksPage : UserControl
 {
     readonly TextBlock head = Ui.Text("", "title", TextWrapping.Wrap), brief = Ui.Text("", "soft", TextWrapping.Wrap), none = Ui.Text("", "soft", TextWrapping.Wrap);
     readonly TaskList list = new() { Padding = new(32, 0, 32, 24) };
+    readonly DayLine line = new() { Margin = new(32, 8, 32, 16) };
     readonly ContentControl noneIcon = new() { HorizontalAlignment = HorizontalAlignment.Center };
     readonly StackPanel empty;
     readonly Button aloud;
@@ -36,7 +37,7 @@ sealed class TasksPage : UserControl
         empty = Ui.Column(12, noneIcon, none);
         empty.HorizontalAlignment = HorizontalAlignment.Center; empty.VerticalAlignment = VerticalAlignment.Center; empty.MaxWidth = 360;
         noneIcon.Paint(ForegroundProperty, "Quiet");
-        Content = Ui.Rows("Auto,*", 0, Ui.Columns("*,Auto", 16, Ui.Column(4, head, brief), new Panel { Children = { aloud, by.Named("Group tasks") } }).At(32, 24, 32, 8), new Panel { Children = { list, empty } });
+        Content = Ui.Rows("Auto,Auto,*", 0, Ui.Columns("*,Auto", 16, Ui.Column(4, head, brief), new Panel { Children = { aloud, by.Named("Group tasks") } }).At(32, 24, 32, 8), line, new Panel { Children = { list, empty } });
     }
     public void Fill(IReadOnlyList<TaskItem> active, string view)
     {
@@ -52,7 +53,8 @@ sealed class TasksPage : UserControl
     void Put(List<Group> groups, string title, string about, string view, string icon, string nothing)
     {
         head.Text = title; brief.Text = about;
-        aloud.IsVisible = view == "today";
+        line.IsVisible = aloud.IsVisible = view == "today";
+        if (view == "today") line.Show(App.Engine.Active);
         by.IsVisible = view == "all" && App.Engine.Makers.Count > 1;
         by.SelectedIndex = App.Engine.ByDevice ? 1 : 0;
         list.Show(groups, view);
@@ -108,6 +110,13 @@ sealed class CalendarPage : UserControl
     {
         head.Text = month.ToString("MMMM yyyy");
         dayHead.Text = Picked == Words.Ymd(DateTime.Today) ? "Today" : Words.LongDay(Picked);
+        if (string.CompareOrdinal(Picked, Words.Ymd(DateTime.Today)) >= 0)
+        {
+            var (from, to) = Core.Free.Day(App.Look["day"]);
+            var plan = Core.Free.Plan(active, Picked, DateTime.Now, from, to);
+            var left = Core.Free.Total(Core.Free.Gaps(plan.Spans, plan.From, to));
+            dayHead.Text += left > 0 ? ", " + Core.Free.FreeText(left) : ", no free time";
+        }
         var groups = Lists.ForDay(active, Picked);
         list.Show(groups, Picked, true);
         free.IsVisible = groups.Count == 0;
@@ -266,7 +275,7 @@ sealed class SettingsPage : UserControl
     readonly ComboBox theme, accent, signIn;
     readonly ComboBoxItem wall = new() { Content = "Like my wall", Tag = "wall" };
     readonly ToggleSwitch login = Switch(), brief = Switch(), openAt = Switch(), remind = Switch();
-    readonly TimePicker briefTime = new() { ClockIdentifier = CultureInfo.CurrentCulture.DateTimeFormat.ShortTimePattern.Contains('H') ? "24HourClock" : "12HourClock" };
+    readonly TimePicker dayFrom, dayTo, briefTime = new() { ClockIdentifier = CultureInfo.CurrentCulture.DateTimeFormat.ShortTimePattern.Contains('H') ? "24HourClock" : "12HourClock" };
     readonly TextBox ntfy = new() { Width = 280, PlaceholderText = "https://ntfy.sh/your-secret-topic" };
     readonly TextBlock about = Ui.Text("", "quiet", TextWrapping.Wrap);
     readonly ComboBox channel = Box(("stable", "Stable"), ("beta", "Beta"));
@@ -300,6 +309,7 @@ sealed class SettingsPage : UserControl
     public SettingsPage()
     {
         theme = Box(("system", "Same as this Mac"), ("light", "Light"), ("dark", "Dark"));
+        dayFrom = new() { ClockIdentifier = briefTime.ClockIdentifier }; dayTo = new() { ClockIdentifier = briefTime.ClockIdentifier };
         accent = Box(("string", "String red"), ("system", "Mac colour"));
         accent.Items.Add(wall);
         signIn = Box(("daily", "Open once a day"), ("always", "Open every time"), ("never", "Do not open"));
@@ -325,6 +335,7 @@ sealed class SettingsPage : UserControl
                 {
                     Ui.Text("Settings", "title"),
                     Ui.Text("How it looks", "group"), Ui.Column(4, Line("Theme", "Light, dark, or the same as this Mac", theme), Line("Colour", "Used for buttons, ticks and the chosen day", accent)),
+                    Ui.Text("Free time", "group"), Ui.Column(4, Line("Your day begins at", "Free time is counted between these two", dayFrom), Line("Your day ends at", "A task with no length counts as 30 minutes", dayTo)),
                     Ui.Text("When it opens", "group"), Ui.Column(4, Line("Start with this Mac", "Task String waits in the menu bar, so your phone always finds it", login), open,
                         Line("The page in the browser", "It has the String designs and all 74 themes", Ui.Button("Open", () => App.Visit(new(App.Url))))),
                     Ui.Text("Morning brief and reminders", "group"), Ui.Column(4, first, briefAt, briefOpen, phone, remindRow),
@@ -338,6 +349,7 @@ sealed class SettingsPage : UserControl
         auto.IsCheckedChanged += (_, _) => { if (!filling) Updates(new() { ["auto"] = auto.IsChecked == true }); };
         theme.SelectionChanged += (_, _) => { if (!filling) App.Look["theme"] = Chosen(theme); };
         accent.SelectionChanged += (_, _) => { if (!filling) App.Look["accent"] = Chosen(accent); };
+        dayFrom.SelectedTimeChanged += (_, _) => Hours(); dayTo.SelectedTimeChanged += (_, _) => Hours();
         signIn.SelectionChanged += (_, _) => Keep("openOnSignIn", Chosen(signIn));
         login.IsCheckedChanged += (_, _) => { if (!filling) Login(login.IsChecked == true); };
         brief.IsCheckedChanged += (_, _) => Keep("digestEnabled", brief.IsChecked == true);
@@ -352,12 +364,20 @@ sealed class SettingsPage : UserControl
             Keep("ntfyUrl", url);
         };
     }
+    void Hours()
+    {
+        if (filling || dayFrom.SelectedTime is not { } a || dayTo.SelectedTime is not { } b) return;
+        if (b - a < TimeSpan.FromHours(1)) { App.Window.Say("The day has to be at least one hour long. The hours stay as they were."); return; }
+        App.Look["day"] = $"{(int)a.TotalMinutes},{(int)b.TotalMinutes}";
+    }
     static void Choose(ComboBox box, string tag) => box.SelectedItem = box.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string?)i.Tag == tag);
     static string Chosen(ComboBox box) => (box.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
 
     public async Task Load()
     {
         filling = true;
+        var (from, to) = Core.Free.Day(App.Look["day"]);
+        (dayFrom.SelectedTime, dayTo.SelectedTime) = (TimeSpan.FromMinutes(from), TimeSpan.FromMinutes(to));
         Choose(theme, App.Look.Theme);
         wall.IsEnabled = App.Engine.Board.Look != null || App.Look.Accent == "wall";
         wall.Content = App.Engine.Board.Look is { } l ? $"Like my wall ({l.Name})" : "Like my wall";

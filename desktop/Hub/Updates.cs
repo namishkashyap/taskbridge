@@ -69,7 +69,7 @@ public sealed partial class Updates : IDisposable
     static JsonObject Read(string path)
     {
         try { return JsonNode.Parse(File.ReadAllText(path)) as JsonObject ?? []; }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return []; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or ArgumentException) { return []; }     // an empty path: not in Applications
     }
     void Keep(string installing = "")
     {

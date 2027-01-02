@@ -28,6 +28,13 @@ public sealed partial class CalendarPage : UserControl
     {
         Head.Text = month.ToString("MMMM yyyy");
         DayHead.Text = Picked == Words.Ymd(DateTime.Today) ? "Today" : Words.LongDay(Picked);
+        if (string.CompareOrdinal(Picked, Words.Ymd(DateTime.Today)) >= 0)
+        {
+            var (from, to) = App.Look.Day;
+            var plan = Core.Free.Plan(active, Picked, DateTime.Now, from, to);
+            var left = Core.Free.Total(Core.Free.Gaps(plan.Spans, plan.From, to));
+            DayHead.Text += left > 0 ? ", " + Core.Free.FreeText(left) : ", no free time";
+        }
         var groups = Lists.ForDay(active, Picked);
         List.Show(groups, Picked, true);
         Free.Visibility = groups.Count == 0 ? Visibility.Visible : Visibility.Collapsed;

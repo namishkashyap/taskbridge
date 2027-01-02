@@ -82,7 +82,7 @@ public sealed class Engine : IDisposable
         var at = Now;
         return Save(new TaskItem
         {
-            Id = NewId(), Title = Cut(p.Title, 500), Notes = Cut(notes, 5000), Due = p.Due, Time = p.Time, Repeat = p.Repeat, Priority = p.Priority, Status = p.Status,
+            Id = NewId(), Title = Cut(p.Title, 500), Notes = Cut(notes, 5000), Due = p.Due, Time = p.Time, Repeat = p.Repeat, Mins = p.Mins, Priority = p.Priority, Status = p.Status,
             StartedAt = p.Status == "doing" ? at : null, CreatedAt = at,
         });
     }
@@ -148,7 +148,7 @@ public sealed class Engine : IDisposable
         if (old is { Deleted: false }) return;
         Put(new TaskItem
         {
-            Id = IdAt(due), Title = t.Title, Notes = t.Notes, Due = due, Time = t.Time, Priority = t.Priority, Repeat = t.Repeat,
+            Id = IdAt(due), Title = t.Title, Notes = t.Notes, Due = due, Time = t.Time, Priority = t.Priority, Repeat = t.Repeat, Mins = t.Mins,
             CreatedAt = t.UpdatedAt, UpdatedAt = Math.Max(t.UpdatedAt, old == null ? 0 : old.UpdatedAt + 1), Device = meta.DeviceId,
         });
     }

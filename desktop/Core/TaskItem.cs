@@ -12,6 +12,7 @@ public sealed class TaskItem
     public string? Due { get; set; }          // YYYY-MM-DD
     public string? Time { get; set; }         // HH:MM
     public string? Repeat { get; set; }
+    public int? Mins { get; set; }            // how long it takes
     public string Priority { get; set; } = "normal";
     public string Status { get; set; } = "todo";
     public long? StartedAt { get; set; }

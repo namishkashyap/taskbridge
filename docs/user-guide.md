@@ -31,11 +31,22 @@ Below it, your open tasks are grouped:
 
 The other tabs at the bottom:
 
-- **Calendar**: the month, with a dot for each task and an open dot where a repeating task comes again. Tap a day to see it; the next task you write goes there.
+- **Calendar**: the month. Each week has its string, and a taller wave is a busier day (the other designs show a dot for each task, and an open dot where a repeating task comes again). Tap a day to see it; the next task you write goes there.
 - **All**: everything open, grouped by day, plus *No date*.
 - **Done**: completed tasks, newest first.
 
 The loudspeaker reads the summary out loud (uses your phone's or PC's built-in voice).
+
+## Your day on one string
+
+In the design **One string**, Today is one line from morning to evening. Tasks hang on it at their time. The one in progress moves and says how long is left, and a finished one becomes a knot.
+
+- **Free time.** The line says how long each free part is, and the title how much is left today. Tap a free part and the next task you write goes there.
+- **No time yet.** Tasks without a time stand below. **Find a time** asks how long it takes and offers up to three free places in the next two weeks. A repeating task stays on its day.
+- **One task.** Tap a task to see it alone, with the time that is left, **Mark as done** and **Pause**. *Edit* is at the top.
+- **Hours of your day.** Free time is counted between 9:00 and 18:00. Change that in Settings → **Hours of your day**, for each device. A task with no length counts as 30 minutes.
+
+The Windows and Mac apps show the same line above Today. Press a free time there and the next task goes to it. *Takes* and *Find a time* are in the edit window.
 
 ## Designs and themes
 
@@ -79,6 +90,7 @@ In the Android app you can also say what to do at once: *What do I have today?* 
 | Submit tax form on 15th December | Submit tax form | 15 Dec | |
 | Gym every Monday at 7am | Gym | next Monday 07:00 | repeats every Monday |
 | Pay rent on the 5th of every month | Pay rent | the next 5th | repeats every month |
+| Edit the photos for 2 hours | Edit the photos | no date | takes 2 hours |
 | Buy groceries | Buy groceries | no date | goes to *Pending* |
 
 Understood words:
@@ -86,6 +98,7 @@ Understood words:
 - **Days:** today, tonight, tomorrow, day after tomorrow, Monday…Sunday, next Friday, this weekend, next week, in 3 days, in two weeks.
 - **Dates:** 15th December, Dec 15, 15/12 (day first), 2027-01-05. A date that has passed this year means next year.
 - **Times:** at 3, at 3:30 pm, 9am, 11 a.m., noon, midnight, by 5 p.m., in the morning (09:00) / afternoon (14:00) / evening (18:00), tonight (20:00). A bare 1–6 means PM.
+- **How long:** for 2 hours, for 30 minutes, for half an hour, for an hour and a half, at the end or before the day or time.
 - **Repeats:** every day, daily, every weekday, every Monday, every Tue and Sat, every 2 weeks, every month, on the 31st of every month, every year.
 - **Priority:** urgent, ASAP, important, high priority, top priority, `!!`.
 - **Status:** "starting now", "start now", "right now" → In progress, due today.
@@ -97,7 +110,7 @@ Understood words:
 |---|---|
 | Start working on a task | Tap **Start**. It moves to *In progress* and records the start time. **Pause** moves it back. |
 | Finish | Tap the circle on the left. Tap again to reopen. |
-| Edit title, notes, date, time, repeats, priority, status | Tap the task |
+| Edit title, notes, date, time, length, repeats, priority, status | Tap the task (in *One string*, then **Edit**) |
 | Open a link from the notes | Tap the task → **Open …** under the notes |
 | Delete | Tap the task → **Delete** (with Undo) |
 

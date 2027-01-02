@@ -27,6 +27,10 @@
                         <TextBlock Text="{x:Bind Doing}" Visibility="{x:Bind HasDoing}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
                         <TextBlock Text="{x:Bind When}" Visibility="{x:Bind HasWhen}" Style="{StaticResource Quiet}" />
                         <TextBlock Text="{x:Bind When}" Visibility="{x:Bind HasLate}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
+                        <StackPanel Orientation="Horizontal" Spacing="4" Visibility="{x:Bind HasTakes}">
+                            <FontIcon Glyph="&#xE916;" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <TextBlock Text="{x:Bind Takes}" Style="{StaticResource Quiet}" />
+                        </StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="4" Visibility="{x:Bind HasRepeat}">
                             <FontIcon Glyph="&#xE8EE;" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                             <TextBlock Text="{x:Bind Repeat}" Style="{StaticResource Quiet}" />

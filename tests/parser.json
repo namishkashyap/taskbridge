@@ -66,6 +66,16 @@
     ["Check every page of the brand book",{"title":"Check every page of the brand book","repeat":null}],
     ["Buy everyday shoes",{"title":"Buy everyday shoes","repeat":null}],
     ["Practise every day until Friday",{"due":"2026-12-11","repeat":null}],
-    ["Call the bank every 2 hours",{"repeat":null}]
+    ["Call the bank every 2 hours",{"repeat":null}],
+    ["Edit the photos for 2 hours",{"title":"Edit the photos","mins":120,"due":null}],
+    ["Gym tomorrow at 7am for an hour",{"title":"Gym","due":"2026-12-12","time":"07:00","mins":60}],
+    ["Read for 30 min every day",{"title":"Read","repeat":"1d","mins":30}],
+    ["Team call for half an hour at 3pm",{"title":"Team call","time":"15:00","mins":30}],
+    ["Draw the logo for 1 h 30 min on Monday",{"title":"Draw the logo","due":"2026-12-14","mins":90}],
+    ["Write the script for an hour and a half",{"title":"Write the script","mins":90}],
+    ["Design for 1.5 hours",{"title":"Design","mins":90}],
+    ["Study for 2 hour exam",{"title":"Study for 2 hour exam","mins":null}],
+    ["Go away for 2 days",{"title":"Go away for 2 days","mins":null}],
+    ["Buy milk",{"mins":null}]
   ]
 }

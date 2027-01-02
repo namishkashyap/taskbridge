@@ -28,7 +28,7 @@ using (var node = Process.Start(new ProcessStartInfo("node", ["desktop/Tests/pee
     foreach (var w in said.GetProperty("words").EnumerateArray())
     {
         var g = w.GetProperty("got");
-        var want = new Parsed(S(g.GetProperty("title"))!, S(g.GetProperty("due")), S(g.GetProperty("time")), S(g.GetProperty("priority"))!, S(g.GetProperty("status"))!, S(g.GetProperty("repeat")));
+        var want = new Parsed(S(g.GetProperty("title"))!, S(g.GetProperty("due")), S(g.GetProperty("time")), S(g.GetProperty("priority"))!, S(g.GetProperty("status"))!, S(g.GetProperty("repeat")), g.GetProperty("mins") is { ValueKind: JsonValueKind.Number } long_ ? long_.GetInt32() : null);
         var at = DateTime.ParseExact(S(w.GetProperty("now"))!, "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
         Is(Words.Parse(S(w.GetProperty("input"))!, at, w.GetProperty("us").GetBoolean()), want, $"“{w.GetProperty("input")}” on {w.GetProperty("now")}");
     }
@@ -44,6 +44,28 @@ using (var node = Process.Start(new ProcessStartInfo("node", ["desktop/Tests/pee
 }
 foreach (var c in JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "tests", "repeat.json"))).RootElement.GetProperty("cases").EnumerateArray())
     Is(Words.RepeatAfter(S(c[0]), S(c[1]), S(c[2])!), S(c[3]), "repeat " + c);
+var day = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "tests", "free.json"))).RootElement;
+static List<Free.Span> Parts(JsonElement l) => [.. l.EnumerateArray().Select(x => new Free.Span(x[0].GetInt32(), x[1].GetInt32(), x.GetArrayLength() > 2 ? x[2].GetString()! : ""))];
+foreach (var c in day.GetProperty("gaps").EnumerateArray()) Is(string.Join(";", Free.Gaps(Parts(c[0]), c[1].GetInt32(), c[2].GetInt32())), string.Join(";", Parts(c[3])), "free " + c);
+foreach (var c in day.GetProperty("places").EnumerateArray())
+    Is(string.Join(";", Free.Places(c[0].GetInt32(), c[1].EnumerateArray().Select(d => new Free.DayPlan(d[0].GetString()!, Parts(d[1]), d[2].GetInt32(), d[3].GetInt32()))).Select(p => $"{p.Day} {p.Start} {p.End} {p.Why}")),
+        string.Join(";", c[2].EnumerateArray().Select(p => $"{p[0]} {p[1]} {p[2]} {p[3]}")), "a place for " + c[0]);
+foreach (var c in day.GetProperty("text").EnumerateArray()) Is(Free.SpanText(c[0].GetInt32()), c[1].GetString(), "length in words");
+{
+    // Today's line: what is planned, what is in progress, what is free, and where a task goes
+    var at = new DateTime(2026, 12, 14, 12, 2, 0);
+    TaskItem[] some = [new() { Id = "a", Title = "Lunch", Due = "2026-12-14", Time = "13:00", Mins = 60 }, new() { Id = "b", Title = "Photos", Status = "doing", Mins = 30, StartedAt = new DateTimeOffset(at.AddMinutes(-20)).ToUnixTimeMilliseconds() },
+        new() { Id = "c", Title = "Old", Due = "2026-12-14", Time = "15:00", Status = "done" }, new() { Id = "d", Title = "Gym", Due = "2026-12-14", Time = "07:00" }, new() { Id = "e", Title = "Draw", Due = "2026-12-14", Mins = 120 }];
+    var l = Free.Today(some, at, 540, 1080);
+    Is(string.Join(";", l.Left.Select(g => $"{g.Start}-{g.End}")), "735-780;840-1080", "today's free time");
+    Is(l.A, 390, "the line begins before the first task");
+    Is(l.Said.StartsWith("4 h 45 min free until "), true, "said: " + l.Said);
+    Is(string.Join(";", Free.PlacesFor(some, 120, at, 540, 1080, "e").Select(p => $"{p.Day} {p.Start}")), "2026-12-14 840;2026-12-15 540;2026-12-16 540", "three places");
+    Is(Free.Hour(480).Length <= 5, true, "a short hour: " + Free.Hour(480));
+    Is(Free.Day("600,1200"), (600, 1200), "hours kept"); Is(Free.Day("x"), (540, 1080), "hours usual"); Is(Free.Day("600,610"), (540, 1080), "hours too short");
+    Is(Edits.At(Words.Parse("Buy milk", at), "14:00").Time, "14:00", "a free time goes with the task"); Is(Edits.At(Words.Parse("Buy milk at 5pm", at), "14:00").Time, "17:00", "unless it names one");
+    Is(Edits.Lengths(50).Count(x => x.Value == 50), 1, "an unusual length can be chosen");
+}
 Is(Words.Hm(new(2026, 12, 14, 18, 30, 0)), "18:30", "a time for the file");
 Is(Words.TimeText("18:30").Replace(" ", " ").ToLower(), "06.30 pm", "a time to read");
 Is(Words.RepeatText("w135"), "Every Mon, Wed and Fri", "repeat in words");
@@ -55,9 +77,9 @@ await UpdatesTest.Run(Is);
 // ---- two apps and a hub ----
 var dir = Path.Combine(Path.GetTempPath(), "task-string-test-" + Guid.NewGuid().ToString("N")[..8]);
 Directory.CreateDirectory(dir);
-var ports = Free(2);     // so that two runs at the same time do not meet
+var ports = Ports(2);     // so that two runs at the same time do not meet
 File.WriteAllText(Path.Combine(dir, "config.json"), $$"""{"httpPort":{{ports[0]}},"httpsPort":{{ports[1]}},"discoveryPort":0,"digestEnabled":false}""");
-static int[] Free(int n)
+static int[] Ports(int n)
 {
     var on = Enumerable.Range(0, n).Select(_ => new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0)).ToList();
     on.ForEach(l => l.Start());

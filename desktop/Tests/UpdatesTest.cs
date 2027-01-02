@@ -54,6 +54,7 @@ static class UpdatesTest
         }
         void Put(string at, JsonObject l) => files[at] = Encoding.UTF8.GetBytes(l.ToJsonString());
         using (var off = new Updates(Path.Combine(dir, "none.json"), dir, "1.9.0", "mac-arm64")) Is(off.Ask(new() { ["do"] = "check" })["state"]!.ToString(), "off", "without release.json it never looks");
+        using (var none = new Updates("", dir, "1.9.0", "mac-arm64")) Is(none.Ask(new() { ["do"] = "check" })["state"]!.ToString(), "off", "from the disk image there is no release.json, and the app still opens");
         using (var u = Make())
         {
             u.Ask(new() { ["auto"] = false });

@@ -10,9 +10,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const PHONE = [375, 760, 1.2], BIG = [375, 760, 2];
 const now = Date.now();
+const at = (h) => String(Math.min(23, new Date().getHours() + h)).padStart(2, '0');      // best taken between 9 and 17
 const TASKS = [
-  ['Edit the product photos', { due: day(0), status: 'doing', startedAt: now - 72e5 }], ['Send the invoice to Meera', { due: day(-2), priority: 'high' }],
-  ['Call the bank about the new card', { due: day(0), time: '23:30' }], ['Write the script for Thursday', { due: day(0) }], ['Water the plants', { due: day(0), repeat: '2d' }],
+  ['Edit the product photos', { due: day(0), status: 'doing', startedAt: now - 35 * 6e4, mins: 60 }], ['Send the invoice to Meera', { due: day(-2), priority: 'high' }],
+  ['Call the bank about the new card', { due: day(0), time: at(4) + ':30', mins: 15 }], ['Coffee with Arjun', { due: day(0), time: at(2) + ':00', mins: 60 }], ['Write the script for Thursday', { due: day(0), mins: 120 }], ['Water the plants', { due: day(0), repeat: '2d' }],
   ['Gym', { due: day(1), time: '07:00', repeat: '1w' }], ['Portfolio review with Arjun', { due: day(2), time: '16:00' }], ['Pay the rent', { due: day(3), priority: 'high', repeat: '1m' }],
   ['Train to Pune', { due: day(5), time: '09:10' }], ['Ideas for the new logo', {}], ['Back up the photos', { due: day(8) }], ['Dentist', { due: day(11), time: '11:30' }], ['Buy milk', { due: day(0), status: 'done', doneAt: now }]];
 
@@ -42,14 +43,15 @@ const TASKS = [
   };
   await call('Runtime.enable'); await call('Page.enable'); await size(PHONE);
   await call('Page.navigate', { url: `http://127.0.0.1:${PORT}/` });
-  for (let i = 0; i < 100 && !(await js('document.querySelectorAll(".task").length > 4')); i++) await wait(100);
-  for (const [name, design, theme] of [['string', 'string', 'Thread'], ['boxes', 'boxes', 'Thread'], ['day', 'day', 'Thread'], ['list', 'list', 'Thread'], ['classic', 'classic', 'Thread'], ['night', 'string', 'Night thread'],
+  await js("localStorage.setItem('tb.meta', JSON.stringify({ dayTo: 1260 })); 1"); await call('Page.reload'); await wait(400);
+  for (let i = 0; i < 100 && !(await js('document.querySelectorAll("[data-id]").length > 4')); i++) await wait(100);
+  for (const [name, design, theme] of [['one', 'one', 'Thread'], ['string', 'string', 'Thread'], ['boxes', 'boxes', 'Thread'], ['day', 'day', 'Thread'], ['list', 'list', 'Thread'], ['classic', 'classic', 'Thread'], ['night', 'string', 'Night thread'],
     ['terminal', 'string', 'Terminal'], ['kite', 'string', 'Kite'], ['peony', 'string', 'Peony'], ['blueprint', 'string', 'Blueprint']]) { await look(design, theme); await shot(`brand/images/${name}.jpg`); }
   await look('string', 'Thread'); await js("document.getElementById('look-btn').click(); document.querySelector('#l-part [data-v=theme]').click(); 1"); await shot('brand/images/themes.jpg'); await js("document.getElementById('l-close').click(); 1");
   await size(BIG);
-  await look('string', 'Thread'); await shot('docs/images/app-today.png');
-  await look('string', 'Night thread'); await shot('docs/images/app-night.png');
-  await look('string', 'Thread', 'month'); await shot('docs/images/app-calendar.png');
+  await look('one', 'Thread'); await shot('docs/images/app-today.png');
+  await look('one', 'Night thread'); await shot('docs/images/app-night.png');
+  await look('one', 'Thread', 'month'); await shot('docs/images/app-calendar.png');
   await js("document.getElementById('settings-btn').click(); 1"); await shot('docs/images/app-settings.png');
   await js("document.querySelector('dialog[open]').close(); 1");
   // The banner takes docs/images/app-windows.png too: the Windows app with the same tasks, photographed by hand.

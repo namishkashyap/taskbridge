@@ -126,6 +126,15 @@
     if (take(/\b(?:urgent(?:ly)?|asap|a\.s\.a\.p\.?|high priority|top priority|important)\b/i)) priority = 'high';
     if (take(/!{2,}|(?:^|\s)!(?=\s)/)) priority = 'high';
 
+    // How long it takes: "for 2 hours", "for half an hour". Only before a day, a time or the end: "for 2 hour exam" stays.
+    var mins = null;
+    take(new RegExp('\\b(?:for|takes|taking)\\s+(?:about\\s+)?(?:(half an hour)|(\\d{1,2}(?:[.,]5)?|' + NUM_WORDS + '|an?)\\s*(?:hours?|hrs?|h)\\b(?:\\s*(?:and\\s+)?(?:(a half)|(\\d{1,2})\\s*(?:minutes?|mins?|m))\\b)?|(\\d{1,3}|' + NUM_WORDS + ')\\s*(?:minutes?|mins?|m))\\b'
+      + '(?=\\s*[.,;!?]*\\s*$|\\s*,|\\s+(?:\\d|(?:at|on|by|from|before|after|around|in|today|tonight|tomorrow|tmrw|tmr|this|next|every|each|daily|weekly|monthly|starting|' + WEEKDAYS.join('|') + ')\\b))', 'i'), function (m) {
+      var n = m[1] ? 30 : m[2] ? (/^an?$/i.test(m[2]) ? 1 : /^\d/.test(m[2]) ? parseFloat(m[2].replace(',', '.')) : toNum(m[2])) * 60 + (m[3] ? 30 : +(m[4] || 0)) : toNum(m[5]);
+      if (!(n >= 1 && n <= 1440)) return false;
+      mins = n;
+    });
+
     // ---- repeats: "every Monday and Thursday", "every 2 weeks", "daily", "on the 5th of every month" ----
     // An end ("every day until Friday") is not something a task can have, so those words stay in the title.
     if (!/\b(?:until|till)\b/i.test(text)) {
@@ -285,7 +294,7 @@
     if (!title) title = original;
     title = title.charAt(0).toUpperCase() + title.slice(1);
 
-    return { title: title, due: due, time: time, priority: priority, status: status, repeat: repeat };
+    return { title: title, due: due, time: time, priority: priority, status: status, repeat: repeat, mins: mins };
   }
 
   // ---- display helpers shared with the app ----

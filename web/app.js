@@ -61,7 +61,7 @@
     if (shape === 'Code') return `<span class="tick-code">${status === 'done' ? '[x]' : status === 'doing' ? '[~]' : '[ ]'}</span>`;
     return `<svg class="tick" viewBox="0 0 24 24" aria-hidden="true">${RING[shape] || RING.Square}<circle class="half" cx="12" cy="12" r="4"/><path class="yes" d="M7.800 12.300l3 3 5.400-6"/></svg>`;
   }
-  const L = window.Looks;
+  const L = window.Looks, F = window.FreeTime;
   const shape = () => document.documentElement.dataset.tick || 'Round';
   const design = () => L.chosen.design;
 
@@ -174,13 +174,13 @@
     if (!due) return;
     const old = has(due);
     if (old && !old.deleted) return;
-    put({ id: t.id.split('~')[0] + '~' + due.replace(/-/g, ''), title: t.title, notes: t.notes || '', due, time: t.time, priority: t.priority, repeat: t.repeat,
+    put({ id: t.id.split('~')[0] + '~' + due.replace(/-/g, ''), title: t.title, notes: t.notes || '', due, time: t.time, priority: t.priority, repeat: t.repeat, mins: t.mins || null,
       status: 'todo', startedAt: null, doneAt: null, createdAt: ts, updatedAt: Math.max(ts, old ? old.updatedAt + 1 : 0), deleted: false, device: meta.deviceId });
   }
 
   function createTask(fields) {
     const t = Object.assign({
-      id: randomId(), title: '', notes: '', due: null, time: null, repeat: null, priority: 'normal', status: 'todo',
+      id: randomId(), title: '', notes: '', due: null, time: null, repeat: null, mins: null, priority: 'normal', status: 'todo',
       startedAt: null, doneAt: null, createdAt: Math.round(now()), updatedAt: 0, deleted: false,
     }, fields);
     if (t.status === 'doing') t.startedAt = t.createdAt;
@@ -279,6 +279,7 @@
     if (when) chips.push(`<span class="chip${overdue ? ' overdue' : ''}${t.due === td && t.status !== 'done' ? ' today' : ''}">${esc(when)}</span>`);
     if (t.repeat && t.status !== 'done') chips.push(`<span class="chip">${esc(P.repeatText(t.repeat, t.due))}</span>`);
     if (t.priority === 'high') chips.push('<span class="chip high">High priority</span>');
+    if (t.mins && t.status !== 'done') chips.push(`<span class="chip">${F.spanText(t.mins)}</span>`);
     if (t.notes) chips.push('<span class="chip">Notes</span>');
     if (t.status === 'done' && t.doneAt) chips.push(`<span class="chip">Done ${esc(sinceText(t.doneAt))}</span>`);
     let action = '';
@@ -287,7 +288,7 @@
     const done = t.status === 'done';
     return `<li class="task on-card s-${t.status}${t.priority === 'high' ? ' is-high' : ''}${overdue ? ' is-overdue' : ''}${later ? ' later' : ''}" data-id="${esc(t.id)}"><span class="cord" aria-hidden="true"></span>
       <button class="check" data-act="toggle" type="button" role="checkbox" aria-checked="${done}" aria-label="${done ? 'Mark not done' : 'Mark done'}: ${esc(t.title)}"${later ? ' disabled' : ''}>${tick(shape(), t.status)}</button>
-      <div class="slab"><button class="body" data-act="edit" type="button"><span class="title">${esc(t.title)}</span>${chips.length ? `<span class="meta">${chips.join('')}</span>` : ''}</button>
+      <div class="slab"><button class="body" data-act="${design() === 'one' && !done && !later ? 'focus' : 'edit'}" type="button"><span class="title">${esc(t.title)}</span>${chips.length ? `<span class="meta">${chips.join('')}</span>` : ''}</button>
       ${action}</div>
     </li>`;
   }
@@ -416,13 +417,16 @@
     return `<section class="month on-card"><div class="month-head"><h1>${esc(first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }))}</h1>
         ${at !== td || monthAt !== td.slice(0, 8) + '01' ? '<button class="link-btn" type="button" data-day="">Today</button>' : ''}
         <button class="icon-btn" type="button" data-month="-1" aria-label="Month before">${ICON.left}</button><button class="icon-btn" type="button" data-month="1" aria-label="Next month">${ICON.right}</button></div>
-      <div class="month-grid">${names('short').map((n) => `<span aria-hidden="true">${esc(n)}</span>`).join('')}${cells.map((d) => `<button type="button" class="cell${d.slice(0, 7) !== monthAt.slice(0, 7) ? ' out' : ''}${d === td ? ' is-today' : ''}" data-day="${d}" aria-pressed="${d === at}" aria-label="${dayLabel(d, has.get(d))}">${+d.slice(8)}${pips(has.get(d))}</button>`).join('')}</div></section>`;
+      <div class="month-grid">${names('short').map((n) => `<span aria-hidden="true">${esc(n)}</span>`).join('')}${cells.map((d, i) => `${design() === 'one' && i && i % 7 === 0 ? weekWave(cells.slice(i - 7, i), has) : ''}<button type="button" class="cell${d.slice(0, 7) !== monthAt.slice(0, 7) ? ' out' : ''}${d === td ? ' is-today' : ''}" data-day="${d}" aria-pressed="${d === at}" aria-label="${dayLabel(d, has.get(d))}">${+d.slice(8)}${design() === 'one' ? '' : pips(has.get(d))}</button>`).join('')}${design() === 'one' ? weekWave(cells.slice(-7), has) : ''}</div></section>`;
   }
+  /** Under each week, its string: a taller wave is a busier day. */
+  const weekWave = (week, has) => `<svg class="week-wave" viewBox="0 0 700 28" preserveAspectRatio="none" aria-hidden="true"><path d="${F.path(F.wave(week.map((d, i) => [i * 100 + 50, Math.min(4, (has.get(d) || []).length) * 6, 20]), 700, 26, true))}"/></svg>`;
   let headShown = '';
   function renderHero() {
     const d = design();
-    const html = meta.view === 'month' ? monthHtml() : meta.view === 'today' && d === 'day' ? dayHtml()
-      : d === 'classic' ? classicHtml() : d === 'list' || d === 'day' || meta.view !== 'today' && innerWidth < 900
+    $('main').dataset.view = meta.view;
+    const html = meta.view === 'month' ? monthHtml() : meta.view === 'today' && d === 'day' ? dayHtml() : meta.view === 'today' && d === 'one' ? oneHead()
+      : d === 'classic' ? classicHtml() : d === 'list' || d === 'day' || d === 'one' || meta.view !== 'today' && innerWidth < 900
         ? `<section class="list-head"><div><h1>${meta.view === 'all' ? 'All tasks' : meta.view === 'done' ? 'Done' : esc(longDay(todayStr()))}</h1><p>${esc(meta.view === 'done' ? `${plural(active().filter((t) => t.status === 'done').length, 'task')} finished` : briefSentence(false))}</p></div>${readBtn}</section>` : hangHtml();
     if (html === headShown) return;
     const was = document.activeElement, kept = was && $('#head').contains(was) ? ['day', 'month'].map((k) => (was.dataset[k] !== undefined ? `[data-${k}="${was.dataset[k]}"]` : '')).join('') : '';
@@ -447,12 +451,110 @@
     return late.concat(any, again).filter((g) => g.items.length).map(groupHtml).join('') + `<section class="hours on-card" aria-label="By the hour">${rows.join('')}</section>`;
   }
 
+  // ---------------------------------------------------------------- One string: the day on one line, with its free time
+  const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+  const dayFrom = () => (Number.isInteger(meta.dayFrom) ? meta.dayFrom : 540), dayTo = () => (Number.isInteger(meta.dayTo) ? meta.dayTo : 1080);
+  const clock = (m) => P.formatTime(F.toHm(Math.min(m, 1439)));
+  const minOf = (ms) => { const d = new Date(ms); return d.getHours() * 60 + d.getMinutes(); };
+  const startedToday = (t) => t.status === 'doing' && t.startedAt && P.ymd(new Date(t.startedAt)) === todayStr();
+  /** Everything of a day; today also has what is in progress or was finished today. */
+  function onDay(at) {
+    const list = (daysOf(at, at).get(at) || []).slice();
+    if (at === todayStr()) active().forEach((t) => {
+      if ((t.status === 'doing' || t.status === 'done' && t.doneAt && P.ymd(new Date(t.doneAt)) === at) && !list.some((x) => x.t === t)) list.push({ t, later: false });
+    });
+    return list;
+  }
+  /** What takes time on that day. A task in progress counts from when it was started, at least until now. */
+  function plan(at, but) {
+    const td = at === todayStr(), spans = [];
+    onDay(at).forEach(({ t }) => {
+      if (t.status === 'done' || t.id === but) return;
+      if (td && startedToday(t)) spans.push([minOf(t.startedAt), F.soon(Math.max(minOf(t.startedAt) + (t.mins || F.USUAL), nowMin())), t.title]);
+      else if (t.time && t.status !== 'doing') spans.push([F.toMin(t.time), F.toMin(t.time) + (t.mins || F.USUAL), t.title]);
+    });
+    return { day: at, spans, from: td ? Math.max(dayFrom(), F.soon(nowMin())) : dayFrom(), to: dayTo() };
+  }
+  const freeText = (m) => F.spanText(Math.floor(m / 5) * 5) + ' free';
+  const freeOf = (at) => { const p = plan(at); return at < todayStr() ? [] : F.gaps(p.spans, p.from, p.to); };
+  /** How a task in progress stands: "25 min left", "5 min over", "25 min so far". */
+  function standing(t) {
+    const ran = Math.max(0, Math.floor((now() - (t.startedAt || now())) / 60000));
+    if (!t.mins) return { big: F.spanText(ran), small: 'so far', part: 0.5 };
+    const left = t.mins - ran;
+    return left > 0 ? { big: F.spanText(left), small: 'left of ' + F.spanText(t.mins), short: 'left', part: ran / t.mins } : { big: F.spanText(-left), small: 'over the planned ' + F.spanText(t.mins), short: 'over', part: 1 };
+  }
+
+  const strand = (d) => `<svg viewBox="0 0 24 100" preserveAspectRatio="none" aria-hidden="true"><path d="${d}"/></svg>`;
+  const LINE = strand('M12 0V100'), SWING = strand('M12 0C12 8 22 14 22 25S2 39 2 50S22 64 22 75S12 92 12 100'), SLACK = strand('M12 0C17 6 17 11 12 17S7 28 12 33S17 44 12 50S7 61 12 67S17 78 12 83S7 94 12 100');
+  const KNOT = '<svg class="knot" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0C12 7 4 5 4 11C4 17 20 8 20 14C20 20 12 17 12 24"/></svg>';
+  function lineHtml(t, when, later) {
+    const done = t.status === 'done', live = t.status === 'doing', s = live && standing(t), bits = [];
+    if (live) bits.push(`<span class="chip">${startedToday(t) ? '' : 'Since ' + esc(sinceText(t.startedAt)) + ', '}${esc(s.big)} ${s.short || s.small}</span>`);
+    else if (done) bits.push('<span class="chip">Done</span>');
+    else if (t.mins) bits.push(`<span class="chip">${F.spanText(t.mins)}</span>`);
+    if (!done && t.due && t.due < todayStr()) bits.push(`<span class="chip overdue">${esc(P.formatDay(t.due))}</span>`);
+    if (!done && t.repeat) bits.push(`<span class="chip">${later ? 'Comes again' : esc(P.repeatText(t.repeat, t.due))}</span>`);
+    if (!done && t.priority === 'high') bits.push('<span class="chip high">High priority</span>');
+    return `<li class="ln s-${t.status}${live ? ' on-card' : ''}${later ? ' later' : ''}" data-id="${esc(t.id)}"><span class="ln-at">${esc(when)}</span>
+      <span class="ln-str">${live ? SWING : LINE}${done ? KNOT : '<i></i>'}</span>
+      <button class="body" type="button" data-act="${done || later ? 'edit' : 'focus'}"><span class="title">${esc(t.title)}</span>${bits.length ? `<span class="meta">${bits.join('')}</span>` : ''}</button>
+      ${later ? '<span></span>' : `<button class="check" data-act="toggle" type="button" role="checkbox" aria-checked="${done}" aria-label="${done ? 'Mark not done' : 'Mark done'}: ${esc(t.title)}">${tick(shape(), t.status)}</button>`}</li>`;
+  }
+  let allDone = false;      // show every finished task of the day, not only the last two
+  function oneHtml(at) {
+    const td = todayStr(), isToday = at === td, all = meta.view === 'today', // the calendar shows only what belongs to the day
+      rows = [], loose = [];
+    onDay(at).forEach(({ t, later }) => {
+      const doneHere = t.status === 'done' && t.doneAt && P.ymd(new Date(t.doneAt)) === at;
+      const m = t.status === 'doing' && isToday ? (startedToday(t) ? minOf(t.startedAt) : nowMin()) : doneHere ? minOf(t.doneAt) : t.time ? F.toMin(t.time) : null;
+      if (m === null) loose.push({ t, later }); else rows.push({ m, k: t.status === 'done' ? 0 : t.status === 'doing' ? 1 : 2, done: t.status === 'done', html: lineHtml(t, clock(m), later) });
+    });
+    freeOf(at).forEach((g) => {
+      const here = isToday && g[0] === F.soon(nowMin());
+      rows.push({ m: g[0], k: 3, html: `<li class="ln gap"><span class="ln-at">${here ? 'Now' : esc(clock(g[0]))}</span><span class="ln-str">${SLACK}${here ? '<i></i>' : ''}</span><button class="body" type="button" data-gap="${F.toHm(g[0])}" aria-label="${esc(`${freeText(g[1] - g[0])} from ${clock(g[0])}. Put a task here`)}"><span class="title">${freeText(g[1] - g[0])}</span></button><span></span></li>` });
+    });
+    rows.sort((a, b) => a.m - b.m || a.k - b.k);
+    const done = rows.filter((r) => r.done);
+    let show = rows;
+    if (done.length > 3 && !allDone) {
+      const keep = new Set(done.slice(-2));
+      show = [{ html: `<li class="ln s-done"><span class="ln-at"></span><span class="ln-str">${LINE}${KNOT}</span><button class="body" type="button" data-all-done><span class="title more">${done.length - 2} more done</span></button><span></span></li>` }].concat(rows.filter((r) => !r.done || keep.has(r)));
+    }
+    const no = loose.filter((x) => x.t.status !== 'done').concat(all ? active().filter((t) => t.status === 'todo' && !t.due).sort(byWhen).map((t) => ({ t })) : []);
+    const late = all ? todayGroups()[1] : { items: [] }, soon = all ? todayGroups()[4] : { items: [] }, was = loose.filter((x) => x.t.status === 'done');
+    const noTime = no.length ? `<section class="group no-time"><h2 class="group-title"><span>No time yet</span><span class="count">${no.length}</span></h2><ul class="tasks">${no.map(({ t, later }) => looseHtml(t, later)).join('')}</ul></section>` : '';
+    return `${late.items.length ? groupHtml(late) : ''}<div class="one">${show.length ? `<ol class="line" aria-label="${esc(longDay(at))}">${show.map((r) => r.html).join('')}</ol>` : ''}<div class="beside">${!no.length && !rows.some((r) => r.k !== 3) ? emptyHtml(isToday ? 'today' : 'month') : ''}${noTime}${[{ title: 'Done', cls: 'g-done', items: was.map((x) => x.t) }, soon].filter((g) => g.items.length).map(groupHtml).join('')}</div></div>`;
+  }
+  /** A task without a time: what it is, and a way to give it one. */
+  function looseHtml(t, later) {
+    const bits = [t.mins ? F.spanText(t.mins) : '', t.repeat ? P.repeatText(t.repeat, t.due) : ''].filter(Boolean).map((x) => `<span class="chip">${esc(x)}</span>`).concat(t.priority === 'high' ? '<span class="chip high">High priority</span>' : []);
+    return `<li class="task on-card loose" data-id="${esc(t.id)}"><button class="check" data-act="toggle" type="button" role="checkbox" aria-checked="false" aria-label="Mark done: ${esc(t.title)}"${later ? ' disabled' : ''}>${tick(shape(), t.status)}</button>
+      <div class="slab"><button class="body" type="button" data-act="${later ? 'edit' : 'focus'}"><span class="title">${esc(t.title)}</span>${bits.length ? `<span class="meta">${bits.join('')}</span>` : ''}</button>${later ? '' : `<button class="when-btn" type="button" data-act="find" aria-label="Find a time for ${esc(t.title)}">${ICON.clock}<span>Find a time</span></button>`}</div></li>`;
+  }
+  function oneHead() {
+    const td = todayStr(), list = freeOf(td), free = F.total(list), over = nowMin() >= dayTo();
+    const date = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+    const a = Math.min(dayFrom(), ...onDay(td).filter((x) => x.t.time).map((x) => F.toMin(x.t.time) - 30)), b = Math.max(dayTo(), ...onDay(td).filter((x) => x.t.time).map((x) => F.toMin(x.t.time) + 60));
+    const W = 1000, X = (m) => 12 + (W - 24) * (m - a) / Math.max(60, b - a), marks = plan(td).spans.map((s) => [X((s[0] + s[1]) / 2), 18, Math.max(12, (X(s[1]) - X(s[0])) / 2.4)]), at = nowMin();
+    const pts = F.wave(marks, W, 32, false, 240), hours = []; for (let h = Math.ceil(a / 120) * 120; h <= b; h += 120) hours.push(h);
+    const dot = at >= a && at <= b ? pts[Math.round(X(at) / W * 240)] : null;
+    return `<section class="list-head one-head"><div><h1>${over ? 'Today' : free ? freeText(free) : 'No free time left'}</h1><p>${esc(date)}. <button class="link-btn" type="button" data-hours>${over ? `Your day ended at ${esc(clock(dayTo()))}` : `Until ${esc(clock(dayTo()))}`}</button></p></div>${readBtn}
+      <div class="day-wave" aria-hidden="true"><svg viewBox="0 0 ${W} 64" preserveAspectRatio="none"><path d="${F.path(pts)}"/></svg>${dot ? `<i style="left:${dot[0] / W * 100}%;top:${dot[1]}px"></i>` : ''}<div>${hours.map((h) => `<span style="left:${X(h) / W * 100}%">${esc(clock(h % 1440).replace(/^0(?=\d.*[a-z])|[:.]00/gi, ''))}</span>`).join('')}</div></div></section>`;
+  }
+
   function renderList() {
     $$('.tabs [role=tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === meta.view)));
     const parts = meta.view === 'all' && meta.ids.length > 1, byDevice = parts && meta.byDevice;
     $('#by').hidden = !parts;
     $$('#by button').forEach((b) => b.setAttribute('aria-pressed', String(!!b.dataset.v === byDevice)));
     if (meta.view === 'today' && design() === 'day') { $('#list').innerHTML = hoursHtml(); return; }
+    if (meta.view === 'today' && design() === 'one') { $('#list').innerHTML = oneHtml(todayStr()); return; }
+    if (meta.view === 'month' && design() === 'one') {
+      const at = dayShown(), n = onDay(at).length, free = F.total(freeOf(at));
+      $('#list').innerHTML = `<h2 class="group-title day-title"><span>${esc(at === todayStr() ? 'Today' : longDay(at))}</span><span class="count">${n ? plural(n, 'task') : 'Nothing planned'}${at >= todayStr() ? `, ${free ? freeText(free) : 'no free time'}` : ''}</span></h2>` + oneHtml(at);
+      return;
+    }
     if (meta.view === 'month') {
       const at = dayShown(), list = (daysOf(at, at).get(at) || []).sort((a, b) => byWhen(a.t, b.t)), title = at === todayStr() ? 'Today' : longDay(at);
       const g = [{ title, items: list.filter((x) => !x.later && x.t.status !== 'done').map((x) => x.t) }, { title: 'Comes again', later: true, items: list.filter((x) => x.later).map((x) => x.t) }, { title: 'Done', cls: 'g-done', items: list.filter((x) => x.t.status === 'done').map((x) => x.t) }].filter((x) => x.items.length);
@@ -469,6 +571,7 @@
     const b = e.target.closest('button');
     if (!b) return;
     if ('read' in b.dataset) { readDay(); return; }
+    if ('hours' in b.dataset) { openSettings('hours'); return; }
     if (b.dataset.open) { openEdit(b.dataset.open); return; }
     if (b.dataset.month) { const m = asDate(monthAt); monthAt = P.ymd(new Date(m.getFullYear(), m.getMonth() + +b.dataset.month, 1)); renderHero(); return; }
     if (b.dataset.day === undefined) return;
@@ -932,7 +1035,8 @@
   // ---------------------------------------------------------------- design and colours
   const lookDlg = $('#look-dialog');
   let lookPart = 'design', lookGroup = '';
-  const PICTURE = { // small pictures of the designs, in the colours that are on
+  const PICTURE = {
+    one: '<svg viewBox="0 0 140 96" preserveAspectRatio="none"><path d="M34 0V26C34 34 42 36 42 44S26 54 26 62S34 72 34 78V96" fill="none" stroke="var(--page-accent)" stroke-width="2.5"/></svg><i class="l" style="left:54px;top:42px;height:20px"></i><i class="t" style="left:54px;top:16px;width:52px"></i><i class="t" style="left:54px;top:80px;width:40px"></i>', // small pictures of the designs, in the colours that are on
     string: '<i class="s1"></i><i class="s2"></i><i class="a" style="height:34px;line-height:34px">7</i><i class="b" style="left:62px;right:10px;width:auto;top:14px;height:34px"></i><i class="t" style="left:17px;top:54px;width:2px;height:36px;background:var(--page-accent)"></i><i class="l" style="left:30px;top:56px"></i><i class="l" style="left:30px;top:74px"></i>',
     boxes: '<i class="s1"></i><i class="s2"></i><i class="a">7</i><i class="b"></i><i class="c"></i>',
     day: '<i class="t" style="left:12px;top:14px;width:54px;height:6px;background:var(--page-text)"></i><i class="l" style="left:12px;top:30px;height:54px"></i><i class="t" style="left:20px;top:42px;width:10px"></i><i class="t" style="left:20px;top:58px;width:10px"></i><i class="t" style="left:20px;top:74px;width:10px"></i><i class="l" style="left:40px;right:20px;top:36px;background:var(--soft-base)"></i><i class="t" style="left:40px;right:20px;top:58px;background:var(--card-accent)"></i>',
@@ -1052,6 +1156,7 @@
     const chips = [];
     if (p.due || p.time) chips.push(`<span class="chip today">${esc(whenText(p))}</span>`);
     if (p.repeat) chips.push(`<span class="chip">${esc(P.repeatText(p.repeat, p.due))}</span>`);
+    if (p.mins) chips.push(`<span class="chip">${F.spanText(p.mins)}</span>`);
     if (p.priority === 'high') chips.push('<span class="chip high">High priority</span>');
     if (p.status === 'doing') chips.push('<span class="chip doing">Starts now</span>');
     preview.innerHTML = chips.length || always ? `<span class="pv-title">${esc(p.title)}</span>${chips.join('')}` : '';
@@ -1060,7 +1165,7 @@
 
   function addFromText(text) { addTask(placed(P.parseTask(text, new Date()))); }
   function addTask(p) {
-    const t = createTask({ title: p.title.slice(0, 500), notes: (p.notes || '').slice(0, 5000), due: p.due, time: p.time, repeat: p.repeat || null, priority: p.priority, status: p.status });
+    const t = createTask({ title: p.title.slice(0, 500), notes: (p.notes || '').slice(0, 5000), due: p.due, time: p.time, repeat: p.repeat || null, mins: p.mins || null, priority: p.priority, status: p.status });
     input.value = '';
     if (slot && slot.time) slot = day ? { due: day } : null;
     updatePreview();
@@ -1280,10 +1385,11 @@
       toast(`Moved ${plural(was.length, 'task')} to today`, 6000, { label: 'Undo', fn: () => was.forEach(([id, due]) => save(tasks.get(id), { due })) });
       return;
     }
-    const free = e.target.closest('[data-hour]');
-    if (free) { slot = { due: dayShown(), time: free.dataset.hour }; updatePreview(); input.focus(); return; }
+    if (e.target.closest('[data-all-done]')) { allDone = true; renderList(); return; }
+    const free = e.target.closest('[data-hour], [data-gap]');
+    if (free) { slot = { due: dayShown(), time: free.dataset.hour || free.dataset.gap }; updatePreview(); input.focus(); return; }
     const btn = e.target.closest('[data-act]');
-    const li = e.target.closest('.task');
+    const li = e.target.closest('[data-id]');
     if (!btn || !li) return;
     const id = li.dataset.id;
     const t = tasks.get(id);
@@ -1298,6 +1404,8 @@
     } else if (act === 'start') setStatus(id, 'doing');
     else if (act === 'pause') setStatus(id, 'todo');
     else if (act === 'edit') openEdit(id);
+    else if (act === 'focus') openFocus(id);
+    else if (act === 'find') openFind(id);
   });
 
   $$('.tabs [role=tab]').forEach((b) => b.addEventListener('click', () => {
@@ -1333,6 +1441,10 @@
     if (!usual.some(([v]) => v === rep)) usual.push([rep, P.repeatText(t.repeat, t.due)]);
     $('#e-repeat').innerHTML = usual.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
     $('#e-repeat').value = rep;
+    const long = [15, 30, 45, 60, 90, 120, 180, 240];
+    if (t.mins && !long.includes(t.mins)) long.push(t.mins);
+    $('#e-mins').innerHTML = '<option value="">Not set</option>' + long.sort((a, b) => a - b).map((m) => `<option value="${m}">${F.spanText(m)}</option>`).join('');
+    $('#e-mins').value = t.mins || '';
     showLinks();
     setSeg('#e-priority', t.priority);
     setSeg('#e-status', t.status);
@@ -1364,7 +1476,7 @@
     const status = getSeg('#e-status') || t.status;
     const patch = {
       title, notes: $('#e-notes').value.trim(), due: $('#e-due').value || null, time: $('#e-time').value || null,
-      priority: getSeg('#e-priority') || 'normal', status, repeat: $('#e-repeat').value || null,
+      priority: getSeg('#e-priority') || 'normal', status, repeat: $('#e-repeat').value || null, mins: +$('#e-mins').value || null,
     };
     if (patch.repeat) {
       if (!patch.due) patch.due = todayStr();
@@ -1381,6 +1493,74 @@
   $('#e-delete').addEventListener('click', () => {
     editDlg.close('');
     removeTask(editingId);
+  });
+
+  // ---------------------------------------------------------------- one task, and finding a time for it
+  const taskDlg = $('#task-dialog'), findDlg = $('#find-dialog');
+  let focusId = null, findId = null, findMins = null, found = [];
+  function openFocus(id) { focusId = id; renderFocus(); taskDlg.showModal(); }
+  function renderFocus() {
+    const t = tasks.get(focusId);
+    if (!t || t.deleted || t.status === 'done') { if (taskDlg.open) taskDlg.close(); return; }
+    const live = t.status === 'doing', s = live ? standing(t) : { big: t.mins ? F.spanText(t.mins) : '', small: t.mins ? 'planned' : 'How long it takes is not set', part: 0 };
+    const W = 320, H = 96, pts = F.wave(live ? [[W * 0.2, 30, 34], [W * 0.46, 34, 34], [W * 0.72, 26, 34]] : [], W, H / 2, false, 120), cut = Math.max(5, Math.round(120 * Math.min(1, s.part)));
+    const n = active().filter((x) => x.status === 'todo' && x.id !== t.id && x.due === todayStr() && x.time && F.toMin(x.time) >= nowMin()).sort(byWhen)[0];
+    const html = `<h2 id="t-name">${esc(t.title)}</h2><p class="muted">${esc(live ? 'Started at ' + sinceText(t.startedAt) : whenText(t) || 'No day and no time yet')}</p>${t.notes ? `<p class="t-notes">${esc(t.notes)}</p>` : ''}
+      <div class="t-wave" aria-hidden="true"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><path class="rest" d="M0 ${H / 2}H${W}"/>${live ? `<path d="${F.path(pts.slice(0, cut + 1))}"/>` : ''}</svg><i style="left:${pts[cut][0] / W * 100}%;top:${pts[cut][1]}px"></i></div>
+      <p class="t-big">${s.big ? `<b>${esc(s.big)}</b>` : ''}<span>${esc(s.small)}</span></p>
+      <div class="t-do"><button class="btn primary" type="button" data-t="${live ? 'done' : 'start'}">${live ? 'Mark as done' : 'Start'}</button><button class="btn" type="button" data-t="${live ? 'pause' : 'done'}">${live ? 'Pause' : 'Mark as done'}</button>${live ? '' : `<button class="btn ghost" type="button" data-t="find">${t.time ? 'Find another time' : 'Find a time'}</button>`}</div>
+      ${n ? `<p class="muted t-next">Next: ${esc(n.title)} at ${esc(P.formatTime(n.time))}</p>` : ''}`;
+    if ($('#t-body').dataset.seen !== html) { const had = taskDlg.contains(document.activeElement) && document.activeElement.dataset.t; $('#t-body').innerHTML = html; $('#t-body').dataset.seen = html; if (had) { const b = $(`#t-body [data-t="${had}"]`); if (b) b.focus(); } }
+  }
+  $('#t-body').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-t]'), id = focusId, t = tasks.get(id);
+    if (!b || !t) return;
+    if (b.dataset.t === 'start') setStatus(id, 'doing');
+    if (b.dataset.t === 'pause') setStatus(id, 'todo');
+    renderFocus();
+    if (b.dataset.t === 'done') { taskDlg.close(); setStatus(id, 'done'); toast(`Done: “${t.title}”`, 4000, { label: 'Undo', fn: () => setStatus(id, t.status) }); }
+    if (b.dataset.t === 'find') { taskDlg.close(); openFind(id); }
+  });
+  $('#t-close').addEventListener('click', () => taskDlg.close());
+  $('#t-edit').addEventListener('click', () => { taskDlg.close(); openEdit(focusId); });
+  setInterval(() => { if (!document.hidden && taskDlg.open) renderFocus(); }, 10000);
+
+  function openFind(id) {
+    const t = tasks.get(id);
+    if (!t) return;
+    findId = id; findMins = t.mins || null;
+    $('#f-name').textContent = t.title;
+    const usual = [[15, '15 min'], [30, '30 min'], [60, '1 h'], [120, '2 h']];
+    if (findMins && !usual.some(([m]) => m === findMins)) usual.push([findMins, F.spanText(findMins)]);
+    $('#f-mins').innerHTML = usual.concat([['', 'Not sure']]).map(([m, l]) => `<button type="button" data-v="${m}">${l}</button>`).join('');
+    renderFind();
+    findDlg.showModal();
+  }
+  function renderFind() {
+    setSeg('#f-mins', String(findMins || ''));
+    const t = tasks.get(findId), base = new Date();
+    found = F.places(findMins || F.USUAL, (t.repeat && t.due >= todayStr() ? [t.due] : Array.from({ length: 14 }, (_, i) => P.ymd(P.addDays(base, i)))).map((d) => plan(d, findId)) /* a repeating task stays on its day */);
+    $('#f-list').innerHTML = found.map((p, i) => `<label class="set-row"><span class="set-text"><b>${esc(P.formatDay(p.day))}, ${esc(clock(p.start))} to ${esc(clock(p.end))}</b><small>${esc(p.why)}</small></span><input class="dot-pick" type="radio" name="f-place" value="${i}"${i ? '' : ' checked'}></label>`).join('');
+    $('#f-list').hidden = !found.length;
+    $('#f-none').hidden = !!found.length;
+    $('#f-none').textContent = `No free ${F.spanText(findMins || F.USUAL)}${t.repeat && t.due >= todayStr() ? ' on ' + longDay(t.due) : ' in the next two weeks'} between ${clock(dayFrom())} and ${clock(dayTo())}.`;
+    $('#f-ok').hidden = !found.length;
+    $('#f-keep').textContent = t.time ? 'Leave it where it is' : 'Keep it without a time';
+    sayPlace();
+  }
+  const chosenPlace = () => found[+($('#f-list input:checked') || { value: 0 }).value];
+  function sayPlace() { const p = chosenPlace(); if (p) $('#f-ok').textContent = `Plan it for ${P.formatDay(p.day).replace(/^To/, 'to')}, ${clock(p.start)}`; }
+  $('#f-mins').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { findMins = +b.dataset.v || null; renderFind(); } });
+  $('#f-list').addEventListener('change', sayPlace);
+  $('#f-close').addEventListener('click', () => findDlg.close());
+  $('#f-keep').addEventListener('click', () => { const t = tasks.get(findId); findDlg.close(); if (t && findMins && findMins !== t.mins) save(t, { mins: findMins }); });
+  $('#f-ok').addEventListener('click', () => {
+    const t = tasks.get(findId), p = chosenPlace();
+    findDlg.close();
+    if (!t || !p) return;
+    const was = { due: t.due, time: t.time, repeat: t.repeat, mins: t.mins || null };
+    save(t, { due: p.day, time: F.toHm(p.start), mins: findMins });
+    toast(`“${t.title}” is at ${clock(p.start)} ${P.formatDay(p.day).replace(/^(To|Y)/, (x) => x.toLowerCase())}`, 5000, { label: 'Undo', fn: () => save(tasks.get(t.id), was) });
   });
 
   // ---------------------------------------------------------------- settings dialog
@@ -1495,6 +1675,8 @@
       : ({ offline: 'The PC is not reached. All is saved here', badkey: 'The pairing code is an old one', unpaired: 'Not connected to a PC' })[syncState] || 'Connecting…';
     const t = $('#c-digestTime');
     $('#h-brief').textContent = t.disabled || !t.value ? 'Set on your PC' : $('#c-digestEnabled').checked ? 'Brief at ' + P.formatTime(t.value) : 'Brief is off';
+    $('#h-hours').textContent = `${clock(dayFrom())} to ${clock(dayTo())}, for your free time`;
+    $('#h-from').value = F.toHm(dayFrom()); $('#h-to').value = F.toHm(dayTo());
     $('#h-voice').textContent = voiceWho() + (builtIn() ? ', works offline' : '');
     $('#h-look').textContent = L.current().name;
     $('#h-device').textContent = meta.deviceName;
@@ -1528,6 +1710,11 @@
     fillBriefBlock().then(fillHome);
   }
   $('#s-back').innerHTML = ICON.back;
+  ['#h-from', '#h-to'].forEach((id) => $(id).addEventListener('change', () => {
+    const a = $('#h-from').value, b = $('#h-to').value;
+    if (!a || !b || F.toMin(b) - F.toMin(a) < 60) { toast('The day has to be at least one hour long'); fillHome(); return; }
+    meta.dayFrom = F.toMin(a); meta.dayTo = F.toMin(b); saveMeta(); fillHome(); render();
+  }));
   $('#s-back').addEventListener('click', () => showPage('home'));
   $$('[data-open]', setDlg).forEach((b) => b.addEventListener('click', () => showPage(b.dataset.open)));
   $('#h-look-row').addEventListener('click', () => { setDlg.close(); openLook(); });
@@ -1788,7 +1975,7 @@
   setInterval(() => { if (!document.hidden && syncState !== 'offline' && (!liveOn || Date.now() - meta.lastSyncAt > 30000)) sync(); }, isLocalPC ? 3000 : 8000);
   setInterval(() => { if (!document.hidden && syncState === 'offline') sync(); }, isLocalPC ? 5000 : 30000);
   if (isLocalPC) { pollNearby(); setInterval(pollNearby, 2000); }
-  setInterval(() => { renderHero(); renderPill(); }, 60000);
+  setInterval(() => { renderHero(); renderPill(); if (design() === 'one' && !document.hidden && !$('#list').contains(document.activeElement)) renderList(); }, 60000);
   window.addEventListener('online', () => sync());
   window.addEventListener('focus', () => { sync(); if (isLocalPC) lookForUpdate(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); renderInbox(); sync().then(live); } });

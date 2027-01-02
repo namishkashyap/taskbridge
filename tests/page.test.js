@@ -70,10 +70,10 @@ const LAYOUT = `(() => {
       T('e', 'Supercalifragilisticexpialidocious-and-a-very-long-word-without-spaces'), T('f', 'Milk', { due: day(0), status: 'done', doneAt: now }), T('g', 'Train', { due: day(1), time: '09:00' })] });
 
     const pc = await open(`http://127.0.0.1:${PORT}/`, 1280);
-    ok(await pc.until('document.querySelectorAll(".task").length > 4'), 'tasks are shown');
+    ok(await pc.until('document.querySelectorAll("#list [data-id]").length > 4'), 'tasks are shown');
     const names = await pc.js('Looks.GROUPS.map(([g]) => Looks.THEMES.filter((t) => t.group === g)).flatMap((l) => [l[0].name, l[l.length - 1].name])');
     const designs = await pc.js('Looks.DESIGNS.map((d) => d[0])');
-    ok(designs.length === 5, 'five designs');
+    ok(designs.length === 6, 'six designs');
     for (const [width, height] of [[640, 360], [880, 380]]) { // a phone on its side
       await pc.size(width, height);
       const low = await pc.js('(() => { const t = document.querySelector(".dock .tabs").getBoundingClientRect(), i = document.getElementById("new-task").getBoundingClientRect(); return [t.width > 200, t.left > i.right, i.width > 120, t.bottom <= innerHeight, innerHeight - document.querySelector(".dock").getBoundingClientRect().top < 100]; })()');
@@ -142,6 +142,34 @@ const LAYOUT = `(() => {
     ok((await stored('Send the invoice')).due === day(-2), 'and back');
     await pc.js("document.querySelector('[data-view=all]').click(); [...document.querySelectorAll('.task .body')].find((b) => /^Train/.test(b.textContent)).click(); document.querySelector('#e-quick [data-days=\"7\"]').click(); document.querySelector('#edit-form .sheet-foot .primary').click(); 1"); await wait(700);
     ok((await stored('Train')).due === day(7), 'in a week');
+
+    // One string: the day on one line, its free time, one task, and a time for a task that has none
+    ok(await pc.js("(() => { localStorage.setItem('tb.look', JSON.stringify({ design: 'string' })); return 1; })()"), 'a look from before');
+    await pc.call('Page.reload'); await wait(300); await pc.until("document.querySelector('#head > *')");
+    ok(await pc.js("Looks.chosen.design") === 'one', 'the new design is seen once');
+    await pc.js("Looks.set({ design: 'string' }); 1"); await pc.call('Page.reload'); await wait(300); await pc.until("document.querySelector('#head > *')");
+    ok(await pc.js("Looks.chosen.design") === 'string', 'and a choice after that stays');
+    await pc.js("Looks.set({ design: 'one' }); document.querySelector('#settings-btn').click(); const set = (id, v) => { const e = document.querySelector(id); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }; set('#h-from', '00:00'); set('#h-to', '23:59'); document.querySelector('#s-close').click(); document.querySelector('[data-view=today]').click(); 1");
+    await pc.js(say('Draw the cover for 2 hours')); await wait(700);
+    const cover = await stored('Draw the cover') || {};
+    ok(cover.mins === 120 && !cover.time, 'the length comes from the words');
+    const inNew = (t) => `[...document.querySelectorAll('#list [data-id]')].find((l) => l.querySelector('.title').textContent === ${JSON.stringify(t)})`;
+    ok(await pc.js(`!!${inNew('Draw the cover')}.querySelector('[data-act=find]')`), 'a task without a time can find one');
+    await pc.js(`${inNew('Draw the cover')}.querySelector('[data-act=find]').click(); 1`);
+    ok(await pc.js("document.querySelector('#f-mins [aria-pressed=true]').textContent === '2 h' && document.querySelectorAll('#f-list input').length === 3"), 'its length and three places');
+    for (const w of [320, 375, 1280]) { await pc.size(w); const wrong = await pc.js(LAYOUT); ok(!wrong.length, `${w} find a time: ${wrong.join('; ')}`); }
+    await pc.js("document.querySelectorAll('#f-list input')[1].click(); document.querySelector('#f-ok').click(); 1"); await wait(700);
+    const put = await stored('Draw the cover');
+    ok(put.due === day(1) && /^\d\d:\d\d$/.test(put.time) && put.mins === 120, 'goes to the chosen place: ' + put.due + ' ' + put.time);
+    await pc.js(`${inNew('Edit the photos')}.querySelector('[data-act=focus]').click(); 1`);
+    ok(await pc.js("document.querySelector('#task-dialog').open && /so far/.test(document.querySelector('.t-big').textContent)"), 'one task says how long it has been going');
+    for (const w of [320, 375, 1280]) { await pc.size(w); const wrong = await pc.js(LAYOUT); ok(!wrong.length, `${w} one task: ${wrong.join('; ')}`); }
+    await pc.js("document.querySelector('[data-t=pause]').click(); 1"); await wait(700);
+    ok((await stored('Edit the photos')).status === 'todo' && await pc.js("document.querySelector('#t-body [data-t=start]') !== null"), 'pause');
+    await pc.js("document.querySelector('#t-edit').click(); document.querySelector('#e-mins').value = '45'; document.querySelector('#edit-form .sheet-foot .primary').click(); 1"); await wait(700);
+    ok((await stored('Edit the photos')).mins === 45, 'the length in the edit window');
+    await pc.js("document.querySelector('[data-view=month]').click(); 1");
+    ok(await pc.js("document.querySelectorAll('.week-wave').length >= 4 && /free/.test(document.querySelector('.day-title').textContent)"), 'the month has its waves and the day its free time');
 
     // the app on the phone: its settings, page by page, with a stand-in for the Android part
     const app = await open(`http://127.0.0.3:${PORT}/?app`, 375, `(() => {

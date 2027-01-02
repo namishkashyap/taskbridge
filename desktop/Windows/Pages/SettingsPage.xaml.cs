@@ -26,6 +26,7 @@ public sealed partial class SettingsPage : UserControl
         Wall.IsEnabled = App.Engine.Board.Look != null || App.Look.Accent == "wall";
         Wall.Content = App.Engine.Board.Look is { } l ? $"Like my wall ({l.Name})" : "Like my wall";
         Choose(Accent, App.Look.Accent);
+        (DayFrom.SelectedTime, DayTo.SelectedTime) = (TimeSpan.FromMinutes(App.Look.Day.From), TimeSpan.FromMinutes(App.Look.Day.To));
         About.Text = $"Task String {App.Engine.Pair?.Version}. Everything stays on your own devices: this PC keeps the main copy and your phone keeps its own.";
         Show(await App.Engine.Config());
         Updates([]);
@@ -102,6 +103,12 @@ public sealed partial class SettingsPage : UserControl
     void OnAuto(object s, RoutedEventArgs e) { if (!filling) Updates(new() { ["auto"] = Auto.IsOn }); }
 
     void OnTheme(object s, SelectionChangedEventArgs e) { if (!filling) App.Look.Set("theme", Chosen(Theme)); }
+    void OnHours(TimePicker s, TimePickerSelectedValueChangedEventArgs e)
+    {
+        if (filling || DayFrom.SelectedTime is not { } a || DayTo.SelectedTime is not { } b) return;
+        if (b - a < TimeSpan.FromHours(1)) { App.Window.Say("The day has to be at least one hour long. The hours stay as they were."); return; }
+        App.Look.Set("day", $"{(int)a.TotalMinutes},{(int)b.TotalMinutes}");
+    }
     void OnAccent(object s, SelectionChangedEventArgs e) { if (!filling) App.Look.Set("accent", Chosen(Accent)); }
     void OnSignIn(object s, SelectionChangedEventArgs e) => Keep("openOnSignIn", Chosen(SignIn));
     void OnOpenAs(object s, SelectionChangedEventArgs e) => Keep("openAs", Chosen(OpenAs));

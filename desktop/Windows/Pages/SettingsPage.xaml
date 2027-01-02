@@ -25,6 +25,18 @@
                 </c:SettingsCard>
             </StackPanel>
 
+            <TextBlock Text="Free time" Style="{StaticResource GroupTitle}" AutomationProperties.HeadingLevel="Level2" />
+            <StackPanel Spacing="4">
+                <c:SettingsCard Header="Your day begins at" Description="Free time is counted between these two">
+                    <c:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE706;" /></c:SettingsCard.HeaderIcon>
+                    <TimePicker x:Name="DayFrom" SelectedTimeChanged="OnHours" AutomationProperties.Name="Your day begins at" />
+                </c:SettingsCard>
+                <c:SettingsCard Header="Your day ends at" Description="A task with no length counts as 30 minutes">
+                    <c:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE708;" /></c:SettingsCard.HeaderIcon>
+                    <TimePicker x:Name="DayTo" SelectedTimeChanged="OnHours" AutomationProperties.Name="Your day ends at" />
+                </c:SettingsCard>
+            </StackPanel>
+
             <TextBlock Text="When it opens" Style="{StaticResource GroupTitle}" AutomationProperties.HeadingLevel="Level2" />
             <StackPanel x:Name="Hub1" Spacing="4">
                 <c:SettingsCard Header="When I sign in or unlock this PC">

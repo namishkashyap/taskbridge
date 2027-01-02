@@ -3,6 +3,21 @@
 All notable changes to TaskBridge are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.10.0 - 2027-01-02
+
+Your day is one string, and Task String knows how much of it is free. Update the PC first: an older one drops how long a task takes.
+
+### Added
+- **A new design, One string.** Today is one line from morning to evening. Tasks sit on it at their time, the one in progress moves, a finished one becomes a knot, and the free time in between says how long it is. Tap a free part and the next task goes there. In the calendar each week has its string: a taller wave is a busier day. It is the normal design now; the five earlier ones are still under *Design and colours*.
+- **How long a task takes.** Say or type it (*"Edit the photos for 2 hours"*), or choose *Takes* when you edit a task.
+- **Find a time.** For a task without one: up to three free places in the next two weeks where it fits, with what comes before or after.
+- **One task on its own screen**, with the time that is left, *Mark as done* and *Pause*.
+- **Your day as a string in the Windows and Mac apps**, above Today, with the free times as buttons, and *Find a time* in the edit window.
+- **Hours of your day** in Settings, on each device: free time is counted between them (9:00 to 18:00 until you change it).
+
+### Fixed
+- The Mac app closed at once when it was opened straight from the disk image, before it was in Applications.
+
 ## 1.9.0 - 2027-01-02
 
 Task String updates itself, listens with its own voice AI, and has a new logo and new settings. Install this version once by hand; later ones come by themselves.

@@ -5,7 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:TaskString">
     <Grid>
-        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
         <Grid Margin="32,24,32,8" ColumnSpacing="16">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
             <StackPanel Spacing="4">
@@ -19,8 +19,9 @@
                 <ComboBoxItem Content="By date" /><ComboBoxItem Content="By device" />
             </ComboBox>
         </Grid>
-        <local:TaskList x:Name="List" Grid.Row="1" Inset="32,0,32,24" />
-        <StackPanel x:Name="Empty" Grid.Row="1" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" MaxWidth="360" Margin="32">
+        <local:DayLine x:Name="Line" Grid.Row="1" Margin="32,8,32,16" Visibility="Collapsed" />
+        <local:TaskList x:Name="List" Grid.Row="2" Inset="32,0,32,24" />
+        <StackPanel x:Name="Empty" Grid.Row="2" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" MaxWidth="360" Margin="32">
             <FontIcon x:Name="EmptyIcon" FontSize="40" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             <TextBlock x:Name="EmptyText" TextAlignment="Center" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
         </StackPanel>

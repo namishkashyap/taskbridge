@@ -154,7 +154,7 @@ sealed class MainWindow : Window
     public void Open(string tag) => nav.SelectedItem = nav.Items.OfType<ListBoxItem>().First(i => (string)i.Tag! == tag);
     void Go(string tag)
     {
-        view = tag;
+        view = tag; slot = null;
         if (tag != "find" && !string.IsNullOrEmpty(find.Text)) find.Text = "";
         page.Content = tag switch { "calendar" => calendar ??= new(), "devices" => devices ??= new(), "settings" => settings ??= new(), _ => list };
         writer.IsVisible = tag is not ("devices" or "settings");
@@ -182,18 +182,21 @@ sealed class MainWindow : Window
     // ---------------------------------------------------------------- writing a task
     string? Day => view == "calendar" ? calendar?.Picked : null;
     string Typed => (entry.Text ?? "").Trim();
-    Parsed Read() => Edits.On(Words.Parse(Typed, DateTime.Now), Day, Typed);
+    string? slot;       // a free time that was picked for the next task
+    Parsed Read() => Edits.At(Edits.On(Words.Parse(Typed, DateTime.Now), Day, Typed), slot);
+    public void PutAt(string time) { slot = time; Hint(); entry.Focus(); }
     public void New() { if (!writer.IsVisible) Open("today"); entry.Focus(); }
 
     /// <summary>Says what the words will become, before the task is added.</summary>
     public void Hint()
     {
-        entry.PlaceholderText = Day is { } d && d != today ? $"Add a task for {Words.LongDay(d)}" : "Add a task, for example: Call the bank tomorrow at 11";
+        entry.PlaceholderText = slot != null ? $"Add a task for {Words.TimeText(slot)}" : Day is { } d && d != today ? $"Add a task for {Words.LongDay(d)}" : "Add a task, for example: Call the bank tomorrow at 11";
         hints.Children.Clear();
         if (Typed != "")
         {
             var p = Read();
             if (p.Due != null) hints.Children.Add(TaskList.Small("calendar", Words.When(p.Due, p.Time)));
+            if (p.Mins is { } long_) hints.Children.Add(TaskList.Small("clock", Free.SpanText(long_)));
             if (p.Repeat != null) hints.Children.Add(TaskList.Small("repeat", Words.RepeatText(p.Repeat, p.Due)));
             if (p.Priority == "high") hints.Children.Add(TaskList.Small("flag", "High priority"));
             if (p.Status == "doing") hints.Children.Add(TaskList.Small("play", "Starts now"));
@@ -205,7 +208,8 @@ sealed class MainWindow : Window
         entry.Focus();
         if (Typed == "") return;
         var t = engine.Add(Read());
-        entry.Text = "";
+        slot = null;
+        entry.Text = ""; Hint();
         if (view is "done" or "find") Open("today");
         Added(t);
     }

@@ -18,6 +18,13 @@ public static partial class Edits
         if (bare != "" && all.All(x => x.Item1 != bare)) all.Insert(1, (bare, Words.RepeatText(bare)));
         return all;
     }
+    /// <summary>The lengths to choose from; what the task has now is always among them.</summary>
+    public static List<(int? Value, string Label)> Lengths(int? now) =>
+        [(null, "Not set"), .. new[] { 15, 30, 45, 60, 90, 120, 180, 240 }.Append(now ?? 60).Distinct().Order().Select(m => ((int?)m, Free.SpanText(m)))];
+
+    /// <summary>A free time picked in Today goes with the next task, unless its words name another.</summary>
+    public static Parsed At(Parsed p, string? time) => time != null && p is { Due: null, Time: null, Repeat: null, Status: "todo" } ? p with { Due = Words.Ymd(DateTime.Today), Time = time } : p;
+
     /// <summary>"1m31" is chosen as "1m": the day of the month follows from the date.</summary>
     public static string Bare(string? repeat) => Regex.Replace(repeat ?? "", @"^(\d+[my])\d+$", "$1");
 

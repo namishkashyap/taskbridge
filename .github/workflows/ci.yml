@@ -31,7 +31,7 @@ jobs:
         with:
           node-version: 22
       - name: Parser, voice and look tests
-        run: node tests/parser.test.js && node tests/voice.test.js && node tests/look.test.js
+        run: node tests/parser.test.js && node tests/free.test.js && node tests/voice.test.js && node tests/look.test.js
       - name: Hub tests
         run: python -m unittest discover -s tests -v
 
@@ -55,7 +55,7 @@ jobs:
           node-version: 22
       - name: Parser, voice and look tests
         if: ${{ !cancelled() }}
-        run: node tests/parser.test.js && node tests/voice.test.js && node tests/look.test.js
+        run: node tests/parser.test.js && node tests/free.test.js && node tests/voice.test.js && node tests/look.test.js
       - name: Hub tests
         if: ${{ !cancelled() }}
         run: python -m unittest discover -s tests -v

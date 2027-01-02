@@ -28,6 +28,13 @@
             </StackPanel>
             <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                <ComboBox x:Name="Takes" Header="Takes" HorizontalAlignment="Stretch" />
+                <Button Grid.Column="1" Content="Find a time" VerticalAlignment="Bottom" HorizontalAlignment="Stretch">
+                    <Button.Flyout><MenuFlyout x:Name="Places" Opening="OnPlaces" Placement="Bottom" /></Button.Flyout>
+                </Button>
+            </Grid>
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                 <ComboBox x:Name="Repeat" Header="Repeats" HorizontalAlignment="Stretch" />
                 <ComboBox x:Name="State" Grid.Column="1" Header="Status" HorizontalAlignment="Stretch">
                     <ComboBoxItem Content="To do" Tag="todo" /><ComboBoxItem Content="In progress" Tag="doing" /><ComboBoxItem Content="Done" Tag="done" />

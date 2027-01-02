@@ -52,7 +52,7 @@ import nearby
 import updates
 import winui
 
-VERSION = "1.9.0"
+VERSION = "1.10.0"
 HUB_DIR = os.path.dirname(os.path.abspath(__file__))
 APP_DIR = os.path.dirname(HUB_DIR)          # project root: hub/, web/, data/, python/
 WEB_DIR = os.path.join(APP_DIR, "web")
@@ -237,6 +237,7 @@ def clean_task(t):
     due = t.get("due")
     tm = t.get("time")
     rep = t.get("repeat")
+    mins = num(t.get("mins"))
     return {
         "id": tid,
         "title": s(t.get("title"), 500),
@@ -244,6 +245,7 @@ def clean_task(t):
         "due": due if isinstance(due, str) and DATE_RE.fullmatch(due) else None,
         "time": tm if isinstance(tm, str) and TIME_RE.fullmatch(tm) else None,
         "repeat": rep if isinstance(rep, str) and REPEAT_RE.fullmatch(rep) else None,
+        "mins": mins if mins and mins <= 1440 else None,      # how long it takes
         "priority": "high" if t.get("priority") == "high" else "normal",
         "status": t.get("status") if t.get("status") in ("todo", "doing", "done") else "todo",
         "startedAt": num(t.get("startedAt")),
@@ -328,6 +330,8 @@ class Store:
                 if cur is None or is_newer(t, cur):
                     self.seq += 1
                     t["by"] = self._added_by(t, cur, did)
+                    if cur and "mins" not in raw:
+                        t["mins"] = cur.get("mins")     # an app from before 1.10 leaves it out
                     t["_seq"] = self.seq
                     self.tasks[t["id"]] = t
                     changed = True

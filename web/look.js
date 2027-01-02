@@ -91,7 +91,7 @@
   }));
   const GROUPS = [['String', 'String'], ['Tech', 'Tech'], ['Freelance', 'Freelance'], ['Logo design', 'Logo'], ['Brand design', 'Brand'],
     ['Robot design', 'Robots'], ['Sweet', 'Sweet'], ['Only colours', 'Plain'], ['Before', 'Earlier']];
-  const DESIGNS = [['string', 'String', 'Cards on a thread'], ['boxes', 'Boxes', 'Like your wall'], ['day', 'Day', 'Hour by hour'],
+  const DESIGNS = [['one', 'One string', 'Your day and its free time'], ['string', 'String', 'Cards on a thread'], ['boxes', 'Boxes', 'Like your wall'], ['day', 'Day', 'Hour by hour'],
     ['list', 'List', 'Only the words'], ['classic', 'Earlier', 'As it was before']];
   const OPTIONS = {
     tick: ['Square', 'Round', 'Hex', 'Heart', 'Star', 'Flower', 'Code'],
@@ -171,7 +171,7 @@
 
   // ---------------------------------------------------------------- what is chosen
   const KEY = 'tb.look', WALL = 'tb.walllook';
-  const FIRST = { mode: 'wall', design: 'string', light: 'Thread', dark: 'Night thread', one: 'Thread', own: { hue: 30, accent: 5, dark: false }, kit: {}, size: 100, close: false };
+  const FIRST = { mode: 'wall', design: 'one', light: 'Thread', dark: 'Night thread', one: 'Thread', own: { hue: 30, accent: 5, dark: false }, kit: {}, size: 100, close: false };
   let chosen = null, wall = null;
   const named = (n) => THEMES.find((t) => t.name === n);
   const word = (v) => (typeof v === 'string' && /^[A-Za-z]{1,20}$/.test(v) ? v : null);
@@ -232,6 +232,8 @@
     const get = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
     const c = get(KEY) || {};
     chosen = Object.assign({}, FIRST, c, { own: Object.assign({}, FIRST.own, c.own), kit: Object.assign({}, c.kit) });
+    // One string came in 1.10. Who wore the usual design before sees it once; the choice after that stays.
+    if (!c.one2) { chosen.one2 = true; if (chosen.design === 'string') chosen.design = 'one'; if (c.design) keep(); }
     if (!DESIGNS.some((d) => d[0] === chosen.design)) chosen.design = FIRST.design;
     wall = clean(get(WALL));
   }

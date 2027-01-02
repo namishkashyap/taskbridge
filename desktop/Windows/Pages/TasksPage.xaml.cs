@@ -15,6 +15,7 @@ public sealed partial class TasksPage : UserControl
 
     public void Fill(IReadOnlyList<TaskItem> active, string view)
     {
+        if (view == "today") Line.Show(active);
         var (groups, head, brief) = view switch
         {
             "all" => (App.Engine.ByDevice ? Lists.ForDevices(active, App.Engine.Makers, App.Engine.AddedBy) : Lists.ForAll(active), "All tasks", Words.Plural(active.Count(t => !t.Done), "open task")),
@@ -37,6 +38,7 @@ public sealed partial class TasksPage : UserControl
     {
         if (Head.Text != head) Head.Text = head;
         Brief.Text = brief;
+        Line.Visibility = view == "today" ? Visibility.Visible : Visibility.Collapsed;
         Aloud.Visibility = view == "today" ? Visibility.Visible : Visibility.Collapsed;
         By.Visibility = view == "all" && App.Engine.Makers.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
         By.SelectedIndex = App.Engine.ByDevice ? 1 : 0;

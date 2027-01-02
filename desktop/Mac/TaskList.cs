@@ -79,6 +79,7 @@ sealed class TaskList : ListBox
             void Put(bool on, Func<Control> c) { if (on) meta.Children.Add(c()); }
             Put(r.HasDoing, () => Ui.Text(r.Doing, "now"));
             Put(r.HasWhen || r.HasLate, () => Ui.Text(r.When, r.Overdue ? "late" : "quiet"));
+            Put(r.HasTakes, () => Small("clock", r.Takes));
             Put(r.HasRepeat, () => Small("repeat", r.Repeat));
             Put(r.HasHigh, () => Small("flag", "High priority"));
             Put(r.HasNotes, () => Small("notes", "Notes"));
