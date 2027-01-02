@@ -5,7 +5,7 @@
 <p align="center">A planner for your computer and your phone. The two sync directly over your own Wi-Fi.</p>
 
 <p align="center">
-  <a href="../../actions/workflows/release.yml"><img src="../../actions/workflows/release.yml/badge.svg?branch=dev" alt="Build"></a>
+  <a href="../../actions/workflows/ci.yml"><img src="../../actions/workflows/ci.yml/badge.svg?branch=dev" alt="Tests"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-8E2F2A" alt="MIT license"></a>
 </p>
 

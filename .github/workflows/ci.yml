@@ -1,9 +1,11 @@
-# The tests. release.yml runs them before every release; pull requests run them alone.
+# The tests, on every push and pull request. scripts/build/release.py releases only what has passed them.
 name: CI
 
 on:
+  push:
+    branches: [main, dev]
   pull_request:
-  workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read

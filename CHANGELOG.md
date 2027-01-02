@@ -10,7 +10,7 @@ Task String updates itself, listens with its own voice AI, and has a new logo an
 ### Added
 - **Updates by themselves** on Android, Windows and Mac, from the releases on GitHub. *Stable* gets finished versions, *Beta* gets new things first. Settings → **Updates** has the choice, a button to look now, and a switch. The computer updates while nobody uses it and the window is closed, the phone on Wi-Fi while the app is not open. Each file is checked against its SHA-256 before it is used, and nothing about you or your tasks is sent. Android asks once whether Task String may install apps.
 - **Spoken commands**, understood without internet: *What do I have today?*, *Mark call the bank as done*, *Start the invoice*, *Show the calendar*.
-- `main` makes stable versions and `dev` makes betas, on every push (`.github/workflows/release.yml`).
+- `main` makes stable versions and `dev` makes betas. GitHub tests every push; one command on the PC builds and releases it (`scripts/build/release.py`).
 
 ### Changed
 - **A new logo:** a calendar page with its day ticked off, on every device, in the same colours as before. Everything you see now says Task String.

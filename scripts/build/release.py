@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """
-What .github/workflows/release.yml does around the build. Branch main makes stable versions, branch dev makes betas.
+Make a release on this PC. Branch main makes stable versions, branch dev makes betas.
 
-  python scripts/build/release.py version <main|dev>   works out the version and writes it into the files that hold it
-  python scripts/build/release.py list                 writes dist/update.json: what the apps look at (hub/updates.py, Updates.java)
-  python scripts/build/release.py publish              puts the files on GitHub; update.json last, so that no app finds half a release
-  python scripts/build/release.py set <version>        only writes a version into the files (by hand, for the next one)
+  python scripts/build/release.py release         builds every app from the branch you are on and puts it on GitHub
+      --python-dir <folder>                       takes the Windows Python from there, without a download
+  python scripts/build/release.py set <version>   only writes a version into the files (by hand, for the next one)
+
+Needs Windows, the tools of build_android.py, build_windows.py and build_desktop.py, and the GitHub CLI, signed in.
+Only a pushed commit that has passed its tests on GitHub is released.
 
   stable  VERSION of hub/server.py, or the next free number when that was released already; its own release, v1.9.0
   beta    <the next stable version>-beta.<commits since the last stable one>; always the same release, "beta"
@@ -90,6 +92,7 @@ def tag(v):
 
 
 def write_list():
+    """dist/update.json: what the apps look at (hub/updates.py, Updates.cs, Updates.java)."""
     v, info = R.version(), R.release_info()
     out = {"channel": info["channel"], "version": v, "notes": notes(v), "files": {}}
     for kind, name in files(v).items():
@@ -105,6 +108,7 @@ def write_list():
 
 
 def publish():
+    """Puts the files on GitHub; update.json last, so that no app finds half a release."""
     v = R.version()
     t, paths, head = tag(v), [os.path.join(DIST, n) for n in files(v).values()], sh("git", "rev-parse", "HEAD")
     last = os.path.join(DIST, "update.json")
@@ -126,19 +130,54 @@ def publish():
     print("Released", v)
 
 
+def ready():
+    """The branch, when what is here is committed, pushed and tested; else it stops."""
+    branch = sh("git", "rev-parse", "--abbrev-ref", "HEAD")
+    if branch not in ("main", "dev"):
+        sys.exit("Releases are made from main or dev, not from " + branch)
+    if sh("git", "-c", "core.fileMode=false", "status", "--porcelain"):
+        sys.exit("There are changes that are not committed.")
+    sh("git", "fetch", "-q", "--tags", "--force", "origin", branch)
+    head = sh("git", "rev-parse", "HEAD")
+    if head != sh("git", "rev-parse", "FETCH_HEAD"):
+        sys.exit("This is not what is on GitHub. Push or pull first.")
+    runs = json.loads(sh("gh", "run", "list", "--workflow", "ci.yml", "--commit", head, "--limit", "1", "--json", "status,conclusion"))
+    if not runs or runs[0]["conclusion"] != "success":
+        sys.exit("GitHub has not passed the tests of this commit: " + (runs[0]["conclusion"] or runs[0]["status"] if runs else "no run yet"))
+    return branch
+
+
+def release(python_dir):
+    branch = ready()
+    tags = sh("git", "tag", "--list", "v*").split()
+    done = sorted((t for t in tags if re.fullmatch(r"v\d+\.\d+\.\d+", t)), key=lambda t: R.version_parts(t[1:]))
+    commits = int(sh("git", "rev-list", "--count", (done[-1] + ".." if done else "") + "HEAD"))
+    v, old = next_version(branch, R.version(), tags, commits), {}
+    for path in HOLDERS:
+        with open(os.path.join(ROOT, path), "rb") as f:
+            old[path] = f.read()
+    try:
+        set_version(v)
+        for script in (["build_android.py"], ["build_windows.py"] + (["--python-dir", python_dir] if python_dir else []), ["build_desktop.py", "mac"]):
+            if subprocess.run([sys.executable, os.path.join(HERE, script[0])] + script[1:], cwd=ROOT).returncode:
+                sys.exit("Nothing was released.")
+        write_list()
+        publish()
+    finally:        # the number of a release is not kept in the code, and its files are on GitHub
+        for path, data in old.items():
+            with open(os.path.join(ROOT, path), "wb") as f:
+                f.write(data)
+        for name in set(files(v).values()) | set(built(v).values()) | {"update.json"}:
+            if os.path.isfile(os.path.join(DIST, name)):
+                os.remove(os.path.join(DIST, name))
+
+
 def main():
     what = sys.argv[1] if len(sys.argv) > 1 else ""
-    if what == "version" and len(sys.argv) == 3 and sys.argv[2] in ("main", "dev"):
-        tags = sh("git", "tag", "--list", "v*").split()
-        done = sorted((t for t in tags if re.fullmatch(r"v\d+\.\d+\.\d+", t)), key=lambda t: R.version_parts(t[1:]))
-        commits = int(sh("git", "rev-list", "--count", (done[-1] + ".." if done else "") + "HEAD"))
-        set_version(next_version(sys.argv[2], R.version(), tags, commits))
+    if what == "release" and (len(sys.argv) == 2 or len(sys.argv) == 4 and sys.argv[2] == "--python-dir"):
+        release(sys.argv[3] if len(sys.argv) == 4 else None)
     elif what == "set" and len(sys.argv) == 3:
         set_version(sys.argv[2])
-    elif what == "list":
-        write_list()
-    elif what == "publish":
-        publish()
     else:
         sys.exit(__doc__)
 
