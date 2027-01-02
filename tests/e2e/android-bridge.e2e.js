@@ -35,7 +35,7 @@ const NOT_BUNDLED = new Set(['sw.js', 'phone.html', 'phone.js']); // build_andro
 
 const step = (msg) => console.log('  ok  ' + msg);
 const pill = (page) => page.textContent('#sync-pill .pill-text');
-const titles = (page) => page.$$eval('#list .task .title', (els) => els.map((e) => e.textContent));
+const titles = (page) => page.$$eval('#list [data-id] .title', (els) => els.map((e) => e.textContent));
 
 function appCsp() {
   // The CSP string in Assets.java, joined from its "..." + "..." pieces.
@@ -311,7 +311,7 @@ async function main() {
     assert.ok(await page.isVisible('#pair-host'), 'the app asks for the PC address as well as the code');
     await page.fill('#new-task', 'Water the plants today');
     await page.press('#new-task', 'Enter');
-    await page.waitForSelector('.task:has-text("Water the plants")');
+    await page.waitForSelector('#list [data-id]:has-text("Water the plants")');
     step('app opens on its own, unpaired, and tasks can be added offline');
 
     // ---- 2. Wrong code, then the right one, typed in
@@ -329,11 +329,11 @@ async function main() {
 
     // ---- 3. Voice
     await page.click('#mic');
-    await page.waitForSelector('.task:has-text("Call mom")');
+    await page.waitForSelector('#list [data-id]:has-text("Call mom")');
     await settled(page);
-    const meta = await page.textContent('.task:has-text("Call mom") .meta');
+    const meta = await page.textContent('#list [data-id]:has-text("Call mom")');
     assert.ok(/5/.test(meta), 'voice task got its time: ' + meta);
-    step('voice input (the phone\'s speech recognizer) added "Call mom" (' + meta.trim() + ')');
+    step('voice input (the phone\'s speech recognizer) added "Call mom" (' + meta.replace(/\s+/g, ' ').trim() + ')');
 
     // ---- 4. What the app keeps for the widget and the morning notification
     await page.waitForTimeout(900); // snapshot is debounced
@@ -371,7 +371,7 @@ async function main() {
     const pc = await pcCtx.newPage();
     pc.on('pageerror', (e) => problems.push('PC: ' + e.message));
     await pc.goto(`http://localhost:${httpPort}/`);
-    await pc.waitForSelector('.task:has-text("Call mom")', { timeout: 10000 });
+    await pc.waitForSelector('#list [data-id]:has-text("Call mom")', { timeout: 10000 });
     await pc.fill('#new-task', 'Book dentist on Friday');
     await pc.press('#new-task', 'Enter');
     await settled(pc);
@@ -381,7 +381,7 @@ async function main() {
     });
     assert.strictEqual(cfg.status, 200, 'brief time changed on the PC');
     await page.evaluate(() => window.__tbNative.event('resume', {}));
-    await page.waitForSelector('.task:has-text("Book dentist")', { timeout: 10000 });
+    await page.waitForSelector('#list [data-id]:has-text("Book dentist")', { timeout: 10000 });
     for (let i = 0; i < 50 && !native.state.briefs.some((b) => b.time === '08:05'); i++) await new Promise((r) => setTimeout(r, 100));
     assert.ok(native.state.briefs.some((b) => b.time === '08:05'), 'brief time from the PC applied on resume: ' + JSON.stringify(native.state.briefs));
     step('task added and brief time changed on the PC both reach the app on resume');
@@ -390,11 +390,13 @@ async function main() {
     // (and the PC's brief and the phone notification).
     await pc.fill('#new-task', 'Write report today');
     await pc.press('#new-task', 'Enter');
-    await pc.waitForSelector('.task:has-text("Write report")');
-    await pc.click('.task:has-text("Write report") [data-act="start"]');
+    await pc.waitForSelector('#list [data-id]:has-text("Write report")');
+    await pc.click('#list [data-id]:has-text("Write report") [data-act="focus"]');
+    await pc.click('#t-body [data-t="start"]');
+    await pc.click('#t-close');
     await settled(pc);
     await page.evaluate(() => window.__tbNative.event('resume', {}));
-    await page.waitForSelector('.g-doing .task:has-text("Write report")', { timeout: 10000 });
+    await page.waitForSelector('#list .s-doing:has-text("Write report")', { timeout: 10000 });
     await pcCtx.close();
     await ctx.close();
 
@@ -408,7 +410,7 @@ async function main() {
     const second = await openApp(browser, linkNative, { app: 'android', version: '1.2.0', deviceName: 'Pixel 8', localBrief: true, pending: linked },
       problems, 'linked app');
     await settled(second.page);
-    await second.page.waitForSelector('.task:has-text("Book dentist")', { timeout: 10000 });
+    await second.page.waitForSelector('#list [data-id]:has-text("Book dentist")', { timeout: 10000 });
     assert.deepStrictEqual((await titles(second.page)).sort(), ['Book dentist', 'Call mom', 'Water the plants', 'Write report']);
     await second.page.waitForTimeout(100);
     step('pairing link from the PC works (and a link with the wrong certificate fingerprint is refused)');
@@ -436,7 +438,7 @@ async function main() {
     await pc2.click('#nearby-card [data-yes]');
     await settled(third.page);
     assert.ok(await third.page.isHidden('#pair-card'), 'the card goes away once connected');
-    await third.page.waitForSelector('.task:has-text("Book dentist")', { timeout: 10000 });
+    await third.page.waitForSelector('#list [data-id]:has-text("Book dentist")', { timeout: 10000 });
     await pc2.waitForFunction(async () => (await (await fetch('/api/nearby')).json()).devices.some((d) => d.name === 'Pixel 8' && d.online), null, { timeout: 10000 });
     step('phone and PC found each other and connected with one press each (number ' + numbers[0] + ' on both); the PC lists the Pixel 8');
 
@@ -454,7 +456,7 @@ async function main() {
     const fourth = await openApp(browser, auto, { app: 'android', version: '1.2.0', deviceName: 'Pixel 8', localBrief: true, saved }, problems, 'reopened app');
     await settled(fourth.page);
     assert.ok(await fourth.page.isHidden('#pair-card'), 'still connected');
-    await pc2.waitForSelector('.task:has-text("Typed just before closing")', { timeout: 10000 }).catch(async () => { await pc2.click('[data-view="all"]'); await pc2.waitForSelector('.task:has-text("Typed just before closing")'); });
+    await pc2.waitForSelector('#list [data-id]:has-text("Typed just before closing")', { timeout: 10000 }).catch(async () => { await pc2.click('[data-view="all"]'); await pc2.waitForSelector('#list [data-id]:has-text("Typed just before closing")'); });
     step('after losing the page\'s storage the app is still connected and no task is lost');
     await fourth.ctx.close();
 

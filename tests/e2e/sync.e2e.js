@@ -50,7 +50,7 @@ async function waitForHub(url, ms) {
 
 const step = (msg) => console.log('  ok  ' + msg);
 const pill = (page) => page.textContent('#sync-pill .pill-text');
-const titles = (page) => page.$$eval('#list .task .title', (els) => els.map((e) => e.textContent));
+const titles = (page) => page.$$eval('#list [data-id] .title', (els) => els.map((e) => e.textContent));
 
 async function addTask(page, text) {
   await page.fill('#new-task', text);
@@ -110,9 +110,9 @@ async function main() {
 
     await addTask(pc, 'Call bank tomorrow at 11am');
     await addTask(pc, 'Write report starting now');
-    await pc.waitForSelector('.task:has-text("Write report")');
+    await pc.waitForSelector('#list [data-id]:has-text("Write report")');
     await settled(pc);
-    const meta = await pc.textContent('.task:has-text("Call bank") .meta');
+    const meta = await pc.textContent('#list [data-id]:has-text("Call bank") .meta');
     assert.ok(/11/.test(meta), 'natural-language time was understood: ' + meta);
     step('PC added two tasks (parsed: "' + meta.trim() + '")');
 
@@ -131,7 +131,7 @@ async function main() {
     const phone = await phoneCtx.newPage(); watch(phone, 'phone');
     await phone.goto(phoneUrl + '#pair=' + key);
     await settled(phone);
-    await phone.waitForSelector('.task:has-text("Call bank")', { timeout: 10000 });
+    await phone.waitForSelector('#list [data-id]:has-text("Call bank")', { timeout: 10000 });
     assert.ok((await titles(phone)).includes('Write report'));
     step('phone paired with the code and received the PC\'s tasks');
 
@@ -139,15 +139,15 @@ async function main() {
     await addTask(phone, 'Buy groceries');
     await settled(phone);
     await syncNow(pc);
-    await pc.waitForSelector('.task:has-text("Buy groceries")', { timeout: 10000 });
+    await pc.waitForSelector('#list [data-id]:has-text("Buy groceries")', { timeout: 10000 });
     step('task added on the phone shows up on the PC');
 
     // Done on the PC -> phone
-    await pc.click('.task:has-text("Buy groceries") .check');
+    await pc.click('#list [data-id]:has-text("Buy groceries") .check');
     await settled(pc);
     await syncNow(phone);
     await phone.waitForFunction(() => {
-      const el = [...document.querySelectorAll('.task')].find((t) => /Buy groceries/.test(t.textContent));
+      const el = [...document.querySelectorAll('#list [data-id]')].find((t) => /Buy groceries/.test(t.textContent));
       return el && el.classList.contains('s-done');
     }, null, { timeout: 10000 });
     step('ticking a task done on the PC ticks it on the phone');
@@ -163,7 +163,7 @@ async function main() {
     await syncNow(phone);
     await settled(phone);
     await syncNow(pc);
-    await pc.waitForSelector('.task:has-text("Pay rent")', { timeout: 10000 });
+    await pc.waitForSelector('#list [data-id]:has-text("Pay rent")', { timeout: 10000 });
     step('offline change reached the PC once the phone was back on Wi-Fi');
 
     // Hub's copy matches
