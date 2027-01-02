@@ -40,9 +40,9 @@ public sealed partial class MainWindow : Window
         engine.Changed += Fill;
         engine.NewsCame += Tell;
         toastOff.Tick += (_, _) => { toastOff.Stop(); Toast.IsOpen = false; };
-        minute.Tick += (_, _) => Turn();
+        minute.Tick += (_, _) => { Turn(); Look(false); };
         minute.Start();
-        Activated += (_, e) => { if (e.WindowActivationState != WindowActivationState.Deactivated) Turn(); };
+        Activated += (_, e) => { if (e.WindowActivationState != WindowActivationState.Deactivated) { Turn(); Look(true); } };
         Nav.SelectedItem = Nav.MenuItems[0];
         Tell();
         Entry.Loaded += (_, _) => Entry.Focus(FocusState.Programmatic);
@@ -231,6 +231,23 @@ public sealed partial class MainWindow : Window
         toastOff.Start();
     }
 
+    // ---------------------------------------------------------------- new versions
+    UpdateState? ready;
+    string later = "";
+    bool looking;
+    /// <summary>Opening the window looks for a new version (at most every 10 minutes); while it stays open it only asks what was found.</summary>
+    async void Look(bool opened)
+    {
+        if (looking) return;
+        looking = true;
+        var u = await engine.Updates(opened ? new() { ["do"] = "look" } : []);
+        for (var i = 0; i < 40 && u is { State: "checking" }; i++) { await Task.Delay(700); u = await engine.Updates([]); }
+        looking = false;
+        ready = u is { State: "available" } && u.Version != later ? u : null;
+        Tell();
+    }
+    async void Update() { await engine.Updates(new() { ["do"] = "install" }); ready = null; Tell(); Open("settings"); }
+
     // ---------------------------------------------------------------- what comes from elsewhere
     void OnSyncKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs e) { _ = engine.Sync(); e.Handled = true; }
     void OnStatus(object sender, RoutedEventArgs e) => Open("devices");
@@ -256,7 +273,7 @@ public sealed partial class MainWindow : Window
         if (engine.Board.Look is { } l && App.Look.Accent == "wall" && wall != (wall = string.Join("", l.Colors))) App.Look.Changed();
 
         var shut = engine.Near.Firewall is "missing" or "blocked";
-        var seen = $"{engine.State}{shut}{string.Join(",", engine.Near.Phones.Select(p => p.Id + p.State))}|{string.Join(",", engine.Board.Texts.Select(t => t.Id))}";
+        var seen = $"{engine.State}{shut}{ready?.Version}{string.Join(",", engine.Near.Phones.Select(p => p.Id + p.State))}|{string.Join(",", engine.Board.Texts.Select(t => t.Id))}";
         if (seen == newsSeen) return;
         newsSeen = seen;
         News.Children.Clear();
@@ -267,6 +284,8 @@ public sealed partial class MainWindow : Window
                 if (App.StartHub()) _ = engine.Sync(); else Say("Task String's sync part was not found. Install Task String again.");
             }));
         else if (askedToStart && engine.State == Link.Ok) { askedToStart = false; Say("Syncing again"); }
+        if (ready is { } r)
+            Put(InfoBarSeverity.Informational, $"Task String {r.Version} is ready", string.IsNullOrEmpty(r.Notes) ? "A new version" : r.Notes, ("Update now", Update), ("Later", () => { later = r.Version ?? ""; ready = null; Tell(); }));
         foreach (var p in engine.Near.Phones)
         {
             if (p.State is "available" or "waiting")

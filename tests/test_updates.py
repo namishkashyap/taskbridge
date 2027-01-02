@@ -163,6 +163,19 @@ class UpdateTest(Base):
             time.sleep(0.1)
             install.assert_called_once()
 
+    def test_looks_when_opened(self):
+        u = self.make()
+        self.assertEqual(u.ask({"do": "look"})["state"], "checking")
+        self.until(u, "idle")
+        self.put("latest/download/update.json", "1.9.1")
+        self.assertEqual(u.ask({"do": "look"})["state"], "idle", "it has just looked")
+        u.checked -= updates.SOON * 1000
+        u.ask({"auto": False})
+        self.assertEqual(u.ask({"do": "look"})["state"], "idle", "turned off")
+        u.ask({"auto": True})
+        u.ask({"do": "look"})
+        self.assertEqual(self.until(u, "available")["version"], "1.9.1")
+
     def test_quiet_without_a_release(self):
         os.remove(os.path.join(self.app, "release.json"))
         u = self.make()

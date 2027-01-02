@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 Task String updates itself, listens with its own voice AI, and has a new logo and new settings. Install this version once by hand; later ones come by themselves.
 
 ### Added
-- **Updates by themselves** on Android, Windows and Mac, from the releases on GitHub. *Stable* gets finished versions, *Beta* gets new things first. Settings → **Updates** has the choice, a button to look now, and a switch. The computer updates while nobody uses it and the window is closed, the phone on Wi-Fi while the app is not open. Each file is checked against its SHA-256 before it is used, and nothing about you or your tasks is sent. Android asks once whether Task String may install apps.
+- **Updates by themselves** on Android, Windows and Mac, from the releases on GitHub. *Stable* gets finished versions, *Beta* gets new things first. Settings → **Updates** has the choice, a button to look now, and a switch. Opening an app looks too, and a new version is offered right there. The computer updates while nobody uses it and the window is closed, the phone on Wi-Fi while the app is not open. Each file is checked against its SHA-256 before it is used, and nothing about you or your tasks is sent. Android asks once whether Task String may install apps.
 - **Spoken commands**, understood without internet: *What do I have today?*, *Mark call the bank as done*, *Start the invoice*, *Show the calendar*.
 - `main` makes stable versions and `dev` makes betas. GitHub tests every push; one command on the PC builds and releases it (`scripts/build/release.py`).
 

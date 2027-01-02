@@ -13,7 +13,7 @@
 
 Task String has no account and no analytics.
 
-**Updates.** The Android app, the installed Windows app and the Mac app read a small list from this project's GitHub releases about every 6 hours and download a new version from there. GitHub sees your internet address, as with any visit; nothing about you, your devices or your tasks is sent. The list must name a file of the same releases, and its size and SHA-256 must match. Android also refuses an app signed with another key. Who can push to this repository can change what is installed, so protect that GitHub account well. Settings → **Updates** → *Update by itself* turns the looking off. Copies you build without a GitHub address never look.
+**Updates.** The Android app, the installed Windows app and the Mac app read a small list from this project's GitHub releases about every 6 hours and when you open the app, and download a new version from there. GitHub sees your internet address, as with any visit; nothing about you, your devices or your tasks is sent. The list must name a file of the same releases, and its size and SHA-256 must match. Android also refuses an app signed with another key. Who can push to this repository can change what is installed, so protect that GitHub account well. Settings → **Updates** → *Update by itself* turns the looking off. Copies you build without a GitHub address never look.
 
 ## Threat model
 

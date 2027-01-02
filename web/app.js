@@ -1575,10 +1575,22 @@
   $('#u-go').addEventListener('click', (e) => updates({ do: e.currentTarget.dataset.act }));
   $('#u-auto').addEventListener('change', (e) => updates({ auto: e.target.checked }));
   $$('[name="u-channel"]').forEach((r) => r.addEventListener('change', () => updates({ channel: r.value, do: 'check' })));
-  nativeEvents.update = (u) => {
-    upd = u; fillUpdates();
-    if (!setDlg.open && (u.state === 'available' || u.state === 'permission')) toast(`Task String ${u.version} is ready`, 9000, { label: 'Update', fn: () => openSettings('updates') });
-  };
+  let offered = 0, looking = false;
+  function offerUpdate() {
+    if (!upd || !/^(available|permission)$/.test(upd.state) || document.querySelector('dialog[open]') || Date.now() - offered < 3600e3) return;
+    offered = Date.now();
+    toast(`Task String ${upd.version} is ready`, 15000, { label: 'Update', fn: () => openSettings('updates') });
+  }
+  nativeEvents.update = (u) => { upd = u; fillUpdates(); offerUpdate(); };
+  /** When the app is opened. Whoever holds the versions looks at most every 10 minutes. */
+  async function lookForUpdate() {
+    if (looking || !(isLocalPC || (NATIVE && NATIVE.updates))) return;
+    looking = true;
+    await updates({ do: 'look' });
+    for (let i = 0; i < 40 && upd && upd.state === 'checking'; i++) { await new Promise((r) => setTimeout(r, 700)); await updates({}); }
+    looking = false;
+    offerUpdate();
+  }
   nativeEvents.showUpdates = () => { if (!document.querySelector('dialog[open]')) openSettings('updates'); };
 
   $('#settings-btn').innerHTML = ICON.settings;
@@ -1680,7 +1692,7 @@
   nativeEvents.share = (s) => { shares.push(s); nextShare(); };
   nativeEvents.task = (r) => { if (!document.querySelector('dialog[open]')) openEdit(r.id); };
   nativeEvents.look = () => openLook();
-  nativeEvents.resume = () => { if (setDlg.open) updates({}); nativeEvents.changed(); nativeCfgAt = 0; render(); sync(); }; // also re-read the brief time from the PC
+  nativeEvents.resume = () => { lookForUpdate(); nativeEvents.changed(); nativeCfgAt = 0; render(); sync(); }; // also re-read the brief time from the PC
   nativeEvents.voice = () => { if (!document.querySelector('dialog[open]')) nativeVoice(); };
   nativeEvents.add = () => { if (!document.querySelector('dialog[open]')) input.focus(); };
 
@@ -1769,6 +1781,7 @@
   (async () => {
     if (isLocalPC) await autoPairLocal();
     sync();
+    lookForUpdate();
   })();
 
   // The PC's own page checks its hub every 3 s, a phone every 8 s (only while it is on screen).
@@ -1777,7 +1790,7 @@
   if (isLocalPC) { pollNearby(); setInterval(pollNearby, 2000); }
   setInterval(() => { renderHero(); renderPill(); }, 60000);
   window.addEventListener('online', () => sync());
-  window.addEventListener('focus', () => sync());
+  window.addEventListener('focus', () => { sync(); if (isLocalPC) lookForUpdate(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); renderInbox(); sync().then(live); } });
   window.addEventListener('storage', (e) => {
     if (e.key && e.key.indexOf('tb.') === 0) { loadState(); render(); }

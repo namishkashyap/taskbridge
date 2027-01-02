@@ -80,9 +80,9 @@ sealed class MainWindow : Window
         engine.Changed += Fill;
         engine.NewsCame += Tell;
         toastOff.Tick += (_, _) => { toastOff.Stop(); toast.IsVisible = false; };
-        minute.Tick += (_, _) => Turn();
+        minute.Tick += (_, _) => { Turn(); if (IsVisible) Look(false); };
         minute.Start();
-        Activated += (_, _) => Turn();
+        Activated += (_, _) => { Turn(); Look(true); };
         Opened += (_, _) => { if (writer.IsVisible) entry.Focus(); };
         Closing += (_, e) =>
         {
@@ -264,6 +264,23 @@ sealed class MainWindow : Window
     }
     string Why => App.Trouble != "" ? App.Trouble : engine.Problem;
 
+    // ---------------------------------------------------------------- new versions
+    UpdateState? ready;
+    string later = "";
+    bool looking;
+    /// <summary>Opening the window looks for a new version (at most every 10 minutes); while it stays open it only asks what was found.</summary>
+    async void Look(bool opened)
+    {
+        if (looking) return;
+        looking = true;
+        var u = await engine.Updates(opened ? new() { ["do"] = "look" } : []);
+        for (var i = 0; i < 40 && u is { State: "checking" }; i++) { await Task.Delay(700); u = await engine.Updates([]); }
+        looking = false;
+        ready = u is { State: "available" } && u.Version != later ? u : null;
+        Tell();
+    }
+    async void Update() { await engine.Updates(new() { ["do"] = "install" }); ready = null; Tell(); Open("settings"); }
+
     void Tell()
     {
         ShowStatus();
@@ -271,7 +288,7 @@ sealed class MainWindow : Window
         if (engine.Board.Look is { } l && App.Look.Accent == "wall" && wall != (wall = string.Join("", l.Colors))) App.Look.Wear();
 
         var ask = Mac.CanStartAtLogin && !Mac.StartsAtLogin && App.Look["login"] == "";
-        var seen = $"{engine.State}{ask}{string.Join(",", engine.Near.Phones.Select(p => p.Id + p.State))}|{string.Join(",", engine.Board.Texts.Select(t => t.Id))}";
+        var seen = $"{engine.State}{ask}{ready?.Version}{string.Join(",", engine.Near.Phones.Select(p => p.Id + p.State))}|{string.Join(",", engine.Board.Texts.Select(t => t.Id))}";
         if (seen == newsSeen) return;
         newsSeen = seen;
         news.Children.Clear();
@@ -287,6 +304,8 @@ sealed class MainWindow : Window
             void Answer(bool yes) { App.Look["login"] = "asked"; if (yes) SettingsPage.Login(true); Tell(); }
             Put("Start Task String with this Mac?", "It waits in the menu bar, so your phone always finds it. You can change this in Settings.", ("Start with this Mac", () => Answer(true)), ("Not now", () => Answer(false)));
         }
+        if (ready is { } r)
+            Put($"Task String {r.Version} is ready", string.IsNullOrEmpty(r.Notes) ? "A new version" : r.Notes, ("Update now", Update), ("Later", () => { later = r.Version ?? ""; ready = null; Tell(); }));
         foreach (var p in engine.Near.Phones)
         {
             if (p.State is "available" or "waiting")

@@ -56,8 +56,12 @@ static class UpdatesTest
         using (var off = new Updates(Path.Combine(dir, "none.json"), dir, "1.9.0", "mac-arm64")) Is(off.Ask(new() { ["do"] = "check" })["state"]!.ToString(), "off", "without release.json it never looks");
         using (var u = Make())
         {
-            u.Ask(new() { ["do"] = "check" });
+            u.Ask(new() { ["auto"] = false });
+            Is(u.Ask(new() { ["do"] = "look" })["state"]!.ToString(), "idle", "opening the app does not look when that is turned off");
+            u.Ask(new() { ["auto"] = true });
+            Is(u.Ask(new() { ["do"] = "look" })["state"]!.ToString(), "checking", "opening the app looks");
             Is(await Until(u, "idle", "error"), "idle", "nothing was released yet");
+            Is(u.Ask(new() { ["do"] = "look" })["state"]!.ToString(), "idle", "but not again right away");
             files["/releases/download/x/a.zip"] = app;
             Put("/releases/download/beta/update.json", List("1.9.1-beta.2"));
             u.Ask(new() { ["do"] = "check" });

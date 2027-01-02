@@ -27,6 +27,7 @@ import urllib.request
 WINDOWS = os.name == "nt"
 EVERY = 6 * 3600            # seconds between looks
 AGAIN = 30 * 60             # after one that failed
+SOON = 10 * 60              # opening the app looks too, but not more often than this
 IDLE = 5 * 60               # the PC must be unused this long before an update by itself
 WAIT = 180                  # the installer stops this hub long before
 CHANNELS = ("stable", "beta")
@@ -133,7 +134,7 @@ class Updates:
                     "checkedAt": self.checked}
 
     def ask(self, body):
-        """From Settings: {channel?, auto?, do?: check|install}. Answers how things are."""
+        """From the app: {channel?, auto?, do?: check|install|look}; it says look when it is opened. Answers how things are."""
         if not self.base:
             return self.view()
         with self.lock:
@@ -143,7 +144,7 @@ class Updates:
             if isinstance(body.get("auto"), bool):
                 self.auto = body["auto"]
                 self._keep()
-            if body.get("do") == "check":
+            if body.get("do") == "check" or body.get("do") == "look" and self.auto and not 0 <= time.time() * 1000 - self.checked < SOON * 1000:
                 self._start("checking", self.check)
             elif body.get("do") == "install" and self.found:
                 self.reopen = True

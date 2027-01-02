@@ -154,6 +154,7 @@ const LAYOUT = `(() => {
         setBrief() {}, setLocalBrief() {}, setRemind() {}, setDevice() {}, saveSnapshot() {}, setLook() {}, sentSeen() {}, nearby() {}, speak(t) { window.spoken = t; }, changes: () => '[]', forget() {}, share() {}, refind: (id) => done(id, {}) };
     })()`);
     ok(await app.until("document.querySelectorAll('.task').length > 3", 8000), 'the app has the tasks');
+    ok(await app.until("asked.some((a) => a.do === 'look') && /1.9.1 is ready/.test(document.getElementById('toast').textContent)", 5000), 'opening the app looks for a new version and offers it');
     await app.js("Looks.set({ mode: 'one', one: 'Thread' }); document.getElementById('settings-btn').click(); 1");
     ok(await app.until("!document.getElementById('o-updates').hidden && /Brief at/.test(document.getElementById('h-brief').textContent)", 5000), 'the list says how things are');
     await wait(300); await app.shot('set-home');

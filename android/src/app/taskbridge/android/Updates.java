@@ -32,6 +32,7 @@ import android.os.Build;
 public final class Updates extends BroadcastReceiver {
     static final String INSTALLED = "app.taskbridge.android.INSTALLED";
     private static final String CHANNEL = "updateChannel", AUTO = "updateAuto", CHECKED = "updateChecked", FOUND = "updateFound", TOLD = "updateTold";
+    private static final long SOON = 10 * 60 * 1000L;       // opening the app looks for a new version, but not more often than this
     private static final int FLAG_MUTABLE = 0x02000000;
 
     private static volatile String busy = "";      // checking, downloading or installing
@@ -106,7 +107,7 @@ public final class Updates extends BroadcastReceiver {
         return o;
     }
 
-    /** From Settings: {channel?, auto?, do?: check|install|allow}. */
+    /** From the page: {channel?, auto?, do?: check|install|allow|look}; it says look when the app is opened. */
     static JSONObject ask(final Context context, JSONObject q) {
         final Context c = context.getApplicationContext();
         SharedPreferences.Editor ed = Store.prefs(c).edit();
@@ -117,7 +118,9 @@ public final class Updates extends BroadcastReceiver {
         }
         if (q.has("auto")) ed.putBoolean(AUTO, q.optBoolean("auto"));
         ed.commit();
-        final String what = q.optString("do");
+        long ago = System.currentTimeMillis() - Store.prefs(c).getLong(CHECKED, 0);
+        boolean look = "look".equals(q.optString("do")) && Store.prefs(c).getBoolean(AUTO, true) && (ago < 0 || ago >= SOON);
+        final String what = look ? "check" : q.optString("do");
         if (base(c).isEmpty() || !busy.isEmpty()) return view(c);
         if ("allow".equals(what)) {
             try {

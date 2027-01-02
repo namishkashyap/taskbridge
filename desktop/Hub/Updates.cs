@@ -14,7 +14,7 @@ namespace TaskString.Hub;
 /// </summary>
 public sealed partial class Updates : IDisposable
 {
-    public const int Every = 6 * 3600, Again = 30 * 60, Idle = 5 * 60;
+    public const int Every = 6 * 3600, Again = 30 * 60, Soon = 10 * 60, Idle = 5 * 60;
     [GeneratedRegex(@"\A(\d{1,4})\.(\d{1,2})\.(\d{1,2})(?:-beta\.(\d{1,3}))?\z")] private static partial Regex VersionForm();
     [GeneratedRegex(@"\A[\w.-]{1,100}\z")] private static partial Regex NameForm();
     [GeneratedRegex(@"\A[0-9a-f]{64}\z")] private static partial Regex ShaForm();
@@ -108,7 +108,7 @@ public sealed partial class Updates : IDisposable
             ["progress"] = progress, ["message"] = message, ["channel"] = channel, ["auto"] = auto, ["checkedAt"] = checkedAt,
         };
     }
-    /// <summary>From Settings: {channel?, auto?, do?: check|install}. Answers how things are.</summary>
+    /// <summary>From the app: {channel?, auto?, do?: check|install|look}; it says look when it is opened. Answers how things are.</summary>
     public JsonObject Ask(JsonObject body)
     {
         if (where == "") return View();
@@ -116,7 +116,7 @@ public sealed partial class Updates : IDisposable
         {
             if (body["channel"].Str() is { } c && (c is "stable" or "beta") && c != channel && state is not ("downloading" or "installing")) { channel = c; found = null; state = "idle"; Keep(); }
             if (body["auto"] is JsonValue a && a.TryGetValue<bool>(out var on)) { auto = on; Keep(); }
-            if (body["do"].Str() == "check") Begin("checking", Check);
+            if (body["do"].Str() == "check" || (body["do"].Str() == "look" && auto && Now - checkedAt is < 0 or >= Soon * 1000L)) Begin("checking", Check);
             else if (body["do"].Str() == "install" && found != null) { reopen = true; Begin("downloading", Fetch); }
         }
         return View();
